@@ -166,6 +166,7 @@ function looksLikeGardenData(
 
   const knownArrayFields = [
     ...requiredLegacyArrayFields,
+    'plantStoryLineageEvents',
     'growingPlaces',
     'growingSetups',
     'ingredients',

@@ -493,9 +493,24 @@ export interface PlantStory {
   archivedAt?: string;
   completedAt?: string;
   updatedAt?: string;
+  /*
+   * quantity remains the amount this Plant Story began with.
+   * currentQuantity tracks the living/currently followed amount
+   * without rewriting that beginning.
+   */
   quantity?: number;
+  currentQuantity?: number;
+  parentPlantStoryId?: string;
+  createdByLineageEventId?: string;
   startMethod: StartMethod;
   customStartMethodLabel?: string;
+  /*
+   * Reusable Growing Setup records that describe how the starting
+   * material was handled (for example a seed snail, snaplock bag,
+   * propagation tray or jar of water). This is distinct from what
+   * the Plant Story started from.
+   */
+  startingGrowingSetupIds?: string[];
   seedPotatoEyeCount?: number;
   seedlingFloweringState?: SeedlingFloweringState;
   sownDate?: string;
@@ -582,6 +597,42 @@ export interface PlantStory {
   };
 
   tags?: string[];
+}
+
+export type PlantStoryLineageEventKind =
+  | 'quantity-change'
+  | 'split';
+
+export type PlantStoryLineageAllocationOutcome =
+  | 'plant-story'
+  | 'failed';
+
+export interface PlantStoryLineageAllocation {
+  id: string;
+  quantity: number;
+  outcome: PlantStoryLineageAllocationOutcome;
+  descendantPlantStoryId?: string;
+  label?: string;
+  growingPlaceId?: string;
+  growingSetupIds?: string[];
+  notes?: string;
+}
+
+/*
+ * A durable account of a batch changing quantity or branching.
+ * This is not a second Plant type. Plant Stories remain the
+ * living records; this record preserves the factual transition.
+ */
+export interface PlantStoryLineageEvent {
+  id: string;
+  kind: PlantStoryLineageEventKind;
+  sourcePlantStoryId: string;
+  date: string;
+  quantityBefore: number;
+  quantityAfter: number;
+  allocations: PlantStoryLineageAllocation[];
+  notes?: string;
+  createdAt: string;
 }
 
 export type EventType =
@@ -1085,6 +1136,18 @@ export interface GardenTrialObservation {
   updatedAt?: string;
 }
 
+export type GardenTrialComparisonGroupRole =
+  | 'baseline'
+  | 'changed'
+  | 'comparison';
+
+export interface GardenTrialComparisonGroup {
+  id: string;
+  label: string;
+  role: GardenTrialComparisonGroupRole;
+  plantStoryIds: string[];
+}
+
 export interface GardenTrial {
   id: string;
   title: string;
@@ -1110,6 +1173,8 @@ export interface GardenTrial {
   result?: GardenTrialResult;
   conclusion?: string;
   nextTime?: string;
+  lineageEventId?: string;
+  comparisonGroups?: GardenTrialComparisonGroup[];
   relationships?: KnowledgeRelationship[];
   createdAt: string;
   updatedAt?: string;
@@ -1129,6 +1194,7 @@ export interface GalleryPhoto {
 
 export interface GardenData {
   plantStories: PlantStory[];
+  plantStoryLineageEvents?: PlantStoryLineageEvent[];
   growingSpaces: GrowingSpace[];
   growingPlaces: GrowingPlace[];
   growingSetups: GrowingSetup[];

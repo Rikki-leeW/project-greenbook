@@ -740,3 +740,91 @@
   outline: 3px solid rgba(82, 112, 71, 0.2);
   outline-offset: 3px;
 }
+
+
+/* =======================================
+   PICKER CREATE CONTROLS
+
+   Shared appearance for the reusable
+   SprigPicker create-new workflow.
+======================================= */
+
+.sprig-picker-custom-trigger,
+.sprig-picker-custom-cancel,
+.sprig-picker-custom-save,
+.sprig-picker-custom-remove {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  width: fit-content;
+  min-width: 0;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid rgba(82, 112, 71, 0.22);
+  border-radius: 999px;
+  background: rgba(239, 244, 228, 0.94);
+  color: #405e42;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(52, 70, 48, 0.07);
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    background 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.sprig-picker-custom-trigger:hover:not(:disabled),
+.sprig-picker-custom-cancel:hover:not(:disabled),
+.sprig-picker-custom-save:hover:not(:disabled),
+.sprig-picker-custom-remove:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(64, 94, 66, 0.4);
+  background: #e3edd6;
+  box-shadow: 0 5px 12px rgba(52, 70, 48, 0.1);
+}
+
+.sprig-picker-custom-trigger:focus-visible,
+.sprig-picker-custom-cancel:focus-visible,
+.sprig-picker-custom-save:focus-visible,
+.sprig-picker-custom-remove:focus-visible {
+  outline: 3px solid rgba(82, 112, 71, 0.2);
+  outline-offset: 2px;
+}
+
+.sprig-picker-custom-save {
+  border-color: rgba(63, 93, 62, 0.5);
+  background: #527047;
+  color: #fffaf0;
+}
+
+.sprig-picker-custom-save:hover:not(:disabled) {
+  background: #45643f;
+}
+
+.sprig-picker-custom-remove {
+  border-color: rgba(130, 74, 65, 0.22);
+  background: rgba(255, 247, 242, 0.92);
+  color: #80564d;
+}
+
+.sprig-picker-custom-remove:hover:not(:disabled) {
+  border-color: rgba(130, 74, 65, 0.34);
+  background: #fff9f5;
+}
+
+.sprig-picker-custom-trigger:disabled,
+.sprig-picker-custom-cancel:disabled,
+.sprig-picker-custom-save:disabled,
+.sprig-picker-custom-remove:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+}

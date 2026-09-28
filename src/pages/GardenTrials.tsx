@@ -20,6 +20,7 @@ import {
 import type {
     GardenData,
     GardenTrial,
+    GardenTrialComparisonGroupRole,
     GardenTrialObservation,
     GardenTrialResult,
     GardenTrialStatus,
@@ -3177,6 +3178,18 @@ export default function GardenTrials({
         ) ??
         null;
 
+    const selectedLineageEvent = selectedTrial?.lineageEventId
+        ? (gardenData.plantStoryLineageEvents ?? []).find(
+            event => event.id === selectedTrial.lineageEventId,
+        )
+        : undefined;
+
+    const selectedLineageSource = selectedLineageEvent
+        ? gardenData.plantStories.find(
+            plant => plant.id === selectedLineageEvent.sourcePlantStoryId,
+        )
+        : undefined;
+
     useEffect(
         () => {
             onTrialSelectionChange(
@@ -3453,6 +3466,13 @@ export default function GardenTrials({
 
             relationships:
                 existing?.relationships ??
+                [],
+
+            lineageEventId:
+                existing?.lineageEventId,
+
+            comparisonGroups:
+                existing?.comparisonGroups ??
                 [],
 
             createdAt:
@@ -4261,6 +4281,90 @@ export default function GardenTrials({
                                     </button>
                                 </div>
                             </article>
+
+                            {(selectedTrial.comparisonGroups ?? []).length > 0 && (
+                                <section className="sprig-trial-paper">
+                                    <div className="sprig-trial-section-heading">
+                                        <div>
+                                            <p className="section-label">
+                                                Shared beginning
+                                            </p>
+                                            <h2>
+                                                One lineage, deliberately compared
+                                            </h2>
+                                        </div>
+                                    </div>
+
+                                    <p className="sprig-trial-muted">
+                                        {selectedLineageSource
+                                            ? `${selectedLineageSource.displayName} began as one shared batch. Its history before ${formatDate(selectedLineageEvent?.date)} is inherited by every group below.`
+                                            : 'These groups share the same recorded history before they were separated.'}
+                                    </p>
+
+                                    <div className="sprig-trial-evidence-list">
+                                        {(selectedTrial.comparisonGroups ?? []).map(group => {
+                                            const linkedPlant = gardenData.plantStories.find(
+                                                plant => group.plantStoryIds.includes(plant.id),
+                                            );
+
+                                            return (
+                                                <div
+                                                    className="sprig-trial-evidence-row"
+                                                    key={group.id}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        className="sprig-trial-evidence-open"
+                                                        onClick={() => {
+                                                            if (linkedPlant) {
+                                                                onOpenRelationship(
+                                                                    'plant-story',
+                                                                    linkedPlant.id,
+                                                                );
+                                                            }
+                                                        }}
+                                                    >
+                                                        <span>
+                                                            {group.label}
+                                                            {linkedPlant
+                                                                ? ` · ${linkedPlant.currentQuantity ?? linkedPlant.quantity ?? 1} tracked`
+                                                                : ''}
+                                                        </span>
+                                                        <span aria-hidden="true">›</span>
+                                                    </button>
+
+                                                    <label className="sprig-trial-field sprig-trial-lineage-role">
+                                                        <span className="visually-hidden">
+                                                            Role for {group.label}
+                                                        </span>
+                                                        <select
+                                                            value={group.role}
+                                                            onChange={event => saveTrial({
+                                                                ...selectedTrial,
+                                                                comparisonGroups: (
+                                                                    selectedTrial.comparisonGroups ?? []
+                                                                ).map(item =>
+                                                                    item.id === group.id
+                                                                        ? {
+                                                                            ...item,
+                                                                            role: event.target.value as GardenTrialComparisonGroupRole,
+                                                                        }
+                                                                        : item,
+                                                                ),
+                                                                updatedAt: getNow(),
+                                                            })}
+                                                        >
+                                                            <option value="baseline">Baseline</option>
+                                                            <option value="changed">Changed group</option>
+                                                            <option value="comparison">Comparison group</option>
+                                                        </select>
+                                                    </label>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </section>
+                            )}
 
                             <div className="sprig-trial-story-grid">
                                 <article className="sprig-trial-paper sprig-trial-story-card">

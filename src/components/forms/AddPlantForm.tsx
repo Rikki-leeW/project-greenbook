@@ -14,6 +14,11 @@ import SprigPicker from '../sprig/SprigPicker'
 import SprigPhotoPicker from '../photos/SprigPhotoPicker'
 
 import type {
+  PlantStorySplitAllocationInput,
+  PlantStorySplitRequest,
+} from '../../utils/plantLineage'
+
+import type {
   GardenPlan,
   GardenProduct,
   GrowingGroundMethod,
@@ -43,6 +48,11 @@ interface AddPlantFormProps {
     plant: PlantStory,
   ) => void
 
+  onAddPlantWithSplit?: (
+    plant: PlantStory,
+    request: PlantStorySplitRequest,
+  ) => string | undefined
+
   onUpdatePlant?: (
     plant: PlantStory,
   ) => void
@@ -61,6 +71,14 @@ interface AddPlantFormProps {
     recipe: GrowingSetup,
   ) => void
 
+  onUpdateRecipe?: (
+    recipe: GrowingSetup,
+  ) => void
+
+  onDeleteRecipe?: (
+    recipeId: string,
+  ) => boolean | void
+
   onAddIngredient: (
     ingredient: Ingredient,
   ) => void
@@ -76,6 +94,50 @@ interface AddPlantFormProps {
 interface QuickPresetOption {
   value: string
   label: string
+}
+
+
+interface BatchAllocationDraft
+  extends PlantStorySplitAllocationInput {
+  id: string
+}
+
+
+const START_METHOD_NOUNS: Record<
+  StartMethod,
+  { singular: string; plural: string }
+> = {
+  seed: { singular: 'seed', plural: 'seeds' },
+  seedling: { singular: 'seedling', plural: 'seedlings' },
+  cutting: { singular: 'cutting', plural: 'cuttings' },
+  sucker: { singular: 'sucker', plural: 'suckers' },
+  'seed-potato': { singular: 'seed potato', plural: 'seed potatoes' },
+  tuber: { singular: 'tuber', plural: 'tubers' },
+  bulb: { singular: 'bulb', plural: 'bulbs' },
+  rhizome: { singular: 'rhizome', plural: 'rhizomes' },
+  division: { singular: 'division', plural: 'divisions' },
+  'bought-plant': { singular: 'bought plant', plural: 'bought plants' },
+  other: { singular: 'item', plural: 'items' },
+}
+
+
+function getStartingSetupQuestion(
+  startMethod: StartMethod,
+  quantity: string,
+): string {
+  const isPlural = Number(quantity) > 1
+
+  if (startMethod === 'other') {
+    return isPlural
+      ? 'How were they started? (Optional)'
+      : 'How was it started? (Optional)'
+  }
+
+  const nouns = START_METHOD_NOUNS[startMethod]
+
+  return isPlural
+    ? `How were the ${nouns.plural} started? (Optional)`
+    : `How was this ${nouns.singular} started? (Optional)`
 }
 
 
@@ -755,12 +817,16 @@ export default function AddPlantForm({
   Ingredients,
   Products,
   onAddPlant,
+  onAddPlantWithSplit,
   onUpdatePlant,
   plantToEdit,
   variationFrom,
   planToRecord,
   onAddGrowingPlace,
   onAddRecipe,
+
+  onUpdateRecipe,
+  onDeleteRecipe,
   onAddIngredient,
   onAddProduct,
   onClose,
@@ -854,6 +920,94 @@ export default function AddPlantForm({
         1,
       ),
     )
+
+  const [
+    hasAlreadySeparated,
+    setHasAlreadySeparated,
+  ] = useState(false)
+
+  const [
+    separationDate,
+    setSeparationDate,
+  ] = useState(today)
+
+  const [
+    batchAllocations,
+    setBatchAllocations,
+  ] = useState<BatchAllocationDraft[]>([])
+
+  const [
+    batchSplitError,
+    setBatchSplitError,
+  ] = useState('')
+
+  function makeBatchAllocation(
+    allocationQuantity: number,
+    index: number,
+  ): BatchAllocationDraft {
+    const name =
+      variety.trim() ||
+      plantName.trim() ||
+      'Plant Story'
+
+    return {
+      id: crypto.randomUUID(),
+      quantity: allocationQuantity,
+      outcome: 'plant-story',
+      displayName: `${name} ${index + 1}`,
+    }
+  }
+
+  function beginBatchSeparation() {
+    const batchQuantity = Number(quantity)
+
+    setHasAlreadySeparated(true)
+    setBatchSplitError('')
+
+    if (
+      batchAllocations.length === 0 &&
+      Number.isInteger(batchQuantity) &&
+      batchQuantity > 1
+    ) {
+      const firstQuantity = Math.floor(batchQuantity / 2)
+
+      setBatchAllocations([
+        makeBatchAllocation(firstQuantity, 0),
+        makeBatchAllocation(batchQuantity - firstQuantity, 1),
+      ])
+    }
+  }
+
+  function createOneStoryPerPlant() {
+    const batchQuantity = Number(quantity)
+
+    if (
+      !Number.isInteger(batchQuantity) ||
+      batchQuantity < 2
+    ) {
+      return
+    }
+
+    setBatchAllocations(
+      Array.from(
+        { length: batchQuantity },
+        (_item, index) => makeBatchAllocation(1, index),
+      ),
+    )
+  }
+
+  function updateBatchAllocation(
+    id: string,
+    update: Partial<BatchAllocationDraft>,
+  ) {
+    setBatchAllocations(current =>
+      current.map(allocation =>
+        allocation.id === id
+          ? { ...allocation, ...update }
+          : allocation,
+      ),
+    )
+  }
 
 
   /* =======================================
@@ -1036,6 +1190,106 @@ export default function AddPlantForm({
     useState(
       false,
     )
+
+  const [
+    startingSetupIds,
+    setStartingSetupIds,
+  ] = useState<string[]>(
+    sourcePlant?.startingGrowingSetupIds ?? [],
+  )
+
+  const [
+    isStartingSetupPickerOpen,
+    setIsStartingSetupPickerOpen,
+  ] = useState(false)
+
+  const [
+    isManagingStartingSetups,
+    setIsManagingStartingSetups,
+  ] = useState(false)
+
+  const [
+    editingStartingSetupId,
+    setEditingStartingSetupId,
+  ] = useState<string | null>(null)
+
+  const [
+    editingStartingSetupName,
+    setEditingStartingSetupName,
+  ] = useState('')
+
+  function createStartingSetup(name: string): string | undefined {
+    const trimmedName = name.trim()
+    if (!trimmedName) return undefined
+
+    const existing = GrowingSetups.find(
+      setup =>
+        setup.category === 'growing-system' &&
+        setup.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+    )
+
+    const setup = existing ?? createMinimalGrowingSetup(
+      trimmedName,
+      'growing-system',
+      today,
+    )
+
+    if (!existing) {
+      onAddRecipe(setup)
+    }
+
+    return setup.id
+  }
+
+  const startingSetupOptions = GrowingSetups
+    .filter(setup => {
+      if (setup.category !== 'growing-system') return false
+      const name = setup.name.trim().toLowerCase()
+      return name !== 'growing system adding test' &&
+        name !== 'growing stem adding test'
+    })
+    .map(setup => ({
+      value: setup.id,
+      label: setup.name.trim().toLowerCase() === 'hydroponics'
+        ? 'Snaplock Bag'
+        : setup.name,
+    }))
+
+  function saveStartingSetupName() {
+    const nextName = editingStartingSetupName.trim()
+    const setup = GrowingSetups.find(
+      item => item.id === editingStartingSetupId,
+    )
+
+    if (!setup || !nextName || !onUpdateRecipe) return
+
+    onUpdateRecipe({
+      ...setup,
+      name: nextName,
+      updatedAt: today,
+    })
+    setEditingStartingSetupId(null)
+    setEditingStartingSetupName('')
+  }
+
+  function removeStartingSetup(setupId: string) {
+    const setup = GrowingSetups.find(item => item.id === setupId)
+    if (!setup || !onDeleteRecipe) return
+
+    const confirmed = window.confirm(
+      `Remove "${setup.name}" from Starting Setups?\n\nIf it is already used by a garden record, Sprig will protect it instead of deleting its history.`,
+    )
+    if (!confirmed) return
+
+    const wasDeleted = onDeleteRecipe(setupId)
+    if (wasDeleted === false) return
+
+    setStartingSetupIds(current => current.filter(id => id !== setupId))
+    if (editingStartingSetupId === setupId) {
+      setEditingStartingSetupId(null)
+      setEditingStartingSetupName('')
+    }
+  }
 
 
   /* =======================================
@@ -2241,6 +2495,33 @@ const formRef =
               )
             : undefined,
 
+        currentQuantity:
+          isVariation
+            ? (
+                quantity.trim()
+                  ? Number(quantity)
+                  : undefined
+              )
+            : sourcePlant
+                ?.currentQuantity ??
+              (
+                quantity.trim()
+                  ? Number(quantity)
+                  : undefined
+              ),
+
+        parentPlantStoryId:
+          isVariation
+            ? undefined
+            : sourcePlant
+                ?.parentPlantStoryId,
+
+        createdByLineageEventId:
+          isVariation
+            ? undefined
+            : sourcePlant
+                ?.createdByLineageEventId,
+
         startMethod,
 
         customStartMethodLabel:
@@ -2250,6 +2531,11 @@ const formRef =
                 trimmedCustomStartMethodLabel ||
                 undefined
               )
+            : undefined,
+
+        startingGrowingSetupIds:
+          startingSetupIds.length > 0
+            ? startingSetupIds
             : undefined,
 
         seedPotatoEyeCount:
@@ -2423,6 +2709,35 @@ const formRef =
       )
 
       onClose()
+
+      return
+    }
+
+    if (
+      hasAlreadySeparated &&
+      onAddPlantWithSplit
+    ) {
+      setBatchSplitError('')
+
+      const splitError = onAddPlantWithSplit(
+        savedPlant,
+        {
+          sourcePlantStoryId: savedPlant.id,
+          date: separationDate,
+          allocations: batchAllocations.map(allocation => ({
+            quantity: allocation.quantity,
+            outcome: allocation.outcome,
+            displayName: allocation.displayName,
+            growingPlaceId: allocation.growingPlaceId,
+            growingSetupIds: allocation.growingSetupIds,
+            notes: allocation.notes,
+          })),
+        },
+      )
+
+      if (splitError) {
+        setBatchSplitError(splitError)
+      }
 
       return
     }
@@ -2859,7 +3174,215 @@ const formRef =
                   }
                 />
               </label>
+
+              {!isEditing &&
+              !isVariation &&
+              Number(quantity) > 1 &&
+              onAddPlantWithSplit && (
+                <label className="plant-out-toggle batch-separated-toggle">
+                  <input
+                    type="checkbox"
+                    checked={hasAlreadySeparated}
+                    onChange={event => {
+                      if (event.target.checked) {
+                        beginBatchSeparation()
+                      }
+                      else {
+                        setHasAlreadySeparated(false)
+                        setBatchSplitError('')
+                      }
+                    }}
+                  />
+
+                  <span>
+                    <strong>
+                      This batch has already separated.
+                    </strong>
+                    <small>
+                      Record the shared beginning and all of its current Plant Stories in this form.
+                    </small>
+                  </span>
+                </label>
+              )}
             </section>
+
+            {hasAlreadySeparated && (
+              <section className="sprig-form-section growing-setup-details batch-allocation-section">
+                <p className="section-label">
+                  Current Plant Stories
+                </p>
+
+                <h3>How did the shared batch separate?</h3>
+
+                <p className="form-whisper">
+                  The beginning recorded below belongs to the whole batch. These allocations record where each quantity is now. They can be seedlings, seeds, plants, cuttings, tubers or any other group that began together.
+                </p>
+
+                <label>
+                  When did they separate?
+                  <input
+                    type="date"
+                    value={separationDate}
+                    onChange={event => setSeparationDate(event.target.value)}
+                    required
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={createOneStoryPerPlant}
+                >
+                  Create one Plant Story for each
+                </button>
+
+                <div className="batch-allocation-list">
+                  {batchAllocations.map((allocation, index) => (
+                    <article className="batch-allocation-card" key={allocation.id}>
+                      <div className="section-heading">
+                        <h4>Allocation {index + 1}</h4>
+                        {batchAllocations.length > 2 && (
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => setBatchAllocations(current =>
+                              current.filter(item => item.id !== allocation.id),
+                            )}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+
+                      <label>
+                        What happened?
+                        <select
+                          value={allocation.outcome}
+                          onChange={event => updateBatchAllocation(
+                            allocation.id,
+                            {
+                              outcome: event.target.value as 'plant-story' | 'failed',
+                            },
+                          )}
+                        >
+                          <option value="plant-story">Still growing — create a Plant Story</option>
+                          <option value="failed">Did not survive — record the quantity only</option>
+                        </select>
+                      </label>
+
+                      <label>
+                        Quantity
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={allocation.quantity}
+                          onChange={event => updateBatchAllocation(
+                            allocation.id,
+                            { quantity: Number(event.target.value) },
+                          )}
+                          required
+                        />
+                      </label>
+
+                      {allocation.outcome === 'plant-story' && (
+                        <>
+                          <label>
+                            Plant Story name
+                            <input
+                              type="text"
+                              value={allocation.displayName ?? ''}
+                              onChange={event => updateBatchAllocation(
+                                allocation.id,
+                                { displayName: event.target.value },
+                              )}
+                              required
+                            />
+                          </label>
+
+                          <label>
+                            Growing Place now
+                            <select
+                              value={allocation.growingPlaceId ?? ''}
+                              onChange={event => updateBatchAllocation(
+                                allocation.id,
+                                { growingPlaceId: event.target.value || undefined },
+                              )}
+                            >
+                              <option value="">Keep the shared place / not recorded</option>
+                              {GrowingPlaces.map(place => (
+                                <option value={place.id} key={place.id}>
+                                  {place.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <label>
+                            Growing Recipe or setup now
+                            <select
+                              value={allocation.growingSetupIds?.[0] ?? ''}
+                              onChange={event => updateBatchAllocation(
+                                allocation.id,
+                                {
+                                  growingSetupIds: event.target.value
+                                    ? [event.target.value]
+                                    : undefined,
+                                },
+                              )}
+                            >
+                              <option value="">Keep the shared setup / not recorded</option>
+                              {GrowingSetups.map(setup => (
+                                <option value={setup.id} key={setup.id}>
+                                  {setup.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </>
+                      )}
+
+                      <label>
+                        Notes — optional
+                        <input
+                          type="text"
+                          value={allocation.notes ?? ''}
+                          onChange={event => updateBatchAllocation(
+                            allocation.id,
+                            { notes: event.target.value },
+                          )}
+                          placeholder="Anything specific about this allocation"
+                        />
+                      </label>
+                    </article>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setBatchAllocations(current => [
+                    ...current,
+                    makeBatchAllocation(1, current.length),
+                  ])}
+                >
+                  + Add another allocation
+                </button>
+
+                <p className="form-whisper">
+                  Allocated {batchAllocations.reduce(
+                    (total, allocation) => total + (Number(allocation.quantity) || 0),
+                    0,
+                  )} of {Number(quantity) || 0}
+                </p>
+
+                {batchSplitError && (
+                  <p className="form-error" role="alert">
+                    {batchSplitError}
+                  </p>
+                )}
+              </section>
+            )}
 
 
             <section className="sprig-form-section">
@@ -2893,6 +3416,130 @@ const formRef =
                   )
                 }}
               />
+
+              <div className="starting-setup-choice">
+                <SprigPicker
+                  title={getStartingSetupQuestion(
+                    startMethod,
+                    quantity,
+                  )}
+                  emptySummary="Choose a starting setup"
+                  options={startingSetupOptions}
+                  selectedValues={startingSetupIds}
+                  isOpen={isStartingSetupPickerOpen}
+                  onToggleOpen={() => setIsStartingSetupPickerOpen(
+                    current => !current,
+                  )}
+                  onToggleValue={setupId => setStartingSetupIds(current =>
+                    current.includes(setupId)
+                      ? current.filter(id => id !== setupId)
+                      : uniqueIds([...current, setupId]),
+                  )}
+                  allowCustomOption
+                  customOptionLabel="Add a starting setup"
+                  customInputLabel="What would you like to call this setup?"
+                  customInputPlaceholder="Snaplock bag, seed snail, small pot..."
+                  onCreateCustomOption={createStartingSetup}
+                />
+
+                {isStartingSetupPickerOpen && (
+                  <div className="starting-setup-help">
+                    <p className="form-whisper">
+                      This records the reusable setup, such as a snaplock bag, seed snail, propagation tray, pot or jar of water. It is separate from what the Plant Story began from.
+                    </p>
+
+                    {(onUpdateRecipe || onDeleteRecipe) && (
+                      <button
+                        type="button"
+                        className="sprig-picker-custom-trigger"
+                        aria-expanded={isManagingStartingSetups}
+                        onClick={() => setIsManagingStartingSetups(
+                          current => !current,
+                        )}
+                      >
+                        {isManagingStartingSetups
+                          ? 'Done managing starting setups'
+                          : 'Manage starting setups'}
+                      </button>
+                    )}
+
+                    {isManagingStartingSetups && (
+                      <div className="starting-setup-manager">
+                        {startingSetupOptions.map(option => (
+                          <div
+                            className="starting-setup-manager-row"
+                            key={option.value}
+                          >
+                            {editingStartingSetupId === option.value ? (
+                              <>
+                                <label>
+                                  Starting setup name
+                                  <input
+                                    type="text"
+                                    value={editingStartingSetupName}
+                                    onChange={event => setEditingStartingSetupName(
+                                      event.target.value,
+                                    )}
+                                    autoFocus
+                                  />
+                                </label>
+
+                                <div className="starting-setup-manager-actions">
+                                  <button
+                                    type="button"
+                                    className="sprig-picker-custom-cancel"
+                                    onClick={() => {
+                                      setEditingStartingSetupId(null)
+                                      setEditingStartingSetupName('')
+                                    }}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="sprig-picker-custom-save"
+                                    disabled={!editingStartingSetupName.trim()}
+                                    onClick={saveStartingSetupName}
+                                  >
+                                    Save name
+                                  </button>
+                                </div>
+                              </>
+                            ) : (
+                              <>
+                                <strong>{option.label}</strong>
+                                <div className="starting-setup-manager-actions">
+                                  {onUpdateRecipe && (
+                                    <button
+                                      type="button"
+                                      className="sprig-picker-custom-cancel"
+                                      onClick={() => {
+                                        setEditingStartingSetupId(option.value)
+                                        setEditingStartingSetupName(option.label)
+                                      }}
+                                    >
+                                      Rename
+                                    </button>
+                                  )}
+                                  {onDeleteRecipe && (
+                                    <button
+                                      type="button"
+                                      className="sprig-picker-custom-remove"
+                                      onClick={() => removeStartingSetup(option.value)}
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
 
               {startMethod ===
@@ -3767,13 +4414,13 @@ const formRef =
                 Sprig can still keep the Plant
                 Story without a harvest estimate.
               </p>
-              <fieldset className="form-fieldset">
+              <fieldset className="form-fieldset harvest-timing-choice-fieldset">
                 <legend>
-                  What are you estimating?
+                  Choose what the estimate means
                 </legend>
 
-                <div className="choice-grid">
-                  <label className="choice-card">
+                <div className="harvest-timing-choice-list">
+                  <label className="harvest-timing-choice">
                     <input
                       type="radio"
                       name="harvest-timing-mode"
@@ -3789,7 +4436,7 @@ const formRef =
                       }
                     />
 
-                    <span>
+                    <span className="harvest-timing-choice-copy">
                       <strong>
                         When I can start harvesting
                       </strong>
@@ -3802,7 +4449,7 @@ const formRef =
                     </span>
                   </label>
 
-                  <label className="choice-card">
+                  <label className="harvest-timing-choice">
                     <input
                       type="radio"
                       name="harvest-timing-mode"
@@ -3818,7 +4465,7 @@ const formRef =
                       }
                     />
 
-                    <span>
+                    <span className="harvest-timing-choice-copy">
                       <strong>
                         When it should be ready to harvest
                       </strong>
@@ -4175,4 +4822,3 @@ const formRef =
     </div>
   )
 }
-

@@ -1596,3 +1596,29 @@ I don't want us discovering in December that Sprig threw away half the clues.
 That, I think, is the important thing today's vanished conversation was leading us toward. 🌿
 
 CSS architecture cleanup
+
+
+ACTIVE — Plant Story shared batches, split lineage and Garden Trials
+
+Plant Stories may begin as one plant or as a batch of seeds, seedlings,
+plants, cuttings, tubers or other starting pieces. A batch remains one
+Plant Story while it genuinely shares a history. When it separates, a
+lineage event closes that shared parent and creates descendant Plant
+Stories for every living allocation. Failed quantities are recorded on
+the event without creating empty Plant Stories.
+
+The Add Plant Story form supports retrospective entry: record the shared
+beginning and the already-separated current allocations in one save.
+Existing batches can also be separated later from Plant Story detail.
+Descendants inherit evidence recorded before the split while owning new
+events, photographs, places, recipes and harvests after it.
+
+Garden Trials consume these same descendant Plant Stories. They do not
+create a second splitting system. A Trial created from a lineage event
+starts with baseline/changed comparison groups and keeps the common
+pre-split history explicit.
+
+Acceptance test: five sunflower seeds start together; the gardener can
+allocate them among current places/recipes, record failures, open each
+descendant story, see inherited history, and start one Garden Trial from
+the resulting branches.

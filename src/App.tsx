@@ -64,11 +64,17 @@ import {
   downloadGardenBackup,
 } from './services/backup';
 
+import {
+  splitPlantStory,
+  type PlantStorySplitRequest,
+} from './utils/plantLineage';
+
 import type {
   GardenData,
   GardenEvent,
   GardenPlan,
   GardenProduct,
+  GardenTrial,
   GrowingPlace,
   GrowingSetup,
   Ingredient,
@@ -2680,6 +2686,123 @@ function App() {
   }
 
 
+  function handleStartLineageTrial(
+    lineageEventId: string,
+    plantStoryIds: string[],
+  ) {
+    const lineageEvent = (
+      gardenData.plantStoryLineageEvents ??
+      []
+    ).find(event => event.id === lineageEventId);
+
+    const sourcePlant = lineageEvent
+      ? gardenData.plantStories.find(
+          plant => plant.id === lineageEvent.sourcePlantStoryId,
+        )
+      : undefined;
+
+    const trialId = `garden-trial-${crypto.randomUUID()}`;
+    const createdAt = new Date().toISOString();
+    const startDate = lineageEvent?.date ?? createdAt.slice(0, 10);
+    const trial: GardenTrial = {
+      id: trialId,
+      title: `${sourcePlant?.displayName ?? 'Shared batch'} comparison`,
+      startDate,
+      status: 'active',
+      purpose: 'Compare Plant Stories that share the same beginning.',
+      whatShouldStayComparable:
+        'These Plant Stories share the same history before they were separated.',
+      lineageEventId,
+      comparisonGroups: plantStoryIds.map((plantStoryId, index) => {
+        const plant = gardenData.plantStories.find(
+          item => item.id === plantStoryId,
+        );
+
+        return {
+          id: `trial-group-${crypto.randomUUID()}`,
+          label: plant?.displayName ?? `Group ${index + 1}`,
+          role: index === 0 ? 'baseline' : 'changed',
+          plantStoryIds: [plantStoryId],
+        };
+      }),
+      relationships: plantStoryIds.map(plantStoryId => {
+        const plant = gardenData.plantStories.find(
+          item => item.id === plantStoryId,
+        );
+
+        return {
+          targetType: 'plant-story' as const,
+          targetId: plantStoryId,
+          label: plant?.displayName ?? 'Plant Story',
+          createdAt,
+        };
+      }),
+      observations: [],
+      createdAt,
+    };
+
+    const updatedGardenData = {
+      ...gardenData,
+      gardenTrials: [
+        ...(gardenData.gardenTrials ?? []),
+        trial,
+      ],
+    };
+
+    rememberCurrentJourneyState();
+    prepareForRecordNavigation();
+    setGardenData(updatedGardenData);
+    saveGardenData(updatedGardenData);
+    setSelectedPlantId(null);
+    setSelectedGardenTrialId(trialId);
+    setActivePage('garden-trials');
+  }
+
+
+  function handleAddPlantWithSplit(
+    parentPlant: PlantStory,
+    request: PlantStorySplitRequest,
+  ): string | undefined {
+    try {
+      const gardenWithParent = {
+        ...gardenData,
+        plantStories: [
+          ...gardenData.plantStories,
+          parentPlant,
+        ],
+      };
+
+      const result = splitPlantStory(
+        gardenWithParent,
+        request,
+      );
+
+      setGardenData(
+        result.gardenData,
+      );
+
+      saveGardenData(
+        result.gardenData,
+      );
+
+      setIsAddPlantOpen(
+        false,
+      );
+
+      setSelectedPlantId(
+        result.descendants[0]?.id ??
+        parentPlant.id,
+      );
+
+      return undefined;
+    } catch (error) {
+      return error instanceof Error
+        ? error.message
+        : 'Sprig could not save this shared batch.';
+    }
+  }
+
+
   /* =======================================
      OPEN PLAN AS REAL RECORD
   ======================================= */
@@ -3315,7 +3438,71 @@ function App() {
   function handleDeleteRecipe(
     recipeId:
       string,
-  ) {
+  ): boolean {
+    const linkedPlantCount =
+      gardenData.plantStories.filter(
+        plant =>
+          (plant.startingGrowingSetupIds
+            ?.includes(recipeId) ??
+            false) ||
+          (plant.currentGrowingSetupIds
+            ?.includes(recipeId) ??
+            false) ||
+          (plant.previousGrowingSetupIdsV2
+            ?.includes(recipeId) ??
+            false) ||
+          (plant.growingHistory?.some(
+            entry =>
+              (entry.growingSetupIds
+                ?.includes(recipeId) ??
+                false) ||
+              entry.growingSetupId ===
+                recipeId,
+          ) ?? false) ||
+          plant.currentGrowingSetupId ===
+            recipeId ||
+          (plant.previousGrowingSetupIds
+            ?.includes(recipeId) ??
+            false),
+      ).length;
+
+    const linkedRecipeCount =
+      (gardenData.growingSetups ?? []).filter(
+        recipe =>
+          recipe.id !== recipeId &&
+          (recipe.recipeComponents?.some(
+            component =>
+              component.sourceType ===
+                'growing-setup' &&
+              component.sourceId ===
+                recipeId,
+          ) ?? false),
+      ).length;
+
+    const linkedPurchaseCount =
+      (gardenData.purchases ?? []).filter(
+        purchase =>
+          purchase.itemType ===
+            'growing-setup' &&
+          purchase.itemId === recipeId,
+      ).length;
+
+    const relationshipCount =
+      linkedPlantCount +
+      linkedRecipeCount +
+      linkedPurchaseCount;
+
+    if (relationshipCount > 0) {
+      window.alert(
+        `Sprig can't permanently delete this starting setup because it is still connected to ${relationshipCount} ${
+          relationshipCount === 1
+            ? 'garden record'
+            : 'garden records'
+        }. Rename it instead so those connections remain intact.`,
+      );
+      return false;
+    }
+
     const updatedGardenData = {
       ...gardenData,
 
@@ -3339,6 +3526,8 @@ function App() {
     saveGardenData(
       updatedGardenData,
     );
+
+    return true;
   }
 
 
@@ -5318,6 +5507,30 @@ function App() {
     plantId:
       string,
   ) {
+    const plant = gardenData.plantStories.find(
+      item => item.id === plantId,
+    );
+    const hasLineage = Boolean(
+      plant?.parentPlantStoryId ||
+      gardenData.plantStories.some(
+        item => item.parentPlantStoryId === plantId,
+      ) ||
+      (gardenData.plantStoryLineageEvents ?? []).some(
+        event =>
+          event.sourcePlantStoryId === plantId ||
+          event.allocations.some(
+            allocation => allocation.descendantPlantStoryId === plantId,
+          ),
+      ),
+    );
+
+    if (hasLineage) {
+      window.alert(
+        'This Plant Story belongs to a shared lineage and cannot be permanently deleted without breaking its inherited history. Archive it instead.',
+      );
+      return;
+    }
+
     const updatedGardenData = {
       ...gardenData,
 
@@ -5333,14 +5546,51 @@ function App() {
       events:
         gardenData
           .events
-          .filter(
-            event =>
-              !event
-                .plantStoryIds
-                .includes(
-                  plantId,
-                ),
+          .map(event => ({
+            ...event,
+            plantStoryIds: event.plantStoryIds.filter(
+              id => id !== plantId,
+            ),
+            plantGrowingTransitions:
+              event.plantGrowingTransitions?.filter(
+                transition => transition.plantStoryId !== plantId,
+              ),
+          })),
+
+      harvests:
+        gardenData.harvests.map(harvest => ({
+          ...harvest,
+          plantStoryIds: harvest.plantStoryIds.filter(
+            id => id !== plantId,
           ),
+        })),
+
+      plans:
+        gardenData.plans.map(plan => ({
+          ...plan,
+          plantStoryIds: plan.plantStoryIds?.filter(
+            id => id !== plantId,
+          ),
+        })),
+
+      gardenTrials:
+        (gardenData.gardenTrials ?? []).map(trial => ({
+          ...trial,
+          relationships: (trial.relationships ?? []).filter(
+            relationship => !(
+              relationship.targetType === 'plant-story' &&
+              relationship.targetId === plantId
+            ),
+          ),
+          comparisonGroups: (trial.comparisonGroups ?? [])
+            .map(group => ({
+              ...group,
+              plantStoryIds: group.plantStoryIds.filter(
+                id => id !== plantId,
+              ),
+            }))
+            .filter(group => group.plantStoryIds.length > 0),
+        })),
     };
 
 
@@ -5389,6 +5639,37 @@ function App() {
     saveGardenData(
       updatedGardenData,
     );
+  }
+
+
+  function handleSplitPlantStory(
+    request: PlantStorySplitRequest,
+  ): string | undefined {
+    try {
+      const result = splitPlantStory(
+        gardenData,
+        request,
+      );
+
+      setGardenData(
+        result.gardenData,
+      );
+
+      saveGardenData(
+        result.gardenData,
+      );
+
+      setSelectedPlantId(
+        result.descendants[0]?.id ??
+        request.sourcePlantStoryId,
+      );
+
+      return undefined;
+    } catch (error) {
+      return error instanceof Error
+        ? error.message
+        : 'Sprig could not separate this planting.';
+    }
   }
 
 
@@ -5829,7 +6110,7 @@ function App() {
             onAddRecipe={
               handleAddRecipe
             }
-            
+
             growingSetups={
               gardenData.growingSetups ??
               []
@@ -6226,6 +6507,14 @@ function App() {
 
           onUpdatePlant={
             handleUpdatePlant
+          }
+
+          onSplitPlantStory={
+            handleSplitPlantStory
+          }
+
+          onStartLineageTrial={
+            handleStartLineageTrial
           }
         />
 
@@ -6742,6 +7031,12 @@ if (
                 : handleAddPlant
             }
 
+            onAddPlantWithSplit={
+              planToRecord
+                ? undefined
+                : handleAddPlantWithSplit
+            }
+
             onAddGrowingPlace={
               handleAddGrowingPlace
             }
@@ -6756,6 +7051,14 @@ if (
 
             onAddRecipe={
               handleAddRecipe
+            }
+
+            onUpdateRecipe={
+              handleUpdateRecipe
+            }
+
+            onDeleteRecipe={
+              handleDeleteRecipe
             }
 
             onClose={
@@ -7648,6 +7951,14 @@ if (
               handleAddRecipe
             }
 
+            onUpdateRecipe={
+              handleUpdateRecipe
+            }
+
+            onDeleteRecipe={
+              handleDeleteRecipe
+            }
+
             onClose={
               handleClosePlanPlantEditor
             }
@@ -8187,6 +8498,10 @@ if (
             handleAddPlant
           }
 
+          onAddPlantWithSplit={
+            handleAddPlantWithSplit
+          }
+
           onAddGrowingPlace={
             handleAddGrowingPlace
           }
@@ -8201,6 +8516,14 @@ if (
 
           onAddRecipe={
             handleAddRecipe
+          }
+
+          onUpdateRecipe={
+            handleUpdateRecipe
+          }
+
+          onDeleteRecipe={
+            handleDeleteRecipe
           }
 
           onClose={() =>

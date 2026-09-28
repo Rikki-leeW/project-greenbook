@@ -2219,6 +2219,35 @@ image.png
   background: rgba(249, 248, 238, 0.76);
 }
 
+
+/* =======================================
+   PICKER CUSTOM-OPTION LAYOUT
+
+   Button appearance is owned by
+   components/buttons.css.
+======================================= */
+
+.sprig-picker-custom {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 9px;
+}
+
+.sprig-picker-custom-entry,
+.sprig-picker-custom-label {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sprig-picker-custom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .ask-sprig-form label {
   display: block;
   margin-bottom: 9px;

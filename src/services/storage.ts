@@ -412,6 +412,43 @@ function normalizeSavedComparisons(
    NORMALISE GARDEN DATA
 ======================================= */
 
+function replaceTemporaryStartingSetupRecords(
+  data: GardenData,
+): GardenData {
+  const growingSetups = data.growingSetups ?? []
+  const temporarySetup = growingSetups.find(setup => {
+    const name = setup.name.trim().toLowerCase()
+    return name === 'growing system adding test' ||
+      name === 'growing stem adding test'
+  })
+  const hydroponicsSetup = growingSetups.find(
+    setup => setup.name.trim().toLowerCase() === 'hydroponics',
+  )
+
+  /* These records were created together while testing this picker. Their
+     co-existence identifies that temporary data without changing a genuine
+     Hydroponics setup that a gardener may create later. */
+  if (!temporarySetup || !hydroponicsSetup) {
+    return data
+  }
+
+  const remappedData = JSON.parse(
+    JSON.stringify(data).replaceAll(
+      `"${temporarySetup.id}"`,
+      `"${hydroponicsSetup.id}"`,
+    ),
+  ) as GardenData
+
+  return {
+    ...remappedData,
+    growingSetups: (remappedData.growingSetups ?? [])
+      .filter(setup => setup.id !== temporarySetup.id)
+      .map(setup => setup.id === hydroponicsSetup.id
+        ? { ...setup, name: 'Snaplock Bag' }
+        : setup),
+  }
+}
+
 /*
  * Sprig's garden format grows as new
  * collections and relationships are added.
@@ -426,8 +463,37 @@ function normalizeSavedComparisons(
 export function normalizeGardenData(
   data: GardenData,
 ): GardenData {
+  const cleanedData = replaceTemporaryStartingSetupRecords(data)
+
   return {
-    ...data,
+    ...cleanedData,
+
+    plantStories:
+      (
+        cleanedData.plantStories ??
+        []
+      ).map(
+        plant => ({
+          ...plant,
+          currentQuantity:
+            plant.currentQuantity ??
+            plant.quantity ??
+            1,
+        }),
+      ),
+
+    plantStoryLineageEvents:
+      (
+        cleanedData.plantStoryLineageEvents ??
+        []
+      ).map(
+        event => ({
+          ...event,
+          allocations:
+            event.allocations ??
+            [],
+        }),
+      ),
 
 
     /* =======================================
@@ -435,27 +501,27 @@ export function normalizeGardenData(
     ======================================= */
 
     growingPlaces:
-      data.growingPlaces ??
+      cleanedData.growingPlaces ??
       [],
 
     growingSetups:
-      data.growingSetups ??
+      cleanedData.growingSetups ??
       [],
 
     ingredients:
-      data.ingredients ??
+      cleanedData.ingredients ??
       [],
 
     products:
-      data.products ??
+      cleanedData.products ??
       [],
 
     purchases:
-      data.purchases ??
+      cleanedData.purchases ??
       [],
 
     costAllocations:
-      data.costAllocations ??
+      cleanedData.costAllocations ??
       [],
 
 
@@ -464,15 +530,15 @@ export function normalizeGardenData(
     ======================================= */
 
     gardenNotes:
-      data.gardenNotes ??
+      cleanedData.gardenNotes ??
       [],
 
     plantReferences:
-      data.plantReferences ??
+      cleanedData.plantReferences ??
       [],
 
     savedKnowledgeSources:
-      data.savedKnowledgeSources ??
+      cleanedData.savedKnowledgeSources ??
       [],
 
 
@@ -482,7 +548,7 @@ export function normalizeGardenData(
 
     gardenTrials:
       (
-        data.gardenTrials ??
+        cleanedData.gardenTrials ??
         []
       ).map(
         trial => ({
@@ -499,6 +565,10 @@ export function normalizeGardenData(
           relationships:
             trial.relationships ??
             [],
+
+          comparisonGroups:
+            trial.comparisonGroups ??
+            [],
         }),
       ),
 
@@ -508,7 +578,7 @@ export function normalizeGardenData(
     ======================================= */
 
     galleryPhotos:
-      data.galleryPhotos ??
+      cleanedData.galleryPhotos ??
       [],
 
 
@@ -517,7 +587,7 @@ export function normalizeGardenData(
     ======================================= */
 
     harvests:
-      data.harvests ??
+      cleanedData.harvests ??
       [],
 
 
@@ -527,7 +597,7 @@ export function normalizeGardenData(
 
     plans:
       (
-        data.plans ??
+        cleanedData.plans ??
         []
       ).map(
         plan => ({
@@ -566,7 +636,7 @@ export function normalizeGardenData(
 
     savedComparisons:
       normalizeSavedComparisons(
-        data.savedComparisons,
+        cleanedData.savedComparisons,
       ),
 
 
@@ -576,7 +646,7 @@ export function normalizeGardenData(
 
     events:
       (
-        data.events ??
+        cleanedData.events ??
         []
       ).map(
         event => ({

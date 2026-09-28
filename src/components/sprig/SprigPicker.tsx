@@ -606,7 +606,7 @@ export default function SprigPicker<
                     )
                   }
                 >
-                  ï¼‹ {customOptionLabel}
+                  + {customOptionLabel}
                 </button>
               ) : (
                 <div className="sprig-picker-custom-entry">

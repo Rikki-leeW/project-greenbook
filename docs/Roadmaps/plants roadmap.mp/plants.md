@@ -35,6 +35,15 @@ Example:
 12/8/26
 ⬜ lant Stories V2
 
+⬜ Shared batch and split lineage (active)
+  - quantity started and quantity currently tracked
+  - retrospective batch entry and separation in one form
+  - later separation from Plant Story detail
+  - living allocations become descendant Plant Stories
+  - failed allocations remain evidence without empty stories
+  - descendants inherit pre-split Journal/Harvest evidence
+  - Garden Trials use the same lineage branches
+
 □ Expected harvest window
 □ Current estimated harvest date
 □ Actual harvest date(s)

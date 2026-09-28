@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { BackToTop } from '../components/layout/GardenPage';
 import DetailPageTemplate from '../components/templates/DetailPageTemplate';
 import AddPlantForm from '../components/forms/AddPlantForm';
+import SplitPlantStoryForm from '../components/forms/SplitPlantStoryForm';
 import SprigPhotoGallery from '../components/photos/SprigPhotoGallery';
 import SprigPhotoPicker from '../components/photos/SprigPhotoPicker';
 import SprigQuickPeek from '../components/common/SprigQuickPeek';
@@ -32,6 +33,14 @@ import type {
 import { downloadJson, printDocument } from '../utils/exportUtils';
 
 import type { AppPage } from '../types/navigation';
+
+import {
+    getPlantCurrentQuantity,
+    getPlantDescendants,
+    getPlantLineageEvidenceLinks,
+    recordBelongsToPlantLineage,
+    type PlantStorySplitRequest,
+} from '../utils/plantLineage';
 
 /* =======================================
    TYPES
@@ -69,6 +78,13 @@ interface PlantDetailProps {
     onDeleteEvent: (eventId: string) => void;
     onDeletePlant: (plantId: string) => void;
     onUpdatePlant: (plant: PlantStory) => void;
+    onSplitPlantStory: (
+        request: PlantStorySplitRequest,
+    ) => string | undefined;
+    onStartLineageTrial: (
+        lineageEventId: string,
+        plantStoryIds: string[],
+    ) => void;
 }
 
 type PlantDurationDisplayUnit = 'days' | 'weeks' | 'months';
@@ -318,21 +334,20 @@ function getHarvestTimelineAmount(
     }
 
     if (harvest.measurementAmount !== undefined) {
-        let unitLabel = '';
-
-        switch (harvest.measurementUnit) {
-            case 'gram': unitLabel = 'g'; break;
-            case 'kilogram': unitLabel = 'kg'; break;
-            case 'millilitre': unitLabel = 'mL'; break;
-            case 'litre': unitLabel = 'L'; break;
-            case 'centimetre': unitLabel = 'cm'; break;
-            case 'inch': unitLabel = 'in'; break;
-            case 'other':
-                unitLabel = harvest.customMeasurementUnitLabel ?? '';
-                break;
-            default:
-                unitLabel = harvest.measurementUnit ?? '';
-        }
+        const unitLabel = (() => {
+            switch (harvest.measurementUnit) {
+                case 'gram': return 'g';
+                case 'kilogram': return 'kg';
+                case 'millilitre': return 'mL';
+                case 'litre': return 'L';
+                case 'centimetre': return 'cm';
+                case 'inch': return 'in';
+                case 'other':
+                    return harvest.customMeasurementUnitLabel ?? '';
+                default:
+                    return harvest.measurementUnit ?? '';
+            }
+        })();
 
         pieces.push(
             unitLabel
@@ -389,9 +404,52 @@ export default function PlantDetail({
     onDeleteEvent,
     onDeletePlant,
     onUpdatePlant,
+    onSplitPlantStory,
+    onStartLineageTrial,
 }: PlantDetailProps) {
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isVariationOpen, setIsVariationOpen] = useState(false);
+    const [isSplitOpen, setIsSplitOpen] = useState(false);
+
+    const currentQuantity = getPlantCurrentQuantity(plant);
+    const lineageEvidenceLinks = useMemo(
+        () => getPlantLineageEvidenceLinks(gardenData, plant.id),
+        [gardenData, plant.id],
+    );
+    const parentPlant = plant.parentPlantStoryId
+        ? plants.find(item => item.id === plant.parentPlantStoryId)
+        : undefined;
+    const directDescendants = useMemo(
+        () => getPlantDescendants(gardenData, plant.id).filter(
+            item => item.parentPlantStoryId === plant.id,
+        ),
+        [gardenData, plant.id],
+    );
+    const activeLineageEvent = useMemo(
+        () => {
+            const lineageEvents = gardenData.plantStoryLineageEvents ?? [];
+
+            if (plant.createdByLineageEventId) {
+                return lineageEvents.find(
+                    event => event.id === plant.createdByLineageEventId,
+                );
+            }
+
+            return [...lineageEvents]
+                .reverse()
+                .find(event => event.sourcePlantStoryId === plant.id);
+        },
+        [gardenData.plantStoryLineageEvents, plant.createdByLineageEventId, plant.id],
+    );
+    const trialPlantStoryIds = activeLineageEvent
+        ? activeLineageEvent.allocations
+            .filter(
+                allocation =>
+                    allocation.outcome === 'plant-story' &&
+                    Boolean(allocation.descendantPlantStoryId),
+            )
+            .map(allocation => allocation.descendantPlantStoryId!)
+        : [];
 
     const sprigInsightResult = useMemo(
         () => buildSprigInsights(gardenData),
@@ -480,6 +538,10 @@ export default function PlantDetail({
         )
         : undefined;
 
+    const startingSetups = (plant.startingGrowingSetupIds ?? [])
+        .map(id => growingSetups.find(setup => setup.id === id))
+        .filter((setup): setup is GrowingSetup => Boolean(setup));
+
     const currentRecipeIngredients =
         currentGrowingSetup?.ingredientIds
             ?.map(id => ingredients.find(item => item.id === id))
@@ -532,7 +594,11 @@ export default function PlantDetail({
     /* HARVEST STORY */
 
     const plantHarvests = [...harvests]
-        .filter(item => item.plantStoryIds.includes(plant.id))
+        .filter(item => recordBelongsToPlantLineage(
+            item.plantStoryIds,
+            item.date,
+            lineageEvidenceLinks,
+        ))
         .sort(
             (a, b) =>
                 new Date(a.date).getTime() -
@@ -888,7 +954,11 @@ export default function PlantDetail({
         .filter(
             event =>
                 event.plantStoryIds.length === 0 ||
-                event.plantStoryIds.includes(plant.id),
+                recordBelongsToPlantLineage(
+                    event.plantStoryIds,
+                    event.date,
+                    lineageEvidenceLinks,
+                ),
         )
         .sort(
             (a, b) =>
@@ -897,7 +967,11 @@ export default function PlantDetail({
         );
 
     const directlyLinkedPlantEvents = plantEvents.filter(
-        event => event.plantStoryIds.includes(plant.id),
+        event => recordBelongsToPlantLineage(
+            event.plantStoryIds,
+            event.date,
+            lineageEvidenceLinks,
+        ),
     );
 
     const storyTimeline = [
@@ -920,28 +994,51 @@ export default function PlantDetail({
     /* PHOTOGRAPHS RETAIN THEIR SOURCE OWNERSHIP */
 
     const plantPhotographicStory: PlantPhotographicStoryItem[] = [
-        ...(plant.photoUrls ?? []).map((photoUrl, index) => {
-            const metadata = getPhotoMetadata(
-                photoUrl, index, plant.photoMetadata,
+        ...lineageEvidenceLinks.flatMap(link => {
+            const sourcePlant = plants.find(
+                item => item.id === link.plantStoryId,
             );
 
-            return {
-                key: metadata?.photoId ?? `plant-${plant.id}-${index}`,
-                photoUrl,
-                photoDate:
-                    metadata?.photoDate ?? plant.photoDates?.[index],
-                photoTime: metadata?.photoTime,
-                title: metadata?.title,
-                notes: metadata?.notes,
-                tags: metadata?.tags,
-                purpose: metadata?.purpose,
-                sourceType: 'plant-story' as const,
-                sourceId: plant.id,
-                sourcePhotoIndex: index,
-                sourceLabel: 'Plant Story',
-                sourceDetail: 'Added directly to this Plant Story',
-                fallbackDate: plant.plantedDate,
-            };
+            if (!sourcePlant) return [];
+
+            return (sourcePlant.photoUrls ?? []).flatMap((photoUrl, index) => {
+                const metadata = getPhotoMetadata(
+                    photoUrl, index, sourcePlant.photoMetadata,
+                );
+                const photoDate =
+                    metadata?.photoDate ?? sourcePlant.photoDates?.[index];
+
+                if (
+                    link.untilDate &&
+                    photoDate &&
+                    photoDate.slice(0, 10) > link.untilDate.slice(0, 10)
+                ) {
+                    return [];
+                }
+
+                return [{
+                    key:
+                        metadata?.photoId ??
+                        `plant-${sourcePlant.id}-${index}`,
+                    photoUrl,
+                    photoDate,
+                    photoTime: metadata?.photoTime,
+                    title: metadata?.title,
+                    notes: metadata?.notes,
+                    tags: metadata?.tags,
+                    purpose: metadata?.purpose,
+                    sourceType: 'plant-story' as const,
+                    sourceId: sourcePlant.id,
+                    sourcePhotoIndex: index,
+                    sourceLabel: link.inherited
+                        ? 'Inherited Plant Story photograph'
+                        : 'Plant Story',
+                    sourceDetail: link.inherited
+                        ? `From the shared beginning in ${sourcePlant.displayName}`
+                        : 'Added directly to this Plant Story',
+                    fallbackDate: sourcePlant.plantedDate,
+                }];
+            });
         }),
 
         ...directlyLinkedPlantEvents.flatMap(event =>
@@ -1239,7 +1336,7 @@ export default function PlantDetail({
 
     function deletePlantStory() {
         if (window.confirm(
-            `Permanently delete "${plant.displayName}"?\n\nThis removes the Plant Story and its linked plant-specific Journal entries.\n\nThis cannot be undone.`,
+            `Permanently delete "${plant.displayName}"?\n\nThe Plant Story will be removed from its relationships. Its Journal and Harvest records will remain in your garden history.\n\nA Plant Story that belongs to shared lineage cannot be deleted; archive it instead.\n\nThis cannot be undone.`,
         )) {
             onDeletePlant(plant.id);
         }
@@ -1503,12 +1600,17 @@ export default function PlantDetail({
             let onSecondaryAction: (() => void) | undefined;
 
             if (item.sourceType === 'plant-story') {
-                actionLabel = 'Edit photograph';
-                onAction = () =>
-                    openPlantPhotoEditor(item.sourcePhotoIndex);
-                secondaryActionLabel = 'Remove photograph';
-                onSecondaryAction = () =>
-                    deletePlantPhoto(item.sourcePhotoIndex);
+                if (item.sourceId === plant.id) {
+                    actionLabel = 'Edit photograph';
+                    onAction = () =>
+                        openPlantPhotoEditor(item.sourcePhotoIndex);
+                    secondaryActionLabel = 'Remove photograph';
+                    onSecondaryAction = () =>
+                        deletePlantPhoto(item.sourcePhotoIndex);
+                } else {
+                    actionLabel = 'Open shared beginning';
+                    onAction = () => onOpenPlant(item.sourceId);
+                }
             } else if (item.sourceType === 'garden-event') {
                 actionLabel = 'Open Journal moment';
                 onAction = () => onOpenJournalEntry(item.sourceId);
@@ -1586,6 +1688,18 @@ export default function PlantDetail({
                         >
                             🌱 Create a variation
                         </button>
+
+                        {currentQuantity > 1 &&
+                        plant.status !== 'finished' &&
+                        plant.status !== 'failed' && (
+                            <button
+                                type="button"
+                                className="secondary-button"
+                                onClick={() => setIsSplitOpen(true)}
+                            >
+                                Separate this planting
+                            </button>
+                        )}
 
                         <button
                             type="button"
@@ -1731,6 +1845,18 @@ export default function PlantDetail({
                                 </div>
 
                                 <div>
+                                    <dt>Tracked now</dt>
+                                    <dd>
+                                        <strong>{currentQuantity}</strong>
+                                        <span className="plant-detail-fact-note">
+                                            {currentQuantity === 1
+                                                ? 'One plant or starting piece remains in this story'
+                                                : 'Plants or starting pieces currently tracked together'}
+                                        </span>
+                                    </dd>
+                                </div>
+
+                                <div>
                                     <dt>Where it came from</dt>
                                     <dd>
                                         <strong>
@@ -1747,9 +1873,96 @@ export default function PlantDetail({
                                         </span>
                                     </dd>
                                 </div>
+
+                                {startingSetups.length > 0 && (
+                                    <div>
+                                        <dt>Started using</dt>
+                                        <dd>
+                                            <strong>
+                                                {startingSetups
+                                                    .map(setup => setup.name)
+                                                    .join(' · ')}
+                                            </strong>
+                                            <span className="plant-detail-fact-note">
+                                                Reusable starting setup saved in Growing
+                                            </span>
+                                        </dd>
+                                    </div>
+                                )}
                             </dl>
                         </article>
                     </section>
+
+                    {(parentPlant || directDescendants.length > 0) && (
+                        <section className="story-section">
+                            <div className="section-heading">
+                                <div>
+                                    <p className="section-label">
+                                        Shared lineage
+                                    </p>
+                                    <h2>Plant Stories from one beginning</h2>
+                                </div>
+                            </div>
+
+                            <div className="story-information-grid">
+                                {parentPlant && (
+                                    <article className="story-info-card">
+                                        <p className="section-label">
+                                            Shared beginning
+                                        </p>
+                                        <h3>{parentPlant.displayName}</h3>
+                                        <p>
+                                            This story inherits everything recorded
+                                            before it was separated.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            className="open-record-button"
+                                            onClick={() => onOpenPlant(parentPlant.id)}
+                                        >
+                                            Open parent story →
+                                        </button>
+                                    </article>
+                                )}
+
+                                {directDescendants.map(descendant => (
+                                    <article
+                                        className="story-info-card"
+                                        key={descendant.id}
+                                    >
+                                        <p className="section-label">
+                                            Descendant Plant Story
+                                        </p>
+                                        <h3>{descendant.displayName}</h3>
+                                        <p>
+                                            {getPlantCurrentQuantity(descendant)} currently tracked
+                                        </p>
+                                        <button
+                                            type="button"
+                                            className="open-record-button"
+                                            onClick={() => onOpenPlant(descendant.id)}
+                                        >
+                                            Open story →
+                                        </button>
+                                    </article>
+                                ))}
+                            </div>
+
+                            {activeLineageEvent &&
+                            trialPlantStoryIds.length > 1 && (
+                                <button
+                                    type="button"
+                                    className="enter-button"
+                                    onClick={() => onStartLineageTrial(
+                                        activeLineageEvent.id,
+                                        trialPlantStoryIds,
+                                    )}
+                                >
+                                    Start a Garden Trial with these branches
+                                </button>
+                            )}
+                        </section>
+                    )}
 
                     {/* EARLY JOURNEY */}
 
@@ -2967,6 +3180,16 @@ export default function PlantDetail({
                     onAddIngredient={onAddIngredient}
                     onAddProduct={onAddProduct}
                     onClose={() => setIsVariationOpen(false)}
+                />
+            )}
+
+            {isSplitOpen && (
+                <SplitPlantStoryForm
+                    plant={plant}
+                    growingPlaces={growingPlaces}
+                    growingSetups={growingSetups}
+                    onSplit={onSplitPlantStory}
+                    onClose={() => setIsSplitOpen(false)}
                 />
             )}
 

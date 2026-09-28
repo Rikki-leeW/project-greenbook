@@ -678,6 +678,11 @@ export default function AppLibrary({
             ?.includes(recipe.id) ??
           false;
 
+        const linkedInStartingSetups =
+          plant.startingGrowingSetupIds
+            ?.includes(recipe.id) ??
+          false;
+
         const linkedInPreviousSetups =
           plant.previousGrowingSetupIdsV2
             ?.includes(recipe.id) ??
@@ -701,6 +706,7 @@ export default function AppLibrary({
             false);
 
         return (
+          linkedInStartingSetups ||
           linkedInCurrentSetups ||
           linkedInPreviousSetups ||
           linkedInGrowingHistory ||
