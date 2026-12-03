@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
 import { BackToTop } from '../components/layout/GardenPage';
+import WeatherRangeView from '../components/weather/WeatherRangeView';
+import { weatherForPlant } from '../utils/weatherEvidence';
+import { weatherPeriodDefaults } from '../utils/localWeatherForecast';
+import { localWeatherDate } from '../utils/weatherReadings';
 import DetailPageTemplate from '../components/templates/DetailPageTemplate';
 import AddPlantForm from '../components/forms/AddPlantForm';
 import SplitPlantStoryForm from '../components/forms/SplitPlantStoryForm';
@@ -47,8 +51,10 @@ import {
 ======================================= */
 
 interface PlantDetailProps {
+    onSaveWeatherHistory: (days: import('../types').HistoricalWeatherDay[]) => number;
     plant: PlantStory;
     gardenData: GardenData;
+    onOpenWeatherReading: (id: string) => void;
     plants: PlantStory[];
     onOpenPlant: (plantId: string) => void;
     onComparePlants: (plantIds: string[]) => void;
@@ -378,6 +384,8 @@ function createSafeFileName(value: string): string {
 export default function PlantDetail({
     plant,
     gardenData,
+    onSaveWeatherHistory,
+    onOpenWeatherReading,
     plants,
     growingPlaces,
     growingSetups,
@@ -1036,7 +1044,7 @@ export default function PlantDetail({
                     sourceDetail: link.inherited
                         ? `From the shared beginning in ${sourcePlant.displayName}`
                         : 'Added directly to this Plant Story',
-                    fallbackDate: sourcePlant.plantedDate,
+                    fallbackDate: metadata?.importSource ? undefined : sourcePlant.plantedDate,
                 }];
             });
         }),
@@ -1050,7 +1058,7 @@ export default function PlantDetail({
                 return {
                     key: metadata?.photoId ?? `event-${event.id}-${index}`,
                     photoUrl,
-                    photoDate: metadata?.photoDate ?? event.date,
+                    photoDate: metadata?.photoDate ?? (metadata?.importSource ? undefined : event.date),
                     photoTime: metadata?.photoTime,
                     title: metadata?.title ?? event.title,
                     notes: metadata?.notes,
@@ -1061,7 +1069,7 @@ export default function PlantDetail({
                     sourcePhotoIndex: index,
                     sourceLabel: 'Journal moment',
                     sourceDetail: event.title,
-                    fallbackDate: event.date,
+                    fallbackDate: metadata?.importSource ? undefined : event.date,
                 };
             }),
         ),
@@ -1077,7 +1085,7 @@ export default function PlantDetail({
                         metadata?.photoId ??
                         `harvest-${harvest.id}-${index}`,
                     photoUrl,
-                    photoDate: metadata?.photoDate ?? harvest.date,
+                    photoDate: metadata?.photoDate ?? (metadata?.importSource ? undefined : harvest.date),
                     photoTime: metadata?.photoTime,
                     title:
                         metadata?.title ??
@@ -1090,7 +1098,7 @@ export default function PlantDetail({
                     sourcePhotoIndex: index,
                     sourceLabel: 'Harvest',
                     sourceDetail: getHarvestTimelineTitle(harvest),
-                    fallbackDate: harvest.date,
+                    fallbackDate: metadata?.importSource ? undefined : harvest.date,
                 };
             }),
         ),
@@ -1667,6 +1675,16 @@ export default function PlantDetail({
                 onHome={onOpenPlants}
                 navigationAriaLabel="Plant Story navigation"
             >
+                    <WeatherRangeView label="View weather for this Plant Story"
+                        {...weatherPeriodDefaults(plant.sownDate ?? plant.plantedDate, plant.completedAt)}
+                        since={{ label: 'Since planting', from: (plant.plantedOutDate ?? plant.plantedDate).slice(0, 10),
+                            to: [localWeatherDate(), plant.completedAt?.slice(0, 10),
+                                gardenData.plantStoryLineageEvents?.find(event => event.sourcePlantStoryId === plant.id)?.date.slice(0, 10),
+                            ].filter((date): date is string => Boolean(date)).sort()[0] }}
+                        readings={weatherForPlant(gardenData, plant)} places={growingPlaces}
+                        location={gardenData.weatherLocation} onOpen={onOpenWeatherReading}
+                        onSaveHistory={onSaveWeatherHistory}
+                        onSetLocation={() => onNavigate('weather')} />
                     {/* RECORD ACTIONS */}
 
                     <section
@@ -3151,6 +3169,8 @@ export default function PlantDetail({
 
             {isEditOpen && (
                 <AddPlantForm
+                    weather={gardenData}
+                    onSaveWeatherHistory={onSaveWeatherHistory}
                     GrowingPlaces={growingPlaces}
                     GrowingSetups={growingSetups}
                     Ingredients={ingredients}
@@ -3168,6 +3188,8 @@ export default function PlantDetail({
 
             {isVariationOpen && (
                 <AddPlantForm
+                    weather={gardenData}
+                    onSaveWeatherHistory={onSaveWeatherHistory}
                     GrowingPlaces={growingPlaces}
                     GrowingSetups={growingSetups}
                     Ingredients={ingredients}

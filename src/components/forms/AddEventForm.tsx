@@ -41,7 +41,15 @@ import type {
 } from '../../types';
 
 
+import WeatherDateContext from '../weather/WeatherDateContext';
+import useLocalForecast from '../../hooks/useLocalForecast';
+import useHistoricalWeather from '../../hooks/useHistoricalWeather';
+import HistoricalWeatherAction from '../weather/HistoricalWeatherAction';
+import { weatherForJournalEntry } from '../../utils/weatherEvidence';
+import type { GardenData } from '../../types';
+
 interface AddEventFormProps {
+  weather: Pick<GardenData, 'weatherReadings' | 'weatherLocation'>;
   plantId: string;
   plants: PlantStory[];
   growingPlaces: GrowingPlace[];
@@ -578,6 +586,7 @@ function getTransplantKindLabel(
 ======================================= */
 
 export default function AddEventForm({
+  weather,
   plantId,
   plants,
   growingPlaces,
@@ -594,6 +603,8 @@ export default function AddEventForm({
   onAddHarvest,
   onClose,
 }: AddEventFormProps) {
+  const [includeWeather, setIncludeWeather] = useState(eventToEdit?.includeWeather ?? false);
+  const outlook = useLocalForecast(includeWeather ? weather.weatherLocation : undefined);
   const today =
       getTodayDate();
 
@@ -737,6 +748,10 @@ export default function AddEventForm({
               ?.title ??
           '',
       );
+
+  const archive = useHistoricalWeather(includeWeather ? weather.weatherLocation : undefined, date);
+  const historical = archive.days?.find(day => day.date === date) ??
+      (eventToEdit?.historicalWeather?.date === date ? eventToEdit.historicalWeather : undefined);
 
   const [
       notes,
@@ -2376,6 +2391,8 @@ export default function AddEventForm({
                   ],
 
               date,
+              includeWeather,
+              historicalWeather: includeWeather ? historical : undefined,
 
               title:
                   title.trim() ||
@@ -2705,6 +2722,19 @@ export default function AddEventForm({
                               />
                           </label>
                       </div>
+
+                      <label className="garden-weather-option">
+                          <input type="checkbox" checked={includeWeather}
+                              onChange={event => setIncludeWeather(event.target.checked)} />
+                          Include weather with this entry
+                      </label>
+                      {includeWeather && <>
+                          <WeatherDateContext date={date} places={growingPlaces} outlook={outlook} historical={historical}
+                              readings={weatherForJournalEntry(weather.weatherReadings ?? [],
+                                  { date, plantStoryIds, growingPlaceIds }, plants)} />
+                          {historical ? <p className="form-whisper">This estimate will be kept with the entry when you save.</p>
+                              : <HistoricalWeatherAction archive={archive} />}
+                      </>}
 
                       {isRecordingPlan && (
                           <p className="form-whisper">

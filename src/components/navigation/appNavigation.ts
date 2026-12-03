@@ -216,7 +216,7 @@ export const sprigNavigation:
           icon: '🌿',
           status: 'live',
           page: 'ask-sprig',
-          note: 'Ask what your own garden records have been showing you',
+          note: 'Look back through your garden or ask for help with plants, pests and disease',
         },
         {
           id: 'sprig-smart',
@@ -225,6 +225,22 @@ export const sprigNavigation:
           status: 'live',
           page: 'sprig-smart',
           note: 'Patterns, comparisons and useful things Sprig is beginning to notice from your own garden records',
+        },
+        {
+          id: 'investigations',
+          label: 'Sprig Investigations',
+          icon: '🔎',
+          status: 'live',
+          page: 'investigations',
+          note: 'Gather evidence and follow a garden question over time',
+        },
+        {
+          id: 'garden-imports',
+          label: 'Garden Imports',
+          icon: '📥',
+          status: 'live',
+          page: 'garden-imports',
+          note: 'Review pasted conversations and phone photos before saving them to your garden',
         },
       ],
     },
@@ -290,6 +306,15 @@ export const sprigNavigation:
 
           note:
             'Questions, evidence and experiments gathered from the real garden',
+        },
+
+        {
+          id: 'weather',
+          label: 'Garden Weather',
+          icon: '🌦️',
+          status: 'live',
+          page: 'weather',
+          note: 'Record weather and local growing conditions',
         },
 
         {

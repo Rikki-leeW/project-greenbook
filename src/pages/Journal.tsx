@@ -1,7 +1,15 @@
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import MainPageTemplate from '../components/templates/MainPageTemplate'
+import WeatherDateContext from '../components/weather/WeatherDateContext'
+import useLocalForecast from '../hooks/useLocalForecast'
+import useHistoricalWeather from '../hooks/useHistoricalWeather'
+import HistoricalWeatherAction from '../components/weather/HistoricalWeatherAction'
+import HistoricalWeatherPreview from '../components/weather/HistoricalWeatherPreview'
+import { indexWeatherByDate, weatherEvidenceSummary, weatherForJournalEntry } from '../utils/weatherEvidence'
+import { localWeatherDate } from '../utils/weatherReadings'
 import type {
+  GardenData,
   GardenEvent,
   PlantStory,
 } from '../types'
@@ -12,6 +20,8 @@ import type {
 
 
 interface JournalProps {
+  weather: Pick<GardenData, 'weatherReadings' | 'weatherLocation' | 'growingPlaces'>
+  onOpenWeatherReading: (id: string) => void
   events: GardenEvent[]
 
   plants: PlantStory[]
@@ -105,6 +115,8 @@ function getPlantNames(
 ======================================= */
 
 export default function Journal({
+  weather,
+  onOpenWeatherReading,
   events,
   plants,
   onAddEntry,
@@ -114,6 +126,11 @@ export default function Journal({
   journeyBackLabel,
   onJourneyBack,
 }: JournalProps) {
+  const [weatherDate, setWeatherDate] = useState(localWeatherDate)
+  const [showWeather, setShowWeather] = useState(false)
+  const weatherByDate = useMemo(() => indexWeatherByDate(weather.weatherReadings ?? []), [weather.weatherReadings])
+  const outlook = useLocalForecast(showWeather ? weather.weatherLocation : undefined)
+  const archive = useHistoricalWeather(showWeather ? weather.weatherLocation : undefined, weatherDate)
   const [searchQuery, setSearchQuery] = useState('')
   const [eventTypeFilter, setEventTypeFilter] = useState('all')
   const [sourceFilter, setSourceFilter] = useState('all')
@@ -190,6 +207,21 @@ export default function Journal({
       }
     >
 
+        <section className="collection-search-panel journal-tools" aria-label="Browse journal weather">
+          <label className="garden-weather-option"><input type="checkbox" checked={showWeather}
+            onChange={event => setShowWeather(event.target.checked)} /> View weather by date</label>
+          {showWeather && <>
+            <label className="collection-search-field journal-search-field">
+              <span className="collection-search-label">Weather date</span>
+              <input type="date" value={weatherDate} onChange={event => setWeatherDate(event.target.value)} />
+            </label>
+            <WeatherDateContext date={weatherDate} readings={weatherByDate.get(weatherDate) ?? []}
+              places={weather.growingPlaces} outlook={outlook} historical={archive.days?.[0]} onOpenReading={onOpenWeatherReading}
+              onOpenWeather={() => onNavigate('weather')} />
+            <HistoricalWeatherAction archive={archive} onSetLocation={() => onNavigate('weather')} />
+          </>}
+        </section>
+
         <section className="collection-search-panel journal-tools" aria-label="Search and filter journal entries">
           <label className="collection-search-field journal-search-field">
             <span className="collection-search-label">Search the journal</span>
@@ -235,6 +267,8 @@ export default function Journal({
           0 ? (
             visibleEvents.map(
               event => {
+                const readings = weatherForJournalEntry(weatherByDate.get(event.date.slice(0, 10)) ?? [], event, plants)
+                const reading = readings.find(item => !item.historicalEstimate && !item.growingPlaceId) ?? readings[0]
                 const isGardenEntry =
                   event.plantStoryIds.length ===
                   0
@@ -342,6 +376,10 @@ export default function Journal({
                       <h2>
                         {event.title}
                       </h2>
+                      {event.includeWeather && reading && <p><strong>Saved weather</strong> · {reading.sourceName} · {weatherEvidenceSummary(reading)}
+                        {readings.length > 1 && <> · {readings.length} sources</>}</p>}
+                      {event.includeWeather && event.historicalWeather?.date === event.date &&
+                        <HistoricalWeatherPreview day={event.historicalWeather} />}
 
 
                       {event.productUsed && (

@@ -2622,7 +2622,7 @@ export default function GardenGallery({
             gathered across Sprig.
           </>
         }
-        headerActions={
+        headerActions={<>
           <button
             type="button"
             className="sprig-gallery-primary-button"
@@ -2632,7 +2632,8 @@ export default function GardenGallery({
           >
             + Add a photograph
           </button>
-        }
+          <button type="button" className="secondary-button" onClick={() => onNavigate('garden-imports')}>Review photo imports</button>
+        </>}
     >
 
 

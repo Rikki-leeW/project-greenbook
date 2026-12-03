@@ -45,6 +45,11 @@ import GardenTrials from './pages/GardenTrials';
 import GardenGallery from './pages/GardenGallery';
 import AskSprig from './pages/AskSprig';
 import SprigSmart from './pages/SprigSmart';
+import GardenInvestigations from './pages/GardenInvestigations';
+import GardenImports from './pages/GardenImports';
+import GardenWeather from './pages/GardenWeather';
+import { hasGardenImportSource } from './utils/gardenImports';
+import { addHistoricalWeather } from './utils/weatherReadings';
 
 import type {
   GlobalSearchItem,
@@ -72,6 +77,10 @@ import {
 import type {
   GardenData,
   GardenEvent,
+  GardenInvestigation,
+  GardenImportSource,
+  GardenWeatherReading,
+  HistoricalWeatherDay,
   GardenPlan,
   GardenProduct,
   GardenTrial,
@@ -155,6 +164,10 @@ interface SprigJourneyState {
 
   selectedGardenTrialId:
     string | null;
+
+  selectedInvestigationId: string | null;
+  selectedGardenImport: { batchId: string; itemId?: string } | null;
+  selectedWeatherReadingId: string | null;
 
   libraryRecordToOpen:
     SprigLibraryRecordDestination;
@@ -516,6 +529,12 @@ function App() {
     );
 
 
+  const [selectedInvestigationId, setSelectedInvestigationId] = useState<string | null>(null);
+  const [selectedGardenImport, setSelectedGardenImport] = useState<SprigJourneyState['selectedGardenImport']>(null);
+  const [selectedWeatherReadingId, setSelectedWeatherReadingId] = useState<string | null>(null);
+  const [investigationNoteId, setInvestigationNoteId] = useState<string | null>(null);
+  const [trialInvestigationId, setTrialInvestigationId] = useState<string | null>(null);
+
   const [
     selectedPurchase,
     setSelectedPurchase,
@@ -695,6 +714,15 @@ function App() {
       case 'sprig-smart':
         return 'Sprig Smart';
 
+      case 'investigations':
+        return 'Sprig Investigations';
+
+      case 'garden-imports':
+        return 'Garden Imports';
+
+      case 'weather':
+        return 'Garden Weather';
+
       case 'garden-gallery':
         return 'Garden Gallery';
 
@@ -716,6 +744,19 @@ function App() {
 
   function getCurrentJourneyLabel():
     string {
+    if (activePage === 'weather') {
+      const reading = gardenData.weatherReadings?.find(item => item.id === selectedWeatherReadingId);
+      return reading ? `${reading.sourceName} · ${reading.date}` : 'Garden Weather';
+    }
+    if (activePage === 'garden-imports') {
+      return (gardenData.gardenImportBatches ?? []).find(item => item.id === selectedGardenImport?.batchId)?.title ??
+        'Garden Imports';
+    }
+    if (activePage === 'investigations') {
+      return (gardenData.gardenInvestigations ?? []).find(item => item.id === selectedInvestigationId)?.title ??
+        'Sprig Investigations';
+    }
+
     if (
       selectedPlantId
     ) {
@@ -1172,6 +1213,9 @@ function App() {
           : null,
 
       selectedGardenTrialId,
+      selectedInvestigationId,
+      selectedGardenImport,
+      selectedWeatherReadingId,
 
       libraryRecordToOpen: {
         ...libraryRecordToOpen,
@@ -1252,6 +1296,8 @@ function App() {
   ======================================= */
 
   function closeTransientNavigationState() {
+    setInvestigationNoteId(null);
+    setTrialInvestigationId(null);
     setIsAddPlantOpen(
       false,
     );
@@ -1357,6 +1403,9 @@ function App() {
       destination
         .selectedGardenTrialId,
     );
+    setSelectedInvestigationId(destination.selectedInvestigationId);
+    setSelectedGardenImport(destination.selectedGardenImport);
+    setSelectedWeatherReadingId(destination.selectedWeatherReadingId);
 
     setLibraryRecordToOpen({
       ...destination
@@ -1428,6 +1477,9 @@ function App() {
       setSelectedGardenTrialId(
         null,
       );
+      setSelectedInvestigationId(null);
+      setSelectedGardenImport(null);
+      setSelectedWeatherReadingId(null);
 
       clearLibraryRecordDestination();
 
@@ -1486,6 +1538,9 @@ function App() {
         selectedGrowingPlaceId ||
         selectedKnowledgeRecord ||
         selectedGardenTrialId ||
+        selectedInvestigationId ||
+        selectedGardenImport ||
+        selectedWeatherReadingId ||
         libraryRecordToOpen.recipeId ||
         libraryRecordToOpen.ingredientId ||
         libraryRecordToOpen.productId,
@@ -1710,6 +1765,11 @@ function App() {
     setActivePage(
       page,
     );
+    setSelectedInvestigationId(null);
+    setSelectedGardenImport(null);
+    setSelectedWeatherReadingId(null);
+    setInvestigationNoteId(null);
+    setTrialInvestigationId(null);
 
 
     if (
@@ -1745,6 +1805,11 @@ function App() {
   ======================================= */
 
   function prepareForRecordNavigation() {
+    setSelectedInvestigationId(null);
+    setSelectedGardenImport(null);
+    setSelectedWeatherReadingId(null);
+    setInvestigationNoteId(null);
+    setTrialInvestigationId(null);
     setSelectedPlantId(
       null,
     );
@@ -1774,6 +1839,9 @@ function App() {
 
 
   function prepareForLibraryRecord() {
+    setSelectedInvestigationId(null);
+    setSelectedGardenImport(null);
+    setSelectedWeatherReadingId(null);
     setSelectedPlantId(
       null,
     );
@@ -2272,6 +2340,89 @@ function App() {
     );
   }
 
+  function handleSaveInvestigation(record: GardenInvestigation) {
+    const current = gardenData.gardenInvestigations ?? [];
+    const gardenInvestigations = current.some(item => item.id === record.id)
+      ? current.map(item => item.id === record.id ? record : item)
+      : [...current, record];
+    handleGardenKnowledgeDataChange({ ...gardenData, gardenInvestigations });
+  }
+
+  function handleDeleteInvestigation(id: string) {
+    const gardenInvestigations = (gardenData.gardenInvestigations ?? []).filter(item => item.id !== id);
+    const gardenTrials = (gardenData.gardenTrials ?? []).map(trial => ({
+      ...trial,
+      relationships: trial.relationships?.filter(link => link.targetType !== 'investigation' || link.targetId !== id),
+    }));
+    handleGardenKnowledgeDataChange({ ...gardenData, gardenInvestigations, gardenTrials });
+    handleSelectInvestigation(null);
+  }
+
+  function handleSelectGardenImport(batchId: string | null, itemId?: string) {
+    if (selectedGardenImport?.batchId !== batchId) scrollAfterNavigation(0);
+    setSelectedGardenImport(batchId ? { batchId, itemId } : null);
+  }
+
+  function handleSelectWeatherReading(id: string | null) {
+    setSelectedWeatherReadingId(id);
+    scrollAfterNavigation(0);
+  }
+
+  function handleOpenWeatherReading(id: string) {
+    if (!gardenData.weatherReadings?.some(reading => reading.id === id)) return;
+    rememberCurrentJourneyState();
+    prepareForRecordNavigation();
+    setSelectedWeatherReadingId(id);
+    setActivePage('weather');
+  }
+
+  function handleSaveWeatherReadings(weatherReadings: GardenWeatherReading[]) {
+    handleGardenKnowledgeDataChange({ ...gardenData, weatherReadings });
+  }
+
+  function handleSaveWeatherHistory(days: HistoricalWeatherDay[]): number {
+    const previous = gardenData.weatherReadings ?? [];
+    const next = addHistoricalWeather(previous, days);
+    if (next.length > previous.length) handleSaveWeatherReadings(next);
+    return next.length - previous.length;
+  }
+
+  function handleOpenImportSource(source: GardenImportSource) {
+    if (!hasGardenImportSource(gardenData, source)) return;
+    rememberCurrentJourneyState();
+    prepareForRecordNavigation();
+    setSelectedGardenImport(source);
+    setActivePage('garden-imports');
+  }
+
+  function handleSelectInvestigation(id: string | null) {
+    setSelectedInvestigationId(id);
+    setInvestigationNoteId(null);
+    scrollAfterNavigation(0);
+  }
+
+  function handleOpenInvestigation(id: string) {
+    if (!(gardenData.gardenInvestigations ?? []).some(item => item.id === id)) return;
+    rememberCurrentJourneyState();
+    prepareForRecordNavigation();
+    setSelectedInvestigationId(id);
+    setActivePage('investigations');
+  }
+
+  function handleStartNoteInvestigation(noteId: string) {
+    rememberCurrentJourneyState();
+    prepareForRecordNavigation();
+    setInvestigationNoteId(noteId);
+    setActivePage('investigations');
+  }
+
+  function handleDraftInvestigationTrial(id: string) {
+    rememberCurrentJourneyState();
+    prepareForRecordNavigation();
+    setTrialInvestigationId(id);
+    setActivePage('garden-trials');
+  }
+
 
   /* =======================================
      KNOWLEDGE DATA
@@ -2418,6 +2569,14 @@ function App() {
         );
         return;
 
+      case 'investigation':
+        handleOpenInvestigation(targetId);
+        return;
+
+      case 'weather-reading':
+        handleOpenWeatherReading(targetId);
+        return;
+
       case 'garden-note':
       case 'plant-reference':
       case 'saved-source':
@@ -2529,6 +2688,14 @@ function App() {
         handleOpenPurchaseRecord(
           item.sourceId,
         );
+        return;
+
+      case 'investigation':
+        handleOpenInvestigation(item.sourceId);
+        return;
+
+      case 'weather-reading':
+        handleOpenWeatherReading(item.sourceId);
         return;
 
       case 'garden-note':
@@ -4567,7 +4734,7 @@ function App() {
           event =>
             event.id ===
             updatedEvent.id
-              ? updatedEvent
+              ? { ...updatedEvent, importSource: event.importSource ?? updatedEvent.importSource }
               : event,
         ),
 
@@ -6021,9 +6188,17 @@ function App() {
     return (
       <>
         <JournalEntryDetail
+          events={gardenData.events}
+          onOpenEvent={handleOpenJournalRecord}
+          weatherReadings={gardenData.weatherReadings ?? []}
+          weatherLocation={gardenData.weatherLocation}
+          onOpenWeatherReading={handleOpenWeatherReading}
           event={
             selectedEvent
           }
+          onOpenImport={hasGardenImportSource(gardenData, selectedEvent.importSource)
+            ? () => handleOpenImportSource(selectedEvent.importSource!)
+            : undefined}
 
           plants={
             gardenData.plantStories
@@ -6093,6 +6268,7 @@ function App() {
 
         {isAddEventOpen && (
           <AddEventForm
+            weather={gardenData}
             plantId=""
 
             plants={
@@ -6162,6 +6338,8 @@ function App() {
     return (
       <>
         <GrowingPlaceDetail
+          weatherReadings={(gardenData.weatherReadings ?? []).filter(reading => reading.growingPlaceId === selectedGrowingPlace.id)}
+          onOpenWeatherReading={handleOpenWeatherReading}
           growingPlace={
             selectedGrowingPlace
           }
@@ -6269,6 +6447,7 @@ function App() {
   ) {
     return (
       <PlantComparison
+      onSaveWeatherHistory={handleSaveWeatherHistory}
       gardenData={gardenData}
     
       plantIds={
@@ -6366,6 +6545,8 @@ function App() {
     return (
       <>
             <PlantDetail
+          onSaveWeatherHistory={handleSaveWeatherHistory}
+          onOpenWeatherReading={handleOpenWeatherReading}
           plant={
             selectedPlant
           }
@@ -6522,6 +6703,7 @@ function App() {
         {isAddEventOpen &&
           selectedPlantId && (
             <AddEventForm
+              weather={gardenData}
               plantId={
                 selectedPlantId
               }
@@ -6751,6 +6933,8 @@ if (
     return (
       <>
         <Journal
+          weather={gardenData}
+          onOpenWeatherReading={handleOpenWeatherReading}
           events={
             gardenData.events
           }
@@ -6801,6 +6985,7 @@ if (
 
         {isAddEventOpen && (
           <AddEventForm
+            weather={gardenData}
             plantId=""
 
             plants={
@@ -7001,6 +7186,8 @@ if (
 
         {isAddPlantOpen && (
           <AddPlantForm
+            weather={gardenData}
+            onSaveWeatherHistory={handleSaveWeatherHistory}
             GrowingPlaces={
               gardenData.growingPlaces
             }
@@ -7544,6 +7731,7 @@ if (
   ) {
     return (
       <GardenTrials
+        onSaveWeatherHistory={handleSaveWeatherHistory}
         gardenData={
           gardenData
         }
@@ -7551,6 +7739,9 @@ if (
         initialTrialId={
           selectedGardenTrialId
         }
+
+        initialInvestigation={(gardenData.gardenInvestigations ?? []).find(item => item.id === trialInvestigationId)}
+        onInvestigationDraftClose={() => setTrialInvestigationId(null)}
 
         journeyBackLabel={
           journeyBackLabel
@@ -7723,6 +7914,9 @@ if (
             setSelectedKnowledgeRecord
           }
 
+          onStartInvestigation={handleStartNoteInvestigation}
+          onOpenImportSource={handleOpenImportSource}
+
           onNavigate={
             handleNavigate
           }
@@ -7784,6 +7978,8 @@ if (
     return (
       <>
         <Calendar
+          onOpenWeatherReading={handleOpenWeatherReading}
+          onSaveWeatherReadings={handleSaveWeatherReadings}
           gardenData={
             gardenData
           }
@@ -7908,6 +8104,8 @@ if (
             )
           ) && (
           <AddPlantForm
+            weather={gardenData}
+            onSaveWeatherHistory={handleSaveWeatherHistory}
             GrowingPlaces={
               gardenData.growingPlaces
             }
@@ -7993,6 +8191,7 @@ if (
 
 
             <AddEventForm
+            weather={gardenData}
             plantId=""
 
             plants={
@@ -8136,6 +8335,62 @@ if (
   }
 
 
+  if (activePage === 'weather') {
+    return (
+      <GardenWeather
+        key={selectedWeatherReadingId ?? 'weather'}
+        gardenData={gardenData}
+        selectedId={selectedWeatherReadingId}
+        journeyBackLabel={journeyBackLabel}
+        onBack={journeyBackLabel ? () => handleJourneyBack('weather') : undefined}
+        onNavigate={handleNavigate}
+        onSelect={handleSelectWeatherReading}
+        onSave={handleSaveWeatherReadings}
+        onSaveBomLink={bomWeatherUrl => handleGardenKnowledgeDataChange({ ...gardenData, bomWeatherUrl })}
+        onSaveWeatherLocation={weatherLocation => handleGardenKnowledgeDataChange({ ...gardenData, weatherLocation })}
+        onOpenInvestigation={handleOpenInvestigation}
+      />
+    );
+  }
+
+  if (activePage === 'garden-imports') {
+    return (
+      <GardenImports
+        key={selectedGardenImport?.batchId ?? 'garden-imports'}
+        gardenData={gardenData}
+        selectedBatchId={selectedGardenImport?.batchId ?? null}
+        initialItemId={selectedGardenImport?.itemId}
+        journeyBackLabel={journeyBackLabel}
+        onBack={journeyBackLabel ? () => handleJourneyBack('garden-imports') : undefined}
+        onNavigate={handleNavigate}
+        onSelect={handleSelectGardenImport}
+        onSave={handleGardenKnowledgeDataChange}
+        onOpenRecord={handleOpenKnowledgeRelationship}
+      />
+    );
+  }
+
+  if (activePage === 'investigations') {
+    return (
+      <GardenInvestigations
+        key={selectedInvestigationId ?? investigationNoteId ?? 'investigations'}
+        gardenData={gardenData}
+        selectedId={selectedInvestigationId}
+        initialNoteId={investigationNoteId}
+        journeyBackLabel={journeyBackLabel}
+        onBack={journeyBackLabel ? () => handleJourneyBack('investigations') : undefined}
+        onNavigate={handleNavigate}
+        onSelect={handleSelectInvestigation}
+        onSave={handleSaveInvestigation}
+        onDelete={handleDeleteInvestigation}
+        onOpenImportSource={handleOpenImportSource}
+        onOpenSource={handleOpenKnowledgeRelationship}
+        onStartTrial={handleDraftInvestigationTrial}
+      />
+    );
+  }
+
+
   /* =======================================
      ASK SPRIG
   ======================================= */
@@ -8147,7 +8402,10 @@ if (
     return (
       <AskSprig
         gardenData={gardenData}
+        onOpenEvent={handleOpenJournalRecord}
+        onOpenWeatherReading={handleOpenWeatherReading}
         onNavigate={handleNavigate}
+        journeyBackLabel={journeyBackLabel}
         onBack={() => handleJourneyBack('plants')}
         onOpenPlant={handleOpenPlantRecord}
         onComparePlants={plantIds => {
@@ -8475,6 +8733,8 @@ if (
 
       {isAddPlantOpen && (
         <AddPlantForm
+          weather={gardenData}
+          onSaveWeatherHistory={handleSaveWeatherHistory}
           GrowingPlaces={
             gardenData.growingPlaces
           }
@@ -8537,6 +8797,7 @@ if (
 
       {isAddEventOpen && (
         <AddEventForm
+          weather={gardenData}
           plantId=""
 
           plants={

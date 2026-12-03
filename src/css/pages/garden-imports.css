@@ -1,0 +1,62 @@
+.garden-imports-paper {
+  margin-block: 1rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  background: var(--paper);
+  border: 1px solid var(--border-soft);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.garden-imports-fields {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin-block: 0.85rem;
+}
+
+.garden-imports-fields > label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+fieldset.garden-imports-fields {
+  border: 1px solid var(--border-soft);
+}
+
+.garden-imports-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.garden-imports-row,
+.garden-imports-item {
+  border-top: 1px solid var(--border-soft);
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+}
+
+.garden-imports-quote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 24rem;
+  font: inherit;
+  margin: 0.65rem 0;
+  padding-inline-start: 0.8rem;
+  border-inline-start: 2px solid var(--border-soft);
+}
+
+.garden-imports-photo {
+  margin-inline: 0;
+}
+
+.garden-imports-photo img {
+  display: block;
+  max-width: 100%;
+  max-height: 22rem;
+  object-fit: contain;
+  margin-block-end: 0.5rem;
+}

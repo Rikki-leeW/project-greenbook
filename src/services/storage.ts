@@ -533,6 +533,15 @@ export function normalizeGardenData(
       cleanedData.gardenNotes ??
       [],
 
+    gardenInvestigations:
+      cleanedData.gardenInvestigations ?? [],
+
+    gardenImportBatches:
+      cleanedData.gardenImportBatches ?? [],
+
+    weatherReadings:
+      cleanedData.weatherReadings ?? [],
+
     plantReferences:
       cleanedData.plantReferences ??
       [],

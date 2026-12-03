@@ -4,10 +4,19 @@ import {
 import { BackToTop } from '../components/layout/GardenPage';
 import DetailPageTemplate from '../components/templates/DetailPageTemplate'
 import SprigPhotoGallery from '../components/photos/SprigPhotoGallery';
+import WeatherDateContext from '../components/weather/WeatherDateContext';
+import ObservationWeatherContext from '../components/weather/ObservationWeatherContext';
+import useLocalForecast from '../hooks/useLocalForecast';
+import useHistoricalWeather from '../hooks/useHistoricalWeather';
+import HistoricalWeatherAction from '../components/weather/HistoricalWeatherAction';
+import { weatherEvidenceSummary, weatherForJournalEntry } from '../utils/weatherEvidence';
+import { weatherReadingLabel } from '../utils/weatherReadings';
 import { escapeRtf, downloadBlob, printDocument } from '../utils/exportUtils';
 
 import type {
     GardenEvent,
+    GardenWeatherReading,
+    GardenWeatherLocation,
     GardenProduct,
     GrowingPlace,
     PlantStory,
@@ -26,6 +35,11 @@ type DurationUnit =
 
 interface JournalEntryDetailProps {
     event: GardenEvent;
+    events: GardenEvent[];
+    onOpenEvent: (id: string) => void;
+    weatherReadings: GardenWeatherReading[];
+    weatherLocation?: GardenWeatherLocation;
+    onOpenWeatherReading: (id: string) => void;
 
     plants: PlantStory[];
 
@@ -40,6 +54,7 @@ interface JournalEntryDetailProps {
     onOpenJournal: () => void;
 
     onEdit: () => void;
+    onOpenImport?: () => void;
 
     onDelete: (
         eventId: string,
@@ -423,6 +438,11 @@ function makeSafeFileName(
 
 export default function JournalEntryDetail({
     event,
+    events,
+    onOpenEvent,
+    weatherReadings,
+    weatherLocation,
+    onOpenWeatherReading,
     plants,
     growingPlaces,
     products,
@@ -430,12 +450,29 @@ export default function JournalEntryDetail({
     onBack,
     onOpenJournal,
     onEdit,
+    onOpenImport,
     onDelete,
     onOpenPlant,
     onOpenGrowingPlace,
     onOpenProduct,
     onNavigate,
 }: JournalEntryDetailProps) {
+    const [showWeather, setShowWeather] = useState(Boolean(event.includeWeather));
+    const outlook = useLocalForecast(showWeather ? weatherLocation : undefined);
+    const date = event.date.slice(0, 10);
+    const archive = useHistoricalWeather(showWeather ? weatherLocation : undefined, date);
+    const historical = event.historicalWeather?.date === date ? event.historicalWeather
+        : archive.days?.find(day => day.date === date);
+    const datedWeather = weatherForJournalEntry(weatherReadings, event, plants);
+    const attachedEstimate = event.historicalWeather?.date === date ? event.historicalWeather : undefined;
+    const includedWeatherLines = event.includeWeather ? [
+        ...datedWeather.map(reading => `${weatherReadingLabel(reading, growingPlaces.find(place => place.id === reading.growingPlaceId)?.name)} · ${weatherEvidenceSummary(reading)}`),
+        ...(attachedEstimate ? [[`Open-Meteo historical estimate · ${attachedEstimate.locationLabel}`,
+            attachedEstimate.rainfallMm !== undefined && `Rain ${attachedEstimate.rainfallMm} mm`,
+            attachedEstimate.minTemperatureC !== undefined && `Low ${attachedEstimate.minTemperatureC} °C`,
+            attachedEstimate.maxTemperatureC !== undefined && `High ${attachedEstimate.maxTemperatureC} °C`,
+        ].filter(Boolean).join(' · ')] : []),
+    ] : [];
     const [
         durationUnit,
         setDurationUnit,
@@ -1037,6 +1074,8 @@ export default function JournalEntryDetail({
         );
 
 
+        if (includedWeatherLines.length) paragraphs.push('', '\\b Weather\\b0', ...includedWeatherLines.map(line => escapeRtf(line)));
+
         const rtf =
             `{\\rtf1\\ansi\\deff0` +
             `{\\fonttbl{\\f0 Georgia;}}` +
@@ -1106,6 +1145,20 @@ export default function JournalEntryDetail({
       onHome={onOpenJournal}
       navigationAriaLabel="Journal record navigation"
     >
+                <label className="garden-weather-option"><input type="checkbox" checked={showWeather}
+                    onChange={change => setShowWeather(change.target.checked)} /> View weather for this entry</label>
+                {showWeather && <>
+                    <WeatherDateContext date={date} readings={datedWeather}
+                        places={growingPlaces} outlook={outlook} historical={historical} onOpenReading={onOpenWeatherReading}
+                        onOpenWeather={() => onNavigate('weather')} />
+                    {!historical && <HistoricalWeatherAction archive={archive} onSetLocation={() => onNavigate('weather')} />}
+                </>}
+                <ObservationWeatherContext key={event.id} event={event} events={events} readings={weatherReadings}
+                    plants={plants} places={growingPlaces} onOpenReading={onOpenWeatherReading} onOpenEvent={onOpenEvent} />
+                {includedWeatherLines.length > 0 && <section className="garden-weather-report">
+                    <h2>Weather for this entry</h2>
+                    <ul>{includedWeatherLines.map((line, index) => <li key={index}>{line}</li>)}</ul>
+                </section>}
 
 
 
@@ -1178,6 +1231,7 @@ export default function JournalEntryDetail({
                     >
                         ✏ Edit Journal Entry
                     </button>
+                    {onOpenImport && <button type="button" className="secondary-button" onClick={onOpenImport}>View import source</button>}
 
 
                     <button

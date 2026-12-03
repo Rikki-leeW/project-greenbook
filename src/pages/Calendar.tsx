@@ -43,8 +43,19 @@ import { useModalDialog } from '../hooks/useModalDialog'
   } from '../utils/calendarUtils'
   
   
+  import WeatherDateContext from '../components/weather/WeatherDateContext'
+  import HistoricalWeatherAction from '../components/weather/HistoricalWeatherAction'
+  import useLocalForecast from '../hooks/useLocalForecast'
+  import useHistoricalWeather from '../hooks/useHistoricalWeather'
+  import { forecastLocationKey, shiftWeatherDate } from '../utils/localWeatherForecast'
+  import { indexWeatherByDate } from '../utils/weatherEvidence'
+  import { addHistoricalWeather, effectiveWeatherMeasurements } from '../utils/weatherReadings'
+  import type { GardenWeatherReading, HistoricalWeatherDay } from '../types'
+
   interface CalendarProps {
     gardenData: GardenData
+    onOpenWeatherReading: (id: string) => void
+    onSaveWeatherReadings: (readings: GardenWeatherReading[]) => void
   
     /*
      * Optional navigation doorway.
@@ -838,6 +849,8 @@ import { useModalDialog } from '../hooks/useModalDialog'
   
   function Calendar({
     gardenData,
+    onOpenWeatherReading,
+    onSaveWeatherReadings,
     initialDate,
     initialPlanId,
     onDestinationConsumed,
@@ -852,6 +865,8 @@ import { useModalDialog } from '../hooks/useModalDialog'
     onOpenGrowingPlace,
     onOpenGrowingRecipe,
   }: CalendarProps) {
+    const outlook = useLocalForecast(gardenData.weatherLocation)
+    const weatherByDate = useMemo(() => indexWeatherByDate(gardenData.weatherReadings ?? []), [gardenData.weatherReadings])
   
     /* =======================================
        CALENDAR DOORWAYS
@@ -973,6 +988,22 @@ import { useModalDialog } from '../hooks/useModalDialog'
       useState(
         todayDate,
       )
+
+    const monthStart = toDateString(visibleMonth)
+    const monthEnd = toDateString(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0))
+    const yesterday = shiftWeatherDate(todayDate, -1)
+    const monthArchive = useHistoricalWeather(gardenData.weatherLocation, monthStart, monthEnd < yesterday ? monthEnd : yesterday)
+    const dayArchive = useHistoricalWeather(gardenData.weatherLocation, selectedDate)
+    const historicalByDate = new Map(monthArchive.days?.map(day => [day.date, day]))
+    for (const day of dayArchive.days ?? []) historicalByDate.set(day.date, day)
+    const [archiveNote, setArchiveNote] = useState<{ date: string; message: string }>()
+    const selectedWeather = weatherByDate.get(selectedDate) ?? []
+    const selectedEstimate = historicalByDate.get(selectedDate)
+    const locationKey = gardenData.weatherLocation ? forecastLocationKey(gardenData.weatherLocation) : undefined
+    const hasSavedEstimate = Boolean(locationKey && selectedWeather.some(reading =>
+      reading.historicalEstimate?.locationKey === locationKey))
+    const previewEstimate = hasSavedEstimate ? undefined : selectedEstimate
+    const showDayLookup = dayArchive.available && dayArchive.validRange && !selectedEstimate && !hasSavedEstimate
   
       /* =======================================
        STANDALONE GARDEN CALCULATOR
@@ -2733,15 +2764,25 @@ import { useModalDialog } from '../hooks/useModalDialog'
     function moveMonth(
       amount: number,
     ) {
-      setVisibleMonth(
-        current =>
-          new Date(
-            current.getFullYear(),
-            current.getMonth() +
-              amount,
-            1,
-          ),
-      )
+      const next = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + amount, 1)
+      setVisibleMonth(next)
+      setSelectedDate(toDateString(next))
+      setArchiveNote(undefined)
+    }
+
+    function saveHistoricalEstimates(days: HistoricalWeatherDay[], statusDate: string) {
+      const previous = gardenData.weatherReadings ?? []
+      let message: string
+      try {
+        const next = addHistoricalWeather(previous, days)
+        const count = next.length - previous.length
+        if (count) onSaveWeatherReadings(next)
+        message = count ? `Saved ${count} historical ${count === 1 ? 'estimate' : 'estimates'} to Garden Weather.`
+          : 'These historical estimates are already saved.'
+      } catch {
+        message = 'These estimates could not be saved.'
+      }
+      setArchiveNote({ date: statusDate, message })
     }
   
   
@@ -4199,6 +4240,25 @@ import { useModalDialog } from '../hooks/useModalDialog'
           </div>
 
 
+          <WeatherDateContext date={selectedDate} readings={selectedWeather}
+            places={gardenData.growingPlaces} outlook={outlook} onOpenReading={onOpenWeatherReading}
+            historical={previewEstimate}
+            onOpenWeather={() => onNavigate('weather')}>
+            <div className="garden-weather-actions garden-weather-context-actions">
+              {showDayLookup && <HistoricalWeatherAction archive={dayArchive} buttonClassName="secondary-button"
+                label="Look up historical weather for this day" emptyMessage="No historical estimate is available for this day yet."
+                onSetLocation={() => onNavigate('weather')} />}
+              {previewEstimate && <button type="button" className="secondary-button"
+                onClick={() => saveHistoricalEstimates([previewEstimate], selectedDate)}>Save this day’s estimate</button>}
+              {(monthArchive.hasLocation || !showDayLookup) && <HistoricalWeatherAction archive={monthArchive}
+                label="Look up historical weather for this month" onSetLocation={() => onNavigate('weather')} />}
+              {Boolean(monthArchive.days?.length) && <button type="button" className="text-button"
+                onClick={() => saveHistoricalEstimates(monthArchive.days ?? [], monthStart)}>Save this month’s estimates</button>}
+            </div>
+            {(archiveNote?.date === selectedDate || archiveNote?.date === monthStart) &&
+              <p role="status">{archiveNote.message}</p>}
+          </WeatherDateContext>
+
           {/* WEEKDAYS */}
 
           <div className="sprig-calendar-weekdays">
@@ -4234,6 +4294,13 @@ import { useModalDialog } from '../hooks/useModalDialog'
                     date,
                   )
 
+
+                const readings = weatherByDate.get(dateString) ?? []
+                const firstReading = readings.find(reading => !reading.historicalEstimate && !reading.growingPlaceId)
+                  ?? readings.find(reading => !reading.historicalEstimate) ?? readings[0]
+                const saved = firstReading && effectiveWeatherMeasurements(firstReading)
+                const forecast = dateString >= todayDate ? outlook.forecast?.days.find(day => day.date === dateString) : undefined
+                const historical = historicalByDate.get(dateString)
 
                 const dateItems =
                   getCalendarItemsForDate(
@@ -4324,6 +4391,9 @@ import { useModalDialog } from '../hooks/useModalDialog'
                       )
                     }
 
+                    aria-description={[readings.length ? 'Saved weather available' : '', forecast ? 'Local forecast available' : '',
+                      historical ? 'Historical weather estimate available' : '']
+                      .filter(Boolean).join('. ') || undefined}
                     aria-label={`${formatFullDate(
                       dateString,
                     )}${
@@ -4341,6 +4411,12 @@ import { useModalDialog } from '../hooks/useModalDialog'
                     <strong>
                       {date.getDate()}
                     </strong>
+                    {(saved || forecast || historical) && <div className="sprig-calendar-day-weather" aria-hidden="true">
+                      {saved && <span>{firstReading.historicalEstimate ? 'Estimate' : 'Saved'}
+                        {saved.rainfallMm !== undefined && <span className="sprig-calendar-weather-value"> · {saved.rainfallMm} mm</span>}</span>}
+                      {forecast && <span>Forecast{forecast.max !== undefined && <span className="sprig-calendar-weather-value"> · {Math.round(forecast.max)}°</span>}</span>}
+                      {!saved && historical && <span>Estimate{historical.rainfallMm !== undefined && <span className="sprig-calendar-weather-value"> · {historical.rainfallMm} mm</span>}</span>}
+                    </div>}
 
 
                     <div
@@ -4416,7 +4492,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
               </p>
 
               <h3>
-                Nothing is showing here
+                No garden activity for this day
               </h3>
 
               <p>

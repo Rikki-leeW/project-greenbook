@@ -8,6 +8,12 @@ import { prepareComparisonPrintTables } from '../utils/comparisonPrint'
 import { downloadBlob } from '../utils/exportUtils'
 import DetailPageTemplate from '../components/templates/DetailPageTemplate'
 import SprigPhotoGallery from '../components/photos/SprigPhotoGallery'
+import WeatherRangeView from '../components/weather/WeatherRangeView'
+import { weatherEvidenceSummary, weatherForPlant } from '../utils/weatherEvidence'
+import { appendWeatherWorksheet } from '../utils/weatherExport'
+import { weatherPeriodDefaults } from '../utils/localWeatherForecast'
+import { weatherReadingLabel } from '../utils/weatherReadings'
+import { formatWeatherDate } from '../utils/recordDate'
   
   import {
     buildPlantComparisonAgeCheckpoints,
@@ -17,6 +23,7 @@ import SprigPhotoGallery from '../components/photos/SprigPhotoGallery'
   
   import type {
     GardenData,
+    HistoricalWeatherDay,
     GardenEvent,
     GardenProduct,
     GrowingPlace,
@@ -142,6 +149,7 @@ import SprigPhotoGallery from '../components/photos/SprigPhotoGallery'
 
 
     interface PlantComparisonProps {
+      onSaveWeatherHistory: (days: HistoricalWeatherDay[]) => number
       gardenData: GardenData
     
       plantIds: string[]
@@ -1487,6 +1495,7 @@ function getGrowingSetupComponentGroups(
 
 export default function PlantComparison({
     gardenData,
+    onSaveWeatherHistory,
     plantIds,
     activeSavedComparisonId,
     plants,
@@ -1503,6 +1512,7 @@ export default function PlantComparison({
 onNavigate,
 onOpenRelationship,
 }: PlantComparisonProps) {
+    const [reportWeatherRange, setReportWeatherRange] = useState<{ from: string; to: string } | null>(null)
   
     /* =======================================
        COMPARISON LENSES
@@ -1636,6 +1646,13 @@ onOpenRelationship,
             plant,
           ),
       )
+    const comparisonWeather = [...new Map(selectedPlants.flatMap(plant => weatherForPlant(gardenData, plant))
+      .map(reading => [reading.id, reading])).values()]
+    const reportWeather = reportWeatherRange ? comparisonWeather.filter(reading =>
+      reading.date >= reportWeatherRange.from && reading.date <= reportWeatherRange.to)
+      .sort((a, b) => a.date.localeCompare(b.date)) : []
+    const weatherPlaceName = (id?: string) => id ? growingPlaces.find(place => place.id === id)?.name ?? 'Former Growing Place' : 'General garden weather'
+    const firstPlantDate = selectedPlants.map(plant => plant.sownDate ?? plant.plantedDate).sort()[0]
       const sprigInsightResult =
       buildSprigInsights(
           gardenData,
@@ -3992,6 +4009,7 @@ async function handleExportGardenReport() {
        DOWNLOAD WORKBOOK
     ======================================= */
 
+    if (reportWeather.length) appendWeatherWorksheet(workbook, reportWeather, weatherPlaceName)
     const buffer =
       await workbook.xlsx.writeBuffer()
 
@@ -4030,6 +4048,20 @@ async function handleExportGardenReport() {
       onJourneyBack={onBack}
       navigationAriaLabel="Plant Comparison navigation"
     >
+        <WeatherRangeView label="View weather for the compared plants" {...weatherPeriodDefaults(firstPlantDate)}
+          readings={comparisonWeather} places={growingPlaces} location={gardenData.weatherLocation}
+          onOpen={id => onOpenRelationship('weather-reading', id)} onSaveHistory={onSaveWeatherHistory}
+          onSetLocation={() => onNavigate('weather')} onIncludeInReport={setReportWeatherRange} />
+        {reportWeatherRange && <p className="garden-weather-report-option">
+          Weather in report · {formatWeatherDate(reportWeatherRange.from)} to {formatWeatherDate(reportWeatherRange.to)}{' '}
+          <button type="button" className="text-button" onClick={() => setReportWeatherRange(null)}>Remove weather from report</button>
+        </p>}
+        {reportWeather.length > 0 && <section className="garden-weather-report">
+          <h2>Saved weather in the selected range</h2>
+          <ul>{reportWeather.map(reading => <li key={reading.id}>
+            <strong>{weatherReadingLabel(reading, weatherPlaceName(reading.growingPlaceId))}</strong> · {weatherEvidenceSummary(reading)}
+          </li>)}</ul>
+        </section>}
 
         {/* =======================================
             COMPARISON ACTIONS

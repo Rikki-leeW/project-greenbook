@@ -90,6 +90,9 @@ export default function Library({
 
 
         <section className="library-section">
+          <button type="button" className="text-button" onClick={() => onNavigate('weather')}>
+            Weather history and exports
+          </button>
           <div className="section-heading">
             <div>
               <p className="section-label">

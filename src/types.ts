@@ -473,6 +473,10 @@ export interface SprigPhotoMetadata {
    * Provenance retained when available.
    */
   originalFileName?: string;
+  originalCapturedAt?: string;
+  originalCaptureOffset?: string;
+  originalFingerprint?: string;
+  importSource?: GardenImportSource;
 
   /*
    * When this photograph entered Sprig,
@@ -697,10 +701,13 @@ export interface GardenEventPlantGrowingTransition {
 export interface GardenEvent {
   id: string;
   date: string;
+  includeWeather?: boolean;
+  historicalWeather?: HistoricalWeatherDay;
   type: EventType;
   activityTypes?: EventType[];
   title: string;
   notes?: string;
+  importSource?: GardenImportSource;
 
   /*
    * Real Product relationships used for
@@ -960,7 +967,9 @@ export type KnowledgeRelationshipTargetType =
   | 'plant-reference'
   | 'saved-source'
   | 'comparison'
-  | 'garden-trial';
+  | 'garden-trial'
+  | 'investigation'
+  | 'weather-reading';
 
 export interface KnowledgeRelationship {
   targetType: KnowledgeRelationshipTargetType;
@@ -994,6 +1003,9 @@ export interface GardenNote {
   id: string;
   title?: string;
   body: string;
+  kind?: 'observation';
+  observationSubjects?: string[];
+  importSource?: GardenImportSource;
 
   /*
    * Gardener-created filing label.
@@ -1112,6 +1124,45 @@ export type GardenTrialStatus =
   | 'completed'
   | 'set-aside';
 
+export interface InvestigationHypothesis {
+  id: string;
+  description: string;
+}
+
+export interface InvestigationEvidence {
+  id: string;
+  source: KnowledgeRelationship;
+  stance: 'supports' | 'challenges' | 'context';
+  hypothesisId?: string;
+  note?: string;
+}
+
+export type InvestigationFindingConfidence = 'inconclusive' | 'suspected' | 'confirmed';
+
+export interface InvestigationFinding {
+  id: string;
+  recordedAt: string;
+  kind: 'finding' | 'conclusion' | 'reopened';
+  body: string;
+  confidence?: InvestigationFindingConfidence;
+}
+
+export interface GardenInvestigation {
+  id: string;
+  title: string;
+  question: string;
+  status: 'open' | 'concluded';
+  hypotheses: InvestigationHypothesis[];
+  evidence: InvestigationEvidence[];
+  openQuestions: string;
+  plantStoryIds: string[];
+  findings: InvestigationFinding[];
+  suggestedSignalKey?: string;
+  importSource?: GardenImportSource;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type GardenTrialResult =
   | 'clear'
   | 'mixed'
@@ -1192,6 +1243,104 @@ export interface GalleryPhoto {
   updatedAt?: string;
 }
 
+export interface GardenImportSource {
+  batchId: string;
+  itemId: string;
+}
+
+export type GardenImportAction =
+  | 'observation' | 'journal' | 'treatment' | 'investigation' | 'link' | 'attach';
+
+export interface GardenImportItem {
+  id: string;
+  status: 'pending' | 'approved' | 'skipped';
+  excerpt?: string;
+  speaker?: 'gardener' | 'unlabelled';
+  photo?: {
+    fingerprint: string;
+    fileName: string;
+    previewUrl?: string;
+    captureDate?: string;
+    captureTime?: string;
+    captureOffset?: string;
+  };
+  draft: {
+    action: GardenImportAction;
+    title: string;
+    body: string;
+    eventDate: string;
+    photoDate: string;
+    relationships: KnowledgeRelationship[];
+    destination?: KnowledgeRelationship;
+  };
+  result?: KnowledgeRelationship;
+}
+
+export type GardenImportBatch = {
+  id: string;
+  title: string;
+  createdAt: string;
+  items: GardenImportItem[];
+} & ({
+  kind: 'conversation';
+  transcript: string;
+  fingerprint: string;
+} | {
+  kind: 'photos';
+});
+
+export type WeatherMetric = 'rainfallMm' | 'minTemperatureC' | 'maxTemperatureC' | 'avgTemperatureC' | 'soilMoisturePercent'
+  | `${'indoorTemperature' | 'indoorHumidity' | 'outdoorHumidity' | 'pressure' | 'windSpeed' | 'windGust'}${'Avg' | 'Max' | 'Min'}`;
+export type WeatherMeasurements = Partial<Record<WeatherMetric, number>>;
+
+export interface WeatherCorrection {
+  id: string;
+  metric: WeatherMetric;
+  value: number | null;
+  reason: string;
+  recordedAt: string;
+}
+
+export interface GardenWeatherReading {
+  id: string;
+  date: string;
+  growingPlaceId?: string;
+  sourceName: string;
+  original: WeatherMeasurements;
+  originalContext: { date: string; sourceName: string; growingPlaceId?: string };
+  stationImport?: {
+    format: 'holman';
+    fileName: string;
+    raw: WeatherMeasurements;
+    units: { temperature: 'C' | 'F'; rainfall: 'mm' | 'in'; wind: 'km/h' | 'm/s' | 'mph' | 'kn'; pressure: 'hPa' | 'inHg' };
+  };
+  historicalEstimate?: { locationKey: string; locationLabel: string; capturedAt: string };
+  corrections: WeatherCorrection[];
+  notes?: string;
+  photoUrls?: string[];
+  photoMetadata?: Array<SprigPhotoMetadata | undefined>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GardenWeatherLocation {
+  label: string;
+  latitude: number;
+  longitude: number;
+  autoLoad?: boolean;
+}
+
+export interface HistoricalWeatherDay {
+  source: 'open-meteo';
+  date: string;
+  locationKey: string;
+  locationLabel: string;
+  capturedAt: string;
+  minTemperatureC?: number;
+  maxTemperatureC?: number;
+  rainfallMm?: number;
+}
+
 export interface GardenData {
   plantStories: PlantStory[];
   plantStoryLineageEvents?: PlantStoryLineageEvent[];
@@ -1209,6 +1358,11 @@ export interface GardenData {
   plantReferences?: PlantReference[];
   savedKnowledgeSources?: SavedKnowledgeSource[];
   gardenTrials?: GardenTrial[];
+  gardenInvestigations?: GardenInvestigation[];
+  gardenImportBatches?: GardenImportBatch[];
+  weatherReadings?: GardenWeatherReading[];
+  bomWeatherUrl?: string;
+  weatherLocation?: GardenWeatherLocation;
   galleryPhotos?: GalleryPhoto[];
   savedComparisons: SavedComparison[];
 }

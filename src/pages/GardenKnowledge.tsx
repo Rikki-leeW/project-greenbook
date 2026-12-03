@@ -8,6 +8,8 @@ import MultiPageTemplate from '../components/templates/MultiPageTemplate';
 import GardenReference from '../components/knowledge/GardenReference';
 import SprigPhotoGallery from '../components/photos/SprigPhotoGallery';
 import SprigPhotoPicker from '../components/photos/SprigPhotoPicker';
+import { hasGardenImportSource } from '../utils/gardenImports';
+import { weatherRelationshipOptions } from '../utils/weatherEvidence';
 import { escapeRtfParagraph as escapeRtf, downloadBlob, readingPrintStyles } from '../utils/exportUtils';
 
 import type {
@@ -17,6 +19,7 @@ import type {
 import type {
     GardenData,
     GardenEvent,
+    GardenImportSource,
     GardenNote,
     GardenPlan,
     KnowledgePlacement,
@@ -91,6 +94,9 @@ interface GardenKnowledgeProps {
                 | GardenKnowledgeRecordDestination
                 | null,
         ) => void;
+
+    onStartInvestigation: (noteId: string) => void;
+    onOpenImportSource: (source: GardenImportSource) => void;
 
     onNavigate:
         (
@@ -845,6 +851,8 @@ function getRelationshipOptions(
             });
         },
     );
+
+    options.push(...weatherRelationshipOptions(gardenData));
 
     return options.sort(
         (
@@ -1678,9 +1686,16 @@ export default function GardenKnowledge({
     onJourneyBack,
     onGardenDataChange,
     onRecordSelectionChange,
+    onStartInvestigation,
+    onOpenImportSource,
     onNavigate,
     onOpenRelationship,
 }: GardenKnowledgeProps) {
+    const [noteIsObservation, setNoteIsObservation] = useState(false);
+    const [observationSubjects, setObservationSubjects] = useState('');
+    const [noteDraftRelationships, setNoteDraftRelationships] = useState<KnowledgeRelationship[]>([]);
+    const [editNoteIsObservation, setEditNoteIsObservation] = useState(false);
+    const [editObservationSubjects, setEditObservationSubjects] = useState('');
     const notes =
         gardenData.gardenNotes ??
         [];
@@ -2299,7 +2314,7 @@ export default function GardenKnowledge({
                     .filter(
                         note =>
                             normalise(
-                                `${note.title ?? ''} ${note.body} ${note.category ?? ''} ${note.sourceLabel ?? ''} ${note.noteDate ?? ''}`,
+                                `${note.title ?? ''} ${note.body} ${note.category ?? ''} ${note.sourceLabel ?? ''} ${note.noteDate ?? ''} ${note.kind ?? ''} ${note.observationSubjects?.join(' ') ?? ''}`,
                             ).includes(
                                 query,
                             ),
@@ -2538,6 +2553,9 @@ export default function GardenKnowledge({
 
 
     function resetNoteComposer() {
+        setNoteIsObservation(false);
+        setObservationSubjects('');
+        setNoteDraftRelationships([]);
         setNoteTitle(
             '',
         );
@@ -2663,6 +2681,11 @@ export default function GardenKnowledge({
                         ? rawBody
                         : rawBody.trim(),
 
+                kind: noteIsObservation && !isImporting ? 'observation' : undefined,
+                observationSubjects: noteIsObservation && !isImporting
+                    ? Array.from(new Set(observationSubjects.split(',').map(value => value.trim()).filter(Boolean)))
+                    : undefined,
+
                 category:
                     noteCategory.trim() ||
                     undefined,
@@ -2694,7 +2717,7 @@ export default function GardenKnowledge({
                         : undefined,
 
                 relationships:
-                    [],
+                    noteIsObservation && !isImporting ? noteDraftRelationships : [],
 
                 placements:
                     [],
@@ -2748,6 +2771,8 @@ export default function GardenKnowledge({
         note:
             GardenNote,
     ) {
+        setEditNoteIsObservation(note.kind === 'observation');
+        setEditObservationSubjects((note.observationSubjects ?? []).join(', '));
         setEditNoteTitle(
             note.title ??
             '',
@@ -2810,6 +2835,11 @@ export default function GardenKnowledge({
                     'imported-text'
                         ? editNoteBody
                         : editNoteBody.trim(),
+
+                kind: editNoteIsObservation ? 'observation' : undefined,
+                observationSubjects: editNoteIsObservation
+                    ? Array.from(new Set(editObservationSubjects.split(',').map(value => value.trim()).filter(Boolean)))
+                    : undefined,
 
                 category:
                     editNoteCategory.trim() ||
@@ -4423,6 +4453,12 @@ export default function GardenKnowledge({
                         </button>
 
                         <div className="sprig-knowledge-detail-actions">
+                            {!isEditing && <button type="button" className="sprig-knowledge-text-button"
+                                onClick={() => onStartInvestigation(selectedNote.id)}>Investigate this note</button>}
+                            {hasGardenImportSource(gardenData, selectedNote.importSource) && (
+                                <button type="button" className="sprig-knowledge-text-button"
+                                    onClick={() => onOpenImportSource(selectedNote.importSource!)}>View import source</button>
+                            )}
                             <button
                                 type="button"
                                 className="sprig-knowledge-text-button"
@@ -4491,6 +4527,16 @@ export default function GardenKnowledge({
                             <p className="section-label">
                                 Edit Garden Note
                             </p>
+
+                            <label>
+                                <input type="checkbox" checked={editNoteIsObservation}
+                                    onChange={event => setEditNoteIsObservation(event.target.checked)} />
+                                {' '}Garden Observation
+                            </label>
+                            {editNoteIsObservation && <label className="sprig-knowledge-field">
+                                Crops or varieties (optional)
+                                <input value={editObservationSubjects} onChange={event => setEditObservationSubjects(event.target.value)} />
+                            </label>}
 
                             <label className="sprig-knowledge-field">
                                 <span>
@@ -4639,7 +4685,7 @@ export default function GardenKnowledge({
                                     {selectedNote.origin ===
                                     'imported-text'
                                         ? 'Imported Garden Note'
-                                        : 'Garden Note'}
+                                        : selectedNote.kind === 'observation' ? 'Garden Observation' : 'Garden Note'}
                                 </p>
 
                                 <h2>
@@ -4655,11 +4701,19 @@ export default function GardenKnowledge({
                                     </p>
                                 )}
 
+                                {(selectedNote.observationSubjects ?? []).length > 0 && (
+                                    <p className="sprig-knowledge-muted">{selectedNote.observationSubjects?.join(', ')}</p>
+                                )}
+                                {(gardenData.gardenInvestigations ?? []).filter(item => item.evidence.some(
+                                    evidence => evidence.source.targetType === 'garden-note' &&
+                                        evidence.source.targetId === selectedNote.id,
+                                )).map(item => <button type="button" className="sprig-knowledge-text-button" key={item.id}
+                                    onClick={() => onOpenRelationship('investigation', item.id)}>Open investigation: {item.title}</button>)}
+
                                 <p className="sprig-knowledge-date">
-                                    {formatDate(
-                                        selectedNote.noteDate ??
-                                            selectedNote.createdAt,
-                                    )}
+                                    {selectedNote.kind === 'observation' && !selectedNote.noteDate
+                                        ? 'Date unknown'
+                                        : formatDate(selectedNote.noteDate ?? selectedNote.createdAt)}
                                 </p>
 
                                 <div className="sprig-knowledge-prose">
@@ -4785,18 +4839,27 @@ export default function GardenKnowledge({
                         <button
                             type="button"
                             className={
-                                !isImporting
+                                !isImporting && !noteIsObservation
                                     ? 'sprig-knowledge-primary-button'
                                     : 'sprig-knowledge-secondary-button'
                             }
-                            onClick={() =>
-                                setIsImporting(
-                                    false,
-                                )
-                            }
+                            aria-pressed={!isImporting && !noteIsObservation}
+                            onClick={() => {
+                                setIsImporting(false);
+                                setNoteIsObservation(false);
+                            }}
                         >
                             New note
                         </button>
+
+                        <button type="button"
+                            className={noteIsObservation && !isImporting ? 'sprig-knowledge-primary-button' : 'sprig-knowledge-secondary-button'}
+                            aria-pressed={noteIsObservation && !isImporting}
+                            onClick={() => {
+                                if (!noteIsObservation && noteDate === getToday()) setNoteDate('');
+                                setIsImporting(false);
+                                setNoteIsObservation(true);
+                            }}>Garden Observation</button>
 
                         <button
                             type="button"
@@ -4813,6 +4876,8 @@ export default function GardenKnowledge({
                         >
                             Import an old note
                         </button>
+                        <button type="button" className="sprig-knowledge-secondary-button"
+                            onClick={() => onNavigate('garden-imports')}>Review a conversation or photos</button>
                     </div>
 
                     <label className="sprig-knowledge-field">
@@ -4883,7 +4948,7 @@ export default function GardenKnowledge({
 
                     <label className="sprig-knowledge-field">
                         <span>
-                            Note date
+                            {noteIsObservation && !isImporting ? 'Observation date (if known)' : 'Note date'}
                         </span>
 
                         <input
@@ -4898,6 +4963,41 @@ export default function GardenKnowledge({
                             }
                         />
                     </label>
+
+                    {noteIsObservation && !isImporting && (
+                        <details>
+                            <summary>Link plants, places, weather or other records (optional)</summary>
+                            <label className="sprig-knowledge-field">Crops or varieties
+                                <input value={observationSubjects} placeholder="Purple cauliflower, broccoli, potatoes"
+                                    onChange={event => setObservationSubjects(event.target.value)} />
+                                <small>Separate names with commas. Use this for an observation about a crop or variety as a whole.</small>
+                            </label>
+                            <label className="sprig-knowledge-field">Link a record
+                                <select value="" onChange={event => {
+                                    const option = relationshipOptions.find(item =>
+                                        `${item.targetType}:${item.targetId}` === event.target.value);
+                                    if (!option) return;
+                                    setNoteDraftRelationships(current => [...current, {
+                                        targetType: option.targetType, targetId: option.targetId, label: option.label,
+                                    }]);
+                                }}>
+                                    <option value="">Choose a garden record</option>
+                                    {relationshipOptions.filter(option => !noteDraftRelationships.some(link =>
+                                        link.targetType === option.targetType && link.targetId === option.targetId,
+                                    )).map(option => <option key={`${option.targetType}:${option.targetId}`}
+                                        value={`${option.targetType}:${option.targetId}`}>{option.group} · {option.label}</option>)}
+                                </select>
+                            </label>
+                            {noteDraftRelationships.length > 0 && <ul>{noteDraftRelationships.map(link => (
+                                <li key={`${link.targetType}:${link.targetId}`}>{link.label}{' '}
+                                    <button type="button" className="sprig-knowledge-text-button" aria-label={`Unlink ${link.label}`}
+                                        onClick={() => setNoteDraftRelationships(current => current.filter(item =>
+                                            item.targetType !== link.targetType || item.targetId !== link.targetId,
+                                        ))}>Unlink</button>
+                                </li>
+                            ))}</ul>}
+                        </details>
+                    )}
 
                     {isImporting && (
                         <>
@@ -4989,7 +5089,7 @@ export default function GardenKnowledge({
                         >
                             {isImporting
                                 ? 'Preserve this note'
-                                : 'Save Garden Note'}
+                                : noteIsObservation ? 'Save Garden Observation' : 'Save Garden Note'}
                         </button>
 
                         <button
@@ -5085,9 +5185,9 @@ export default function GardenKnowledge({
                                         }
                                     >
                                         <div>
-                                            {note.category && (
+                                            {(note.category || note.kind === 'observation') && (
                                                 <span className="sprig-knowledge-card-kicker">
-                                                    {note.category}
+                                                    {note.category ?? 'Garden Observation'}
                                                 </span>
                                             )}
 
@@ -5105,10 +5205,9 @@ export default function GardenKnowledge({
 
                                         <div className="sprig-knowledge-card-meta">
                                             <span>
-                                                {formatDate(
-                                                    note.noteDate ??
-                                                        note.createdAt,
-                                                )}
+                                                {note.kind === 'observation' && !note.noteDate
+                                                    ? 'Date unknown'
+                                                    : formatDate(note.noteDate ?? note.createdAt)}
                                             </span>
 
                                             <span

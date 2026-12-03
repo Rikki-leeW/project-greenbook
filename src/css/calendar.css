@@ -1969,6 +1969,24 @@ h2 {
 }
 
 
+.sprig-calendar-day-weather {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  font-size: clamp(0.58rem, 1.55vw, 0.82rem);
+  line-height: 1.15;
+}
+
+.sprig-calendar-day-weather > span {
+  color: var(--sprig-green);
+}
+
+@media (max-width: 640px) {
+  .sprig-calendar-weather-value {
+    display: none;
+  }
+}
+
 .sprig-calendar-weekdays {
   margin-bottom:
     0.35rem;

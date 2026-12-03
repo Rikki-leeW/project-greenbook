@@ -1,13 +1,21 @@
 import {
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 
 import MainPageTemplate from '../components/templates/MainPageTemplate';
 import DetailPageTemplate from '../components/templates/DetailPageTemplate';
+import { weatherEvidenceSummary, weatherRelationshipOptions } from '../utils/weatherEvidence';
+import WeatherRangeView from '../components/weather/WeatherRangeView';
+import { shiftWeatherDate } from '../utils/localWeatherForecast';
+import { isCalendarDate } from '../utils/recordDate';
+import { localWeatherDate } from '../utils/weatherReadings';
 import SprigPhotoGallery from '../components/photos/SprigPhotoGallery';
 import SprigPhotoPicker from '../components/photos/SprigPhotoPicker';
+import { getInvestigationTrialLinks } from '../utils/investigationEvidence';
+import { getPlantDisplayName } from '../utils/plantDisplayName';
 
 import {
     downloadBlob,
@@ -19,7 +27,9 @@ import {
 
 import type {
     GardenData,
+    GardenInvestigation,
     GardenTrial,
+    GardenTrialComparisonGroup,
     GardenTrialComparisonGroupRole,
     GardenTrialObservation,
     GardenTrialResult,
@@ -37,8 +47,11 @@ import type {
 import '../css/garden-trials.css';
 
 interface GardenTrialsProps {
+    onSaveWeatherHistory: (days: import('../types').HistoricalWeatherDay[]) => number;
     gardenData: GardenData;
     initialTrialId?: string | null;
+    initialInvestigation?: GardenInvestigation;
+    onInvestigationDraftClose?: () => void;
     journeyBackLabel?: string | null;
     onJourneyBack?: () => void;
     onGardenDataChange: (
@@ -85,6 +98,7 @@ interface TrialDraft {
     result: GardenTrialResult | '';
     conclusion: string;
     nextTime: string;
+    comparisonGroups?: GardenTrialComparisonGroup[];
 
     photoUrls: string[];
     photoDates: Array<string | undefined>;
@@ -1006,6 +1020,8 @@ function getRelationshipOptions(
         },
     );
 
+    options.push(...weatherRelationshipOptions(gardenData));
+
     return options.sort(
         (
             first,
@@ -1129,6 +1145,12 @@ function getEvidencePhotos(
                     gardenData,
                     relationship,
                 );
+
+            if (relationship.targetType === 'weather-reading') {
+                const reading = gardenData.weatherReadings?.find(item => item.id === relationship.targetId);
+                pushPhotos(relationship, reading?.photoUrls, reading?.photoMetadata?.map(photo => photo?.photoDate), undefined, label);
+                return;
+            }
 
             if (
                 relationship.targetType ===
@@ -1541,6 +1563,10 @@ function buildTrialPlainText(
                         relationship,
                     )}`,
                 );
+                if (relationship.targetType === 'weather-reading') {
+                    const reading = gardenData.weatherReadings?.find(item => item.id === relationship.targetId);
+                    if (reading) lines.push(weatherEvidenceSummary(reading));
+                }
             },
         );
     }
@@ -1705,13 +1731,45 @@ function printTrial(): void {
     printDocument();
 }
 
+function TrialWeather({ garden, start, end, placeIds = [], onOpen, onFindEvidence, onSaveHistory }: {
+    garden: GardenData;
+    start: string;
+    end?: string;
+    placeIds?: string[];
+    onOpen?: (id: string) => void;
+    onFindEvidence?: () => void;
+    onSaveHistory?: GardenTrialsProps['onSaveWeatherHistory'];
+}) {
+    const today = localWeatherDate();
+    if (!isCalendarDate(start)) return null;
+    const last = end && end < today ? end : today;
+    const month = shiftWeatherDate(start, 30);
+    const defaultEnd = last < start ? start : last < month ? last : month;
+    const readings = (garden.weatherReadings ?? []).filter(reading =>
+        !reading.growingPlaceId || placeIds.includes(reading.growingPlaceId));
+    return <>
+        <WeatherRangeView key={`${start}:${defaultEnd}`} label="View weather for this Trial" readings={readings}
+            places={garden.growingPlaces} start={start} end={defaultEnd} location={garden.weatherLocation}
+            since={{ label: 'Since the trial began', from: start, to: last }}
+            onOpen={onOpen} onSaveHistory={onSaveHistory} />
+        {onFindEvidence && !!garden.weatherReadings?.length && <button type="button" className="text-button"
+            onClick={onFindEvidence}>Find weather readings to link as evidence</button>}
+    </>;
+}
+
 function TrialEditor({
     initialDraft,
+    weather,
+    weatherPlaceIds,
+    onSaveWeatherHistory,
     heading,
     saveLabel,
     onCancel,
     onSave,
 }: {
+    weather: GardenData;
+    weatherPlaceIds?: string[];
+    onSaveWeatherHistory: GardenTrialsProps['onSaveWeatherHistory'];
     initialDraft:
         TrialDraft;
     heading:
@@ -2030,6 +2088,33 @@ function TrialEditor({
                     />
                 </label>
             </section>
+
+            <TrialWeather garden={weather} start={draft.startDate} end={draft.completedDate || draft.expectedFinishDate}
+                placeIds={weatherPlaceIds} onSaveHistory={onSaveWeatherHistory} />
+
+            {draft.comparisonGroups && draft.comparisonGroups.length > 0 && (
+                <fieldset className="sprig-trial-editor-grid">
+                    <legend>Optional comparison roles</legend>
+                    {draft.comparisonGroups.map(group => (
+                        <label className="sprig-trial-field" key={group.id}>
+                            {group.label}
+                            <select value={group.role} onChange={event => {
+                                const role = event.target.value as GardenTrialComparisonGroupRole;
+                                setDraft(current => ({
+                                    ...current,
+                                    comparisonGroups: current.comparisonGroups?.map(item =>
+                                        item.id === group.id ? { ...item, role } : item,
+                                    ),
+                                }));
+                            }}>
+                                <option value="comparison">Comparison group</option>
+                                <option value="baseline">Baseline</option>
+                                <option value="changed">Changed group</option>
+                            </select>
+                        </label>
+                    ))}
+                </fieldset>
+            )}
 
             <div className="sprig-trial-editor-grid">
                 <label className="sprig-trial-field sprig-trial-field--wide">
@@ -3002,8 +3087,11 @@ function PrintReport({
 
 export default function GardenTrials({
     gardenData,
+    onSaveWeatherHistory,
     initialTrialId =
         null,
+    initialInvestigation,
+    onInvestigationDraftClose,
     journeyBackLabel,
     onJourneyBack,
     onGardenDataChange,
@@ -3014,6 +3102,23 @@ export default function GardenTrials({
     const trials =
         gardenData.gardenTrials ??
         [];
+
+    const creationDraft = useMemo<TrialDraft>(() => {
+        const empty = makeEmptyDraft();
+        if (!initialInvestigation) return empty;
+        const candidateIds = new Set(initialInvestigation.plantStoryIds);
+        return {
+            ...empty,
+            title: initialInvestigation.title,
+            question: initialInvestigation.question,
+            comparisonGroups: gardenData.plantStories.filter(plant => candidateIds.has(plant.id)).map(plant => ({
+                id: plant.id,
+                label: getPlantDisplayName(plant),
+                role: 'comparison',
+                plantStoryIds: [plant.id],
+            })),
+        };
+    }, [initialInvestigation, gardenData.plantStories]);
 
     const [
         selectedTrialId,
@@ -3031,7 +3136,7 @@ export default function GardenTrials({
         setIsCreating,
     ] =
         useState(
-            false,
+            Boolean(initialInvestigation),
         );
 
     const [
@@ -3213,6 +3318,7 @@ export default function GardenTrials({
             ],
         );
 
+    const evidenceSearchInput = useRef<HTMLInputElement>(null);
     const filteredRelationshipOptions =
         useMemo(
             () => {
@@ -3473,7 +3579,7 @@ export default function GardenTrials({
 
             comparisonGroups:
                 existing?.comparisonGroups ??
-                [],
+                draft.comparisonGroups ?? [],
 
             createdAt:
                 existing?.createdAt ??
@@ -3495,6 +3601,10 @@ export default function GardenTrials({
                 draft,
             );
 
+        if (initialInvestigation) {
+            trial.relationships = getInvestigationTrialLinks(initialInvestigation);
+        }
+
         save({
             ...gardenData,
 
@@ -3511,6 +3621,7 @@ export default function GardenTrials({
         setIsCreating(
             false,
         );
+        onInvestigationDraftClose?.();
     }
 
     function handleUpdateTrial(
@@ -4026,6 +4137,9 @@ export default function GardenTrials({
                   )
                 : null;
 
+        const weatherPlaceIds = (selectedTrial.relationships ?? [])
+            .filter(relationship => relationship.targetType === 'growing-place')
+            .map(relationship => relationship.targetId);
         const duration =
             durationLabel(
                 selectedTrial,
@@ -4070,6 +4184,9 @@ export default function GardenTrials({
             >
                     {currentEditorDraft ? (
                         <TrialEditor
+                            weather={gardenData}
+                            onSaveWeatherHistory={onSaveWeatherHistory}
+                            weatherPlaceIds={weatherPlaceIds}
                             key={`${editingTrialId}-${editorSeed}`}
                             initialDraft={
                                 currentEditorDraft
@@ -4282,15 +4399,25 @@ export default function GardenTrials({
                                 </div>
                             </article>
 
+                            <TrialWeather garden={gardenData} start={selectedTrial.startDate}
+                                end={selectedTrial.completedDate || selectedTrial.expectedFinishDate}
+                                placeIds={weatherPlaceIds} onOpen={id => onOpenRelationship('weather-reading', id)}
+                                onSaveHistory={onSaveWeatherHistory}
+                                onFindEvidence={() => {
+                                    setRelationshipSearch('Garden Weather');
+                                    setSelectedRelationshipKey('');
+                                    evidenceSearchInput.current?.focus();
+                                }} />
+
                             {(selectedTrial.comparisonGroups ?? []).length > 0 && (
                                 <section className="sprig-trial-paper">
                                     <div className="sprig-trial-section-heading">
                                         <div>
                                             <p className="section-label">
-                                                Shared beginning
+                                                {selectedTrial.lineageEventId ? 'Shared beginning' : 'Trial groups'}
                                             </p>
                                             <h2>
-                                                One lineage, deliberately compared
+                                                {selectedTrial.lineageEventId ? 'One lineage, deliberately compared' : 'Plants to compare'}
                                             </h2>
                                         </div>
                                     </div>
@@ -4298,7 +4425,9 @@ export default function GardenTrials({
                                     <p className="sprig-trial-muted">
                                         {selectedLineageSource
                                             ? `${selectedLineageSource.displayName} began as one shared batch. Its history before ${formatDate(selectedLineageEvent?.date)} is inherited by every group below.`
-                                            : 'These groups share the same recorded history before they were separated.'}
+                                            : selectedTrial.lineageEventId
+                                                ? 'These groups share the same recorded history before they were separated.'
+                                                : 'Choose which plants represent the baseline, changed conditions and other comparisons.'}
                                     </p>
 
                                     <div className="sprig-trial-evidence-list">
@@ -4614,7 +4743,8 @@ export default function GardenTrials({
                                                     );
                                                 }
                                             }
-                                            placeholder="Search potato, Royal Blue, west wall, harvest..."
+                                            ref={evidenceSearchInput}
+                                            placeholder="Search plants, places, weather or other records…"
                                         />
                                     </label>
 
@@ -5206,16 +5336,15 @@ export default function GardenTrials({
         >
                 {isCreating ? (
                     <TrialEditor
-                        initialDraft={
-                            makeEmptyDraft()
-                        }
-                        heading="Start a Garden Trial"
+                        weather={gardenData}
+                        onSaveWeatherHistory={onSaveWeatherHistory}
+                        initialDraft={creationDraft}
+                        heading={initialInvestigation ? 'Draft a Trial from an investigation' : 'Start a Garden Trial'}
                         saveLabel="Start Trial"
-                        onCancel={() =>
-                            setIsCreating(
-                                false,
-                            )
-                        }
+                        onCancel={() => {
+                            setIsCreating(false);
+                            onInvestigationDraftClose?.();
+                        }}
                         onSave={
                             handleCreateTrial
                         }

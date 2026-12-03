@@ -3,9 +3,13 @@ import type {
   CSSProperties,
 } from 'react'
 import DetailPageTemplate from '../components/templates/DetailPageTemplate'
+import WeatherRangeView from '../components/weather/WeatherRangeView'
+import { localWeatherDate } from '../utils/weatherReadings'
+import { shiftWeatherDate } from '../utils/localWeatherForecast'
 import { escapeRtf, downloadBlob, printDocument } from '../utils/exportUtils'
 import type {
   GardenEvent,
+  GardenWeatherReading,
   GrowingPlace,
   GrowingSetup,
   PlantStory,
@@ -17,6 +21,8 @@ import type {
 
 
 interface GrowingPlaceDetailProps {
+  weatherReadings: GardenWeatherReading[]
+  onOpenWeatherReading: (id: string) => void
   growingPlace:
     GrowingPlace
 
@@ -301,6 +307,8 @@ function DetailRow({
 
 export default function GrowingPlaceDetail({
   growingPlace,
+  weatherReadings,
+  onOpenWeatherReading,
   plants,
   events,
   growingSetups,
@@ -592,6 +600,10 @@ export default function GrowingPlaceDetail({
               }</>}
     >
 
+
+        <WeatherRangeView label="View weather assigned to this Growing Place" readings={weatherReadings}
+          start={shiftWeatherDate(localWeatherDate(), -30)} end={localWeatherDate()}
+          places={[growingPlace]} onOpen={onOpenWeatherReading} />
 
         {/* ===================================
             NAVIGATION

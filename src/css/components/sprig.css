@@ -2219,6 +2219,59 @@ image.png
   background: rgba(249, 248, 238, 0.76);
 }
 
+.ask-sprig-progress,
+.ask-sprig-photo-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 0.75rem;
+}
+
+.ask-sprig-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.85rem 1.5rem;
+  margin-block: 0.75rem 1rem;
+}
+
+.ask-sprig-modes p {
+  margin: 0.45rem 0 0;
+  max-width: 39ch;
+}
+
+.ask-sprig-modes button[aria-pressed='true'] {
+  background: var(--sprig-green);
+  color: var(--paper, #fffdf5);
+}
+
+.ask-sprig-photo,
+.ask-sprig-journal-action {
+  margin-block: 0.9rem;
+}
+
+.ask-sprig-photo input {
+  max-width: 100%;
+}
+
+.ask-sprig-photo-preview img {
+  width: min(100%, 14rem);
+  max-height: 13rem;
+  object-fit: contain;
+  border: 1px solid var(--border-soft);
+  border-radius: 0.65rem;
+}
+
+.ask-sprig-photo p,
+.ask-sprig-progress p {
+  margin-block: 0.45rem;
+}
+
+.ask-sprig-advice {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 
 /* =======================================
    PICKER CUSTOM-OPTION LAYOUT

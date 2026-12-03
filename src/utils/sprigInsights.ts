@@ -863,6 +863,8 @@ function getPhotoDateAtIndex(
     return metadataDate
   }
 
+  if (metadata?.[index]?.importSource) return undefined
+
   const legacyDate =
     legacyDates?.[
       index

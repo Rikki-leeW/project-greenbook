@@ -38,7 +38,15 @@ import type {
 } from '../../types'
 
 
+import type { GardenData, HistoricalWeatherDay } from '../../types'
+import WeatherDateContext from '../weather/WeatherDateContext'
+import HistoricalWeatherAction from '../weather/HistoricalWeatherAction'
+import useHistoricalWeather from '../../hooks/useHistoricalWeather'
+import { weatherOnDay } from '../../utils/weatherEvidence'
+
 interface AddPlantFormProps {
+  weather: Pick<GardenData, 'weatherReadings' | 'weatherLocation'>
+  onSaveWeatherHistory: (days: HistoricalWeatherDay[]) => number
   GrowingPlaces: GrowingPlace[]
   GrowingSetups: GrowingSetup[]
   Ingredients: Ingredient[]
@@ -811,7 +819,44 @@ function createMinimalGrowingSetup(
    ADD / EDIT PLANT
 ======================================= */
 
+function PlantingWeather({ startedDate, plantedOutDate, weather, places, placeId, onSaveHistory }: {
+  startedDate: string
+  plantedOutDate?: string
+  weather: AddPlantFormProps['weather']
+  places: GrowingPlace[]
+  placeId?: string
+  onSaveHistory: AddPlantFormProps['onSaveWeatherHistory']
+}) {
+  const [show, setShow] = useState(false)
+  const [plantOutWeather, setPlantOutWeather] = useState(false)
+  const [notice, setNotice] = useState<{ date: string; message: string }>()
+  const date = (plantOutWeather && plantedOutDate) || startedDate
+  const archive = useHistoricalWeather(show ? weather.weatherLocation : undefined, date)
+  return <section className="garden-weather-context" aria-label="Weather at planting">
+    <label className="garden-weather-option"><input type="checkbox" checked={show}
+      onChange={event => setShow(event.target.checked)} /> View weather for a planting date</label>
+    {show && <>
+      {plantedOutDate && <label>Planting milestone<select value={plantOutWeather ? 'planted' : 'start'}
+        onChange={event => setPlantOutWeather(event.target.value === 'planted')}>
+        <option value="start">Story start</option><option value="planted">Planted out</option>
+      </select></label>}
+      <WeatherDateContext date={date} readings={weatherOnDay(weather.weatherReadings ?? [], date, placeId ? [placeId] : [])}
+        places={places} historical={archive.days?.[0]} />
+      <HistoricalWeatherAction archive={archive} />
+      {!!archive.days?.length && <button type="button" className="secondary-button" onClick={() => {
+        try {
+          const count = onSaveHistory(archive.days ?? [])
+          setNotice({ date, message: count ? 'Saved this day to Garden Weather.' : 'This day is already saved.' })
+        } catch { setNotice({ date, message: 'This estimate could not be saved.' }) }
+      }}>Save this estimate to Garden Weather</button>}
+      {notice?.date === date && <p role="status">{notice.message}</p>}
+    </>}
+  </section>
+}
+
 export default function AddPlantForm({
+  weather,
+  onSaveWeatherHistory,
   GrowingPlaces,
   GrowingSetups,
   Ingredients,
@@ -3741,6 +3786,9 @@ const formRef =
               )}
             </section>
 
+
+            <PlantingWeather startedDate={startedDate} plantedOutDate={beganFromSeed && hasBeenPlantedOut ? plantedOutDate : undefined}
+              weather={weather} places={GrowingPlaces} placeId={currentGrowingPlaceId} onSaveHistory={onSaveWeatherHistory} />
 
             <section className="sprig-form-section growing-setup-details">
               <p className="section-label">

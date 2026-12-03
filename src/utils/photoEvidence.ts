@@ -150,8 +150,7 @@ import type {
           photoUrl,
           photoDate:
             metadata?.photoDate ??
-            photoDates?.[index] ??
-            fallbackDate,
+            (metadata?.importSource ? undefined : photoDates?.[index] ?? fallbackDate),
           photoTime: metadata?.photoTime,
           addedAt:
             metadata?.addedAt ??
@@ -213,6 +212,18 @@ import type {
     sourceId: string,
   ): SprigPhotoEvidence[] {
     let input: BuildSprigPhotoEvidenceInput | undefined
+
+    if (sourceType === 'weather-reading') {
+      const record = gardenData.weatherReadings?.find(item => item.id === sourceId)
+      if (record) input = {
+        photoUrls: record.photoUrls,
+        photoMetadata: record.photoMetadata,
+        fallbackTitle: record.sourceName,
+        fallbackNotes: record.notes,
+        sourceType: 'weather-reading',
+        sourceId: record.id,
+      }
+    }
   
     if (sourceType === 'plant-story') {
       const record = gardenData.plantStories.find(item => item.id === sourceId)
@@ -412,4 +423,3 @@ import type {
       ? buildSprigPhotoEvidence(input)
       : []
   }
-  

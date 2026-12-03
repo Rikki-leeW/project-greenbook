@@ -63,6 +63,10 @@ export function getCanonicalCropKey(value: string): string {
   return findCropAlias(cleaned)?.key ?? cleaned;
 }
 
+export function getKnownCropKey(value: string): string | undefined {
+  return CROP_ALIASES[cleanCropName(value).toLowerCase()]?.key;
+}
+
 export function getCropCategoryLabel(value: string): string {
   const cleaned = cleanCropName(value);
   const alias = findCropAlias(cleaned);

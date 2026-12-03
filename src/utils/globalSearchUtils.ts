@@ -24,6 +24,7 @@ import {
   getSprigPhotoEvidenceForSource,
   getSprigPhotoEvidenceSearchTerms,
 } from './photoEvidence'
+import { weatherReadingDetail, weatherReadingLabel } from './weatherReadings'
 
 import type {
   CalendarItem,
@@ -65,6 +66,8 @@ export type GlobalSearchCategory =
   | 'purchases'
   | 'plans'
   | 'trials'
+  | 'investigations'
+  | 'weather'
   | 'notes'
   | 'reference'
   | 'sources'
@@ -156,6 +159,20 @@ export const GLOBAL_SEARCH_CATEGORIES:
     },
 
     {
+      id: 'investigations',
+      label: 'Sprig Investigations',
+      singularLabel: 'Investigation',
+      icon: '🔎',
+    },
+
+    {
+      id: 'weather',
+      label: 'Garden Weather',
+      singularLabel: 'Weather reading',
+      icon: '🌦️',
+    },
+
+    {
       id: 'notes',
       label: 'Garden Notes',
       singularLabel: 'Garden Note',
@@ -209,6 +226,8 @@ export type GlobalSearchSourceType =
   | 'purchase'
   | 'plan'
   | 'garden-trial'
+  | 'investigation'
+  | 'weather-reading'
   | 'garden-note'
   | 'plant-reference'
   | 'saved-source'
@@ -2508,14 +2527,13 @@ function buildGardenNoteSearchItem(
       note.origin ===
         'imported-text'
         ? 'Imported Garden Note'
-        : 'Garden Note',
+        : note.kind === 'observation' ? 'Garden Observation' : 'Garden Note',
 
     description:
       note.body,
 
     date:
-      note.noteDate ??
-      note.createdAt,
+      note.noteDate ?? (note.kind === 'observation' ? undefined : note.createdAt),
 
     relationshipLabels,
 
@@ -2526,6 +2544,8 @@ function buildGardenNoteSearchItem(
         note.body,
 
         note.origin,
+        note.kind,
+        ...(note.observationSubjects ?? []),
 
         note.originalBody,
 
@@ -2536,8 +2556,7 @@ function buildGardenNoteSearchItem(
         ...relationshipLabels,
 
         ...getDateSearchTerms(
-          note.noteDate ??
-          note.createdAt,
+          note.noteDate ?? (note.kind === 'observation' ? undefined : note.createdAt),
         ),
       ]),
   }
@@ -3104,6 +3123,33 @@ export function buildGlobalSearchIndex(
       buildGardenNoteSearchItem,
     )
 
+  const investigationItems = (gardenData.gardenInvestigations ?? []).map((item): GlobalSearchItem => ({
+    id: `investigation-${item.id}`,
+    category: 'investigations',
+    sourceType: 'investigation',
+    sourceId: item.id,
+    title: item.title,
+    subtitle: item.status === 'open' ? 'Open investigation' : 'Concluded investigation',
+    description: item.question,
+    date: item.updatedAt,
+    keywords: searchableValues([
+      item.title, item.question, item.openQuestions,
+      ...item.hypotheses.map(hypothesis => hypothesis.description),
+      ...item.evidence.flatMap(evidence => [evidence.source.label, evidence.note]),
+      ...item.findings.map(finding => finding.body),
+    ]),
+  }))
+
+  const weatherItems = (gardenData.weatherReadings ?? []).map((reading): GlobalSearchItem => {
+    const place = gardenData.growingPlaces.find(item => item.id === reading.growingPlaceId)?.name
+    const detail = weatherReadingDetail(reading)
+    return {
+      id: `weather-${reading.id}`, category: 'weather', sourceType: 'weather-reading', sourceId: reading.id,
+      title: weatherReadingLabel(reading, place), subtitle: 'Garden Weather', description: detail, date: reading.date,
+      keywords: searchableValues([reading.sourceName, place, detail, 'weather', ...getDateSearchTerms(reading.date)]),
+    }
+  })
+
 
   const referenceItems =
     (
@@ -3173,6 +3219,8 @@ export function buildGlobalSearchIndex(
     ...planItems,
 
     ...trialItems,
+    ...investigationItems,
+    ...weatherItems,
 
     ...noteItems,
 
@@ -3195,7 +3243,7 @@ export function buildGlobalSearchIndex(
     item => {
       if (
         item.sourceType ===
-        'calendar'
+        'calendar' || item.sourceType === 'investigation' || item.sourceType === 'weather-reading'
       ) {
         return item
       }
@@ -3688,6 +3736,8 @@ export function getGlobalSearchCategoryCounts(
       plans: 0,
 
       trials: 0,
+      investigations: 0,
+      weather: 0,
 
       notes: 0,
 
@@ -3845,6 +3895,12 @@ export function getGlobalSearchOpenLabel(
 
     case 'garden-trial':
       return 'Open Garden Trial'
+
+    case 'investigation':
+      return 'Open Investigation'
+
+    case 'weather-reading':
+      return 'Open Weather Reading'
 
     case 'garden-note':
       return 'Open Garden Note'
