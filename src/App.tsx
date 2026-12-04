@@ -330,6 +330,8 @@ function App() {
     );
 
 
+  const [sprigJournalNotes, setSprigJournalNotes] = useState<string>();
+
   const [
     isAddEventOpen,
     setIsAddEventOpen,
@@ -6944,6 +6946,7 @@ if (
           }
 
           onAddEntry={() => {
+            setSprigJournalNotes(undefined);
             setSelectedPlantId(
               null,
             );
@@ -6985,6 +6988,7 @@ if (
 
         {isAddEventOpen && (
           <AddEventForm
+            initialNotes={sprigJournalNotes}
             weather={gardenData}
             plantId=""
 
@@ -8401,6 +8405,15 @@ if (
   ) {
     return (
       <AskSprig
+        onSaveToJournal={notes => {
+          handleNavigate('journal');
+          setSprigJournalNotes(notes);
+          setSelectedPlantId(null);
+          setSelectedEventId(null);
+          setSelectedGrowingPlaceId(null);
+          clearLibraryRecordDestination();
+          setIsAddEventOpen(true);
+        }}
         gardenData={gardenData}
         onOpenEvent={handleOpenJournalRecord}
         onOpenWeatherReading={handleOpenWeatherReading}

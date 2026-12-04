@@ -83,7 +83,7 @@ export default function SatchelMenu({
           'rgba(25, 35, 27, 0.20)',
 
         padding:
-          '12px',
+          '0 12px 12px',
 
         display:
           'flex',
@@ -96,6 +96,7 @@ export default function SatchelMenu({
       }}
     >
       <section
+        className="garden-satchel-panel"
         ref={dialogRef}
         role="document"
         tabIndex={-1}
@@ -104,55 +105,13 @@ export default function SatchelMenu({
         ) =>
           event.stopPropagation()
         }
-        style={{
-          width:
-            'min(92vw, 720px)',
-
-          maxHeight:
-            '78vh',
-
-          overflowY:
-            'auto',
-
-          padding:
-            '18px 18px 26px',
-
-          background:
-            '#fffdf7',
-
-          border:
-            '1px solid rgba(60, 80, 55, 0.18)',
-
-          borderRadius:
-            '0 0 18px 18px',
-
-          boxShadow:
-            '0 16px 40px rgba(20, 30, 20, 0.18)',
-        }}
       >
 
         {/* =======================================
             SATCHEL HEADER
         ======================================= */}
 
-        <div
-          style={{
-            display:
-              'flex',
-
-            justifyContent:
-              'space-between',
-
-            alignItems:
-              'flex-start',
-
-            gap:
-              '20px',
-
-            marginBottom:
-              '18px',
-          }}
-        >
+        <div className="garden-satchel-heading">
           <div>
             <p
               style={{
@@ -171,8 +130,6 @@ export default function SatchelMenu({
                 textTransform:
                   'uppercase',
 
-                color:
-                  '#62705d',
               }}
             >
               Garden of Mine
@@ -180,13 +137,7 @@ export default function SatchelMenu({
 
 
             <h2
-              style={{
-                margin:
-                  0,
-
-                color:
-                  '#304a32',
-              }}
+              style={{ margin: 0 }}
             >
               Satchel
             </h2>
@@ -197,8 +148,6 @@ export default function SatchelMenu({
                 margin:
                   '6px 0 0',
 
-                color:
-                  '#6e756b',
               }}
             >
               Everything in the garden,
@@ -208,27 +157,12 @@ export default function SatchelMenu({
 
 
           <button
+            className="garden-satchel-close"
             type="button"
             onClick={
               onClose
             }
             aria-label="Close Satchel"
-            style={{
-              border:
-                0,
-
-              background:
-                'transparent',
-
-              fontSize:
-                '1.6rem',
-
-              cursor:
-                'pointer',
-
-              color:
-                '#304a32',
-            }}
           >
             ×
           </button>
@@ -236,27 +170,11 @@ export default function SatchelMenu({
 
         {searchItem?.page && (
           <button
+            className="garden-satchel-search"
             data-dialog-initial-focus
             type="button"
             onClick={() => handleNavigate(searchItem.page!)}
             aria-label="Search Garden of Mine"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              width: '100%',
-              minHeight: '46px',
-              margin: '0 0 18px',
-              padding: '10px 13px',
-              color: '#40553c',
-              font: 'inherit',
-              fontWeight: 700,
-              textAlign: 'left',
-              background: 'rgba(246, 245, 235, 0.88)',
-              border: '1px solid rgba(60, 80, 55, 0.18)',
-              borderRadius: '10px',
-              cursor: 'pointer',
-            }}
           >
             <span aria-hidden="true">🔎</span>
             <span>Search Garden of Mine…</span>
@@ -312,15 +230,7 @@ export default function SatchelMenu({
                 </h3>
 
 
-                <div
-                  style={{
-                    display:
-                      'grid',
-
-                    gap:
-                      '6px',
-                  }}
-                >
+                <div>
                   {section.items.map(
                     (
                       item,
@@ -335,6 +245,7 @@ export default function SatchelMenu({
 
                       return (
                         <button
+                          className="garden-satchel-item"
                           key={
                             item.id
                           }
@@ -468,38 +379,6 @@ export default function SatchelMenu({
                             )
                           }}
                           style={{
-                            width:
-                              '100%',
-
-                            display:
-                              'flex',
-
-                            alignItems:
-                              'flex-start',
-
-                            gap:
-                              '12px',
-
-                            padding:
-                              '11px 10px',
-
-                            border:
-                              '1px solid rgba(60, 80, 55, 0.12)',
-
-                            borderRadius:
-                              '9px',
-
-                            background:
-                              isAvailable
-                                ? '#ffffff'
-                                : '#f3f1ea',
-
-                            color:
-                              '#304a32',
-
-                            textAlign:
-                              'left',
-
                             cursor:
                               isAvailable
                                 ? 'pointer'
@@ -591,7 +470,7 @@ export default function SatchelMenu({
                                     1.35,
 
                                   color:
-                                    '#777e74',
+                                    '#56614f',
                                 }}
                               >
                                 {

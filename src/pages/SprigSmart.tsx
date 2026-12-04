@@ -1,3 +1,4 @@
+import sprigScene from '../images/sprig/sprig-noticing.png'
 import {
   useMemo,
   useState,
@@ -1009,6 +1010,7 @@ export default function SprigSmart(
         </>
       }
     >
+      <img className="sprig-story-scene" src={sprigScene} alt="Sprig kneels in the garden and holds a leaf up to the light" width={1536} height={1024} />
         <section
           className="sprig-smart-overview"
           aria-label="Sprig Smart overview"

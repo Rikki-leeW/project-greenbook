@@ -1,3 +1,4 @@
+import sprigScene from '../images/sprig/sprig-standing.png'
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 
@@ -19,6 +20,7 @@ import {
 } from '../utils/sprigInsights'
 
 interface AskSprigProps {
+  onSaveToJournal: (notes: string) => void
   gardenData: GardenData
   onNavigate: (page: AppPage) => void
   onBack?: () => void
@@ -200,27 +202,22 @@ export default function AskSprig(props: AskSprigProps) {
       navigationAriaLabel="Ask Sprig navigation"
       eyebrow="The Garden Keeper"
       title="Ask Sprig"
-      headerActions={<>
-        <button type="button" className="secondary-button"
-          onClick={() => props.onNavigate('investigations')}>Sprig Investigations</button>
-        <button type="button" className="secondary-button"
-          onClick={() => props.onNavigate('weather')}>Garden Weather</button>
-      </>}
     >
       <div className="ask-sprig-modes" role="group" aria-label="Choose how Sprig can help">
         <div>
           <button type="button" className="secondary-button" aria-pressed={mode === 'records'} aria-describedby="sprig-records-description"
-            onClick={() => setMode('records')}>My garden records</button>
-          <p id="sprig-records-description">Sprig draws on your saved notes, weather and harvests to find past observations and patterns in your garden.</p>
+            onClick={() => setMode('records')}>My Garden Records</button>
+          <p id="sprig-records-description">Find patterns in your saved notes, weather and harvests.</p>
         </div>
         <div>
           <button type="button" className="secondary-button" aria-pressed={mode === 'guidance'} aria-describedby="sprig-guidance-description"
-            onClick={() => openGuidance()}>Gardening help and photos</button>
-          <p id="sprig-guidance-description">AI offers general growing advice. Add a photo to explore possible pests or diseases.</p>
+            onClick={() => openGuidance()}>AI Gardening Help and Photos</button>
+          <p id="sprig-guidance-description">Get growing advice or add a photo to explore pests and disease.</p>
         </div>
       </div>
-      {mode === 'guidance' ? <SprigGardenHelp initialQuestion={helpQuestion} /> : <>
-      <section className="ask-sprig-panel" aria-labelledby="ask-sprig-question-label">
+      {mode === 'guidance' ? <SprigGardenHelp initialQuestion={helpQuestion} onSaveToJournal={props.onSaveToJournal} /> : <>
+      <section className="ask-sprig-panel ask-sprig-record-question" aria-labelledby="ask-sprig-question-label">
+        <img className="ask-sprig-standing" src={sprigScene} alt="" width={1024} height={1536} />
         <form onSubmit={submit} className="ask-sprig-form">
           <label id="ask-sprig-question-label" htmlFor="ask-sprig-question">
             What would you like Sprig to look for?

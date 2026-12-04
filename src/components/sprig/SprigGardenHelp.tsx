@@ -1,3 +1,4 @@
+import sprigScene from '../../images/sprig/sprig-standing.png'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { saveSprigChat, type SprigChatTurn } from '../../services/sprigChats'
@@ -17,7 +18,7 @@ interface ChatTurn extends SprigChatTurn {
   photo?: Blob
 }
 
-export default function SprigGardenHelp({ initialQuestion }: { initialQuestion: string }) {
+export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { initialQuestion: string; onSaveToJournal: (notes: string) => void }) {
   const [question, setQuestion] = useState(initialQuestion)
   const [turns, setTurns] = useState<ChatTurn[]>([])
   const [photo, setPhoto] = useState<{ preview: string; blob: Blob }>()
@@ -165,11 +166,17 @@ export default function SprigGardenHelp({ initialQuestion }: { initialQuestion: 
 
   return <section className="ask-sprig-panel ask-sprig-chat" aria-labelledby="sprig-chat-title">
     <div className="ask-sprig-chat-heading">
+      <img className="ask-sprig-standing" src={sprigScene} alt="" width={1024} height={1536} />
       <h2 id="sprig-chat-title">Chat with Sprig</h2>
       <div className="ask-sprig-chat-actions">
         <button type="button" className="secondary-button" onClick={() => setShowSaved(true)}>Saved chats</button>
         {hasReply && <button type="button" className="secondary-button" onClick={() => void saveChat()} disabled={working || saving}>
           {saving ? 'Saving chat…' : 'Save chat'}</button>}
+        {latest?.advice && <button type="button" className="secondary-button" onClick={() => {
+          const advice = latest.advice
+          if (!advice) return
+          onSaveToJournal(['Ask Sprig', latest.question, advice.answer, ...advice.checks.map(check => `• ${check}`)].join('\n\n'))
+        }}>Save to Garden Journal</button>}
         {latest && <button type="button" className="secondary-button" onClick={startNewChat} disabled={saving}>New chat</button>}
       </div>
     </div>

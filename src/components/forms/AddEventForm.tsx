@@ -56,6 +56,7 @@ interface AddEventFormProps {
   growingSetups: GrowingSetup[];
   products: GardenProduct[];
 
+  initialNotes?: string;
   eventToEdit?: GardenEvent;
   planToRecord?: GardenPlan;
 
@@ -592,6 +593,7 @@ export default function AddEventForm({
   growingPlaces,
   growingSetups,
   products,
+  initialNotes,
   eventToEdit,
   planToRecord,
   onAddEvent,
@@ -762,6 +764,7 @@ export default function AddEventForm({
               ?.notes ??
           planToRecord
               ?.notes ??
+          initialNotes ??
           '',
       );
 

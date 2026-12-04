@@ -116,7 +116,7 @@
     20px;
 
   background:
-    #fbf8ee !important;
+    #fbf8ee;
 
   box-shadow:
     0 18px 50px
@@ -3623,4 +3623,45 @@ button[type="submit"] {
 
   cursor:
     wait;
+}
+
+/* Use the botanical header over the form's paper. */
+.form-backdrop .add-plant-panel.chronicle-panel {
+  isolation: isolate;
+  background:
+    linear-gradient(rgba(255, 251, 239, 0.78), rgba(255, 251, 239, 0.78)),
+    url('../../images/backgrounds/base-paper-texture.jpg') center top / 620px auto repeat;
+}
+
+.form-backdrop .add-plant-panel.chronicle-panel::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: clamp(280px, 72vw, 440px);
+  border-radius: inherit;
+  background: url('../../images/decorations/plants-journal-header-mobile-test.png')
+    center top / 100% auto no-repeat;
+  opacity: 0.5;
+  mask-image: linear-gradient(#000 30%, rgba(0, 0, 0, 0.55) 65%, transparent);
+  pointer-events: none;
+}
+
+.form-backdrop .chronicle-content > .notebook-page-title {
+  text-align: center;
+  padding-inline: 2.5rem;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+@media (max-width: 700px) {
+  .form-backdrop :is(input, select, textarea) {
+    scroll-margin-block: 24px;
+  }
+
+  .form-backdrop :is(.add-plant-panel, .chronicle-panel) {
+    padding-inline: clamp(14px, 4vw, 24px);
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+
 }

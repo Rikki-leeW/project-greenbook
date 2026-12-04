@@ -2240,9 +2240,13 @@ image.png
   max-width: 39ch;
 }
 
-.ask-sprig-modes button[aria-pressed='true'] {
+.ask-sprig-page .ask-sprig-modes .secondary-button[aria-pressed='true'] {
   background: var(--sprig-green);
   color: var(--paper, #fffdf5);
+}
+
+.ask-sprig-page .ask-sprig-modes .secondary-button[aria-pressed='true']:hover {
+  background: #243c29;
 }
 
 .ask-sprig-photo,
@@ -3847,4 +3851,102 @@ image.png
   .plant-comparison-intelligence-link {
       margin-top: 0.65rem;
   }
+}
+ 
+.sprig-story-scene {
+  display: block;
+  width: min(100%, 26rem);
+  height: auto;
+  margin: 0 auto 1.25rem;
+  border-radius: 16px;
+}
+
+.ask-sprig-page .ask-sprig-modes {
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.ask-sprig-standing {
+  display: block;
+  width: clamp(38px, 14vw, 90px);
+  height: auto;
+  align-self: center;
+}
+
+.ask-sprig-modes button {
+  width: 100%;
+  min-height: 3.25rem;
+  white-space: normal;
+}
+
+.ask-sprig-modes p {
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.ask-sprig-page .ask-sprig-modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ask-sprig-record-question {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ask-sprig-record-question > .ask-sprig-suggestions {
+  grid-column: 1 / -1;
+}
+
+.ask-sprig-page .ask-sprig-standing {
+  width: clamp(88px, 25vw, 140px);
+}
+
+.ask-sprig-page .ask-sprig-chat-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+}
+
+.ask-sprig-chat-heading > .ask-sprig-standing {
+  grid-row: span 2;
+}
+
+.ask-sprig-chat-heading > .ask-sprig-chat-actions {
+  grid-column: 2;
+}
+
+.ask-sprig-photo input[type="file"] {
+  max-width: 100%;
+  font: inherit;
+}
+
+.ask-sprig-photo input[type="file"]::file-selector-button,
+.ask-sprig-photo input[type="file"]::-webkit-file-upload-button {
+  margin-inline-end: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--gom-control-border);
+  border-radius: var(--gom-control-radius);
+  background: var(--gom-control-bg);
+  color: var(--gom-control-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ask-sprig-page .ask-sprig-modes > div {
+  align-self: stretch;
+  background: #fffaf0;
+  border-radius: var(--gom-control-radius);
+}
+
+.ask-sprig-page .ask-sprig-modes p {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  color: #263d2a;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
