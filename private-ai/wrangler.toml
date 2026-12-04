@@ -1,0 +1,14 @@
+name = "garden-of-mine-private-ai"
+main = "worker.mjs"
+compatibility_date = "2026-12-04"
+workers_dev = true
+preview_urls = false
+
+[vars]
+SPRIG_ALLOWED_ORIGINS = "https://rikki-leew.github.io,http://localhost:5173"
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+
+[[ratelimits]]
+name = "SPRIG_RATE_LIMITER"
+namespace_id = "6701"
+simple = { limit = 6, period = 60 }

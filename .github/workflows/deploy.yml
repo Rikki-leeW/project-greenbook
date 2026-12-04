@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
 
       - run: npm run build
+        env:
+          VITE_SPRIG_PRIVATE_ENDPOINT: https://garden-of-mine-private-ai.jonoandrikki.workers.dev
 
       - uses: actions/upload-pages-artifact@v3
         with:

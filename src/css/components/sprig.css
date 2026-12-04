@@ -2272,6 +2272,126 @@ image.png
   overflow-wrap: anywhere;
 }
 
+.ask-sprig-chat-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block-end: 0.9rem;
+}
+
+.ask-sprig-chat-heading h2 {
+  margin: 0;
+}
+
+.ask-sprig-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.ask-sprig-saved-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ask-sprig-saved-list li {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding-block: 0.65rem;
+  border-top: 1px solid var(--border-soft);
+  overflow-wrap: anywhere;
+}
+
+.ask-sprig-saved-list button {
+  text-align: start;
+  white-space: normal;
+}
+
+.ask-sprig-private-settings {
+  margin-block-start: 0.75rem;
+}
+
+.ask-sprig-private-form {
+  max-inline-size: 30rem;
+}
+
+.ask-sprig-private-form input {
+  display: block;
+  width: 100%;
+  margin-block-start: 0.25rem;
+}
+
+.ask-sprig-transcript {
+  display: grid;
+  gap: 0.9rem;
+  max-block-size: min(54vh, 35rem);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-block: 0.2rem;
+  padding-inline-end: 0.35rem;
+}
+
+.ask-sprig-exchange {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.ask-sprig-message {
+  max-inline-size: min(88%, 74ch);
+  padding: 0.7rem 0.95rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.ask-sprig-message p {
+  margin-block: 0 0.55rem;
+}
+
+.ask-sprig-message p:last-child {
+  margin-block-end: 0;
+}
+
+.ask-sprig-message--you {
+  justify-self: end;
+  background: rgba(83, 112, 71, 0.10);
+  white-space: pre-wrap;
+}
+
+.ask-sprig-message--reply {
+  justify-self: start;
+  background: var(--paper, #fffdf5);
+}
+
+.ask-sprig-message img {
+  display: block;
+  max-inline-size: min(100%, 14rem);
+  max-block-size: 12rem;
+  border-radius: 0.55rem;
+  object-fit: contain;
+}
+
+.ask-sprig-speaker {
+  font-size: 0.88rem;
+  font-weight: 750;
+}
+
+.ask-sprig-follow-up {
+  margin-block: 0.55rem;
+  padding-inline-start: 0.7rem;
+  border-inline-start: 2px solid var(--sprig-green);
+}
+
+.ask-sprig-composer {
+  margin-block-start: 0.75rem;
+}
+
 
 /* =======================================
    PICKER CUSTOM-OPTION LAYOUT
@@ -2314,7 +2434,7 @@ image.png
   gap: 10px;
 }
 
-.ask-sprig-entry input {
+.ask-sprig-entry :is(input, textarea) {
   width: 100%;
   min-width: 0;
   min-height: 46px;
@@ -2326,9 +2446,17 @@ image.png
   border-radius: 10px;
 }
 
-.ask-sprig-entry input:focus-visible {
+.ask-sprig-entry :is(input, textarea):focus-visible {
   outline: 3px solid rgba(83, 112, 71, 0.22);
   outline-offset: 2px;
+}
+
+.ask-sprig-composer .ask-sprig-entry {
+  align-items: end;
+}
+
+.ask-sprig-composer textarea {
+  resize: vertical;
 }
 
 .ask-sprig-suggestions {
@@ -2376,6 +2504,7 @@ image.png
   .ask-sprig-entry button { width: 100%; }
   .ask-sprig-suggestions { display: grid; }
   .ask-sprig-suggestions button { width: 100%; }
+  .ask-sprig-message { max-inline-size: 96%; }
 }
 
 

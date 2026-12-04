@@ -216,7 +216,7 @@ export default function AskSprig(props: AskSprigProps) {
         <div>
           <button type="button" className="secondary-button" aria-pressed={mode === 'guidance'} aria-describedby="sprig-guidance-description"
             onClick={() => openGuidance()}>Gardening help and photos</button>
-          <p id="sprig-guidance-description">On-device AI offers general growing advice. Add a photo to explore possible pests or diseases.</p>
+          <p id="sprig-guidance-description">AI offers general growing advice. Add a photo to explore possible pests or diseases.</p>
         </div>
       </div>
       {mode === 'guidance' ? <SprigGardenHelp initialQuestion={helpQuestion} /> : <>
