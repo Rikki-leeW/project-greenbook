@@ -2,18 +2,18 @@
    CATEGORY PAGE COMPOSITION
 
    Shared mobile presentation for top-level collection and
-   destination pages. Pages opt in with .garden-category-page.
+   destination pages. Used by collection, destination, and detail pages.
 
    This file owns only the shared page canvas, botanical header
    and header alignment. Page-specific content remains in each
    page stylesheet; search and buttons retain their own owners.
 ========================================================= */
 
-@media (max-width: 700px) {
-  .garden-category-page {
+@media screen and (max-width: 700px) {
+  :is(.garden-category-page, .garden-detail-page) {
     position: relative;
     isolation: isolate;
-    overflow: hidden;
+
     min-height: 100vh;
     padding-top: 20px;
     background:
@@ -24,7 +24,9 @@
       inset -12px 0 24px rgba(120, 91, 43, 0.035);
   }
 
-  .garden-category-page::before {
+  .garden-category-page { overflow: hidden; }
+
+  :is(.garden-category-page, .garden-detail-page)::before {
     position: absolute;
     z-index: -1;
     inset: 0 0 auto;
@@ -40,20 +42,20 @@
     mask-image: linear-gradient(to bottom, #000 0 91%, transparent 100%);
   }
 
-  .garden-category-page > .garden-page-navigation {
+  :is(.garden-category-page, .garden-detail-page) > .garden-page-navigation {
     position: relative;
     z-index: 2;
     margin-bottom: 14px;
   }
 
-  .garden-category-page .garden-page-navigation-button {
+  :is(.garden-category-page, .garden-detail-page) .garden-page-navigation-button {
     border-color: rgba(72, 94, 57, 0.16);
     background: rgba(255, 253, 245, 0.9);
     box-shadow: 0 7px 18px rgba(70, 79, 49, 0.1);
     backdrop-filter: blur(5px);
   }
 
-  .garden-category-page > .garden-header {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header {
     position: relative;
     z-index: 1;
     display: grid;
@@ -66,25 +68,25 @@
     text-align: center;
   }
 
-  .garden-category-page > .garden-header .garden-header-copy,
-  .garden-category-page > .garden-header .garden-page-header-actions {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .garden-header-copy,
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .garden-page-header-actions {
     grid-column: 1 / -1;
     justify-self: stretch;
     width: 100%;
     min-width: 0;
   }
 
-  .garden-category-page > .garden-header .garden-header-copy {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .garden-header-copy {
     display: grid;
     justify-items: center;
     text-align: center;
   }
 
-  .garden-category-page > .garden-header .app-name {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .app-name {
     letter-spacing: 0.23em;
   }
 
-  .garden-category-page > .garden-header .garden-title {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .garden-title {
     max-width: 330px;
     margin: 3px auto 0;
     font-size: clamp(2rem, 9.4vw, 2.55rem);
@@ -92,7 +94,7 @@
     text-wrap: balance;
   }
 
-  .garden-category-page > .garden-header .garden-subtitle {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .garden-subtitle {
     max-width: 340px;
     margin: 8px auto 0;
     font-size: 1rem;
@@ -101,7 +103,7 @@
     text-wrap: balance;
   }
 
-  .garden-category-page > .garden-header .garden-page-header-actions {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .garden-page-header-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -109,7 +111,7 @@
     padding: 0;
   }
 
-  .garden-category-page > .garden-header .journal-add-button {
+  :is(.garden-category-page, .garden-detail-page) > .garden-header .journal-add-button {
     width: auto;
     min-width: 155px;
     border-radius: 999px;
@@ -129,67 +131,25 @@
 
 @media screen and (max-width: 700px) {
   .garden-detail-page {
-    position: relative;
-    isolation: isolate;
     width: 100%;
-    min-height: 100vh;
     padding: 20px clamp(14px, 4vw, 24px) 24px;
-    background:
-      linear-gradient(rgba(255, 251, 239, 0.62), rgba(255, 251, 239, 0.62)),
-      url('../../images/backgrounds/base-paper-texture.jpg') center top / 620px auto repeat;
-  }
-
-  .garden-detail-page::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 0 0 auto;
-    width: 100%;
-    height: clamp(210px, 55vw, 330px);
-    background: url('../../images/decorations/plants-journal-header-mobile-test.png')
-      center top / 100% auto no-repeat;
-    opacity: 0.58;
-    mask-image: linear-gradient(#000 45%, transparent);
-    pointer-events: none;
   }
 
   .garden-detail-page > .garden-page-navigation {
     padding-inline-end: 112px;
-    margin-bottom: 16px;
   }
 
   .garden-detail-page > .garden-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 12px;
-    margin-bottom: 20px;
-    padding: 14px 12px;
-    border: 1px solid rgba(82, 112, 71, 0.16);
-    border-radius: 16px;
-    background: #fffaf0;
-    text-align: center;
+    border: 0;
   }
 
-  .garden-detail-page > .garden-header .garden-title {
-    margin-inline: auto;
-    font-size: clamp(1.8rem, 7vw, 2.55rem);
-    text-wrap: balance;
+  .garden-detail-page .story-status-row {
+    justify-content: center;
   }
 
-  .garden-detail-page > .garden-header .garden-subtitle {
-    margin: 8px auto 0;
-    text-wrap: balance;
-  }
-
-  .garden-detail-page > .garden-header .garden-page-header-actions,
-  .garden-detail-page > .plant-record-actions {
+  .garden-detail-page:not(.plant-story-page) > .plant-record-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-
-  .garden-detail-page > .garden-header .garden-page-header-actions {
-    justify-content: center;
   }
 }
