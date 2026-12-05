@@ -59,6 +59,7 @@ const steps = [
   {
     title: 'Ask me about your garden',
     text: 'Try My Garden Records in Ask Sprig once you’ve recorded a few moments. You could ask, “What should I pay attention to this week?” You can find this tour again in the Satchel.',
+    followUp: 'However, for everyday questions you’d usually search online, choose AI Gardening Help and Photos. Chat right here in GOM about identifying a plant, spotting pests or diseases, or finding out what a particular plant needs. You can add a photo if it helps.',
     image: sprigPortrait,
     page: 'ask-sprig',
     action: 'Open Ask Sprig',
@@ -90,6 +91,7 @@ export default function GettingStarted({ stepIndex, onStepChange, onNavigate }: 
           <div className="garden-guide-copy">
             <h2 id="garden-guide-step" tabIndex={-1} ref={heading} aria-live="polite">{step.title}</h2>
             <p>{step.text}</p>
+            {'followUp' in step && <p>{step.followUp}</p>}
             <button type="button" className="secondary-button" onClick={() => onNavigate(step.page)}>
               {step.action}
             </button>
