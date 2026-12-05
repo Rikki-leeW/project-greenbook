@@ -22,3 +22,4 @@ export type AppPage =
   | 'library'
   | 'backup'
   | 'how-to-use'
+  | 'archives'

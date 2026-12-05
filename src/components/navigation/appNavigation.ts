@@ -495,37 +495,6 @@ export const sprigNavigation:
       items: [
         {
           id:
-            'purchases',
-
-          label:
-            'Purchases',
-
-          icon:
-            '🛒',
-
-          status:
-            'coming-later',
-
-          note:
-            'Purchase records and history',
-        },
-
-        {
-          id:
-            'supplies',
-
-          label:
-            'Supplies',
-
-          icon:
-            '📦',
-
-          status:
-            'coming-later',
-        },
-
-        {
-          id:
             'suppliers',
 
           label:
@@ -563,19 +532,6 @@ export const sprigNavigation:
         'History',
 
       items: [
-        {
-          id:
-            'completed-plant-stories',
-
-          label:
-            'Completed Plant Stories',
-
-          icon:
-            '🍂',
-
-          status:
-            'coming-later',
-        },
 
         {
           id:
@@ -588,10 +544,13 @@ export const sprigNavigation:
             '🗄️',
 
           status:
-            'coming-later',
+            'live',
+
+          page:
+            'archives',
 
           note:
-            'Archived growing records, ingredients, products and future records',
+            'Find and restore archived Plant Stories, growing recipes, ingredients and products',
         },
       ],
     },

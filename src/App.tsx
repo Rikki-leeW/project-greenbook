@@ -1,3 +1,4 @@
+import Archives from './pages/Archives';
 import {
   useEffect,
   useEffectEvent,
@@ -8423,6 +8424,10 @@ if (
         onOpenInvestigation={handleOpenInvestigation}
       />
     );
+  }
+
+  if (activePage === 'archives') {
+    return <Archives garden={gardenData} onNavigate={handleNavigate} onOpen={handleOpenKnowledgeRelationship} />;
   }
 
   if (activePage === 'garden-imports') {
