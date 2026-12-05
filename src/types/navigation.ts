@@ -21,3 +21,4 @@ export type AppPage =
   | 'sprig-smart'
   | 'library'
   | 'backup'
+  | 'how-to-use'

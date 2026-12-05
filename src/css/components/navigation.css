@@ -285,7 +285,7 @@ body:has(.form-backdrop) .garden-satchel-toggle {
     calc(var(--satchel-height) * 0.04);
   border-radius: 0 0 12px 12px;
   background:
-    linear-gradient(rgba(222, 173, 103, 0.12), rgba(222, 173, 103, 0.12)) border-box,
+    linear-gradient(rgba(222, 173, 103, 0.15), rgba(222, 173, 103, 0.15)) border-box,
     /* Feather the colour lift around the three illustrated ivy clusters. */
     radial-gradient(ellipse 23% 28% at 7% 12%, rgba(242, 181, 48, 0.46), transparent 84%) border-box,
     radial-gradient(ellipse 13% 13% at 94% 9%, rgba(242, 181, 48, 0.41), transparent 85%) border-box,

@@ -10,13 +10,14 @@ export const OPEN_METEO_HISTORICAL_SOURCE = 'https://open-meteo.com/en/docs/hist
 const DAY_MS = 86_400_000
 
 export function supportsLocalForecast(): boolean {
-  return typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  return typeof window !== 'undefined' && window.isSecureContext
 }
 
 export interface LocalWeatherForecast {
   current: { time: string; temperature?: number; humidity?: number; wind?: number; pressure?: number }
   hours: Array<{ time: string; temperature?: number; rainChance?: number }>
   days: Array<{ date: string; min?: number; max?: number; rain?: number; rainChance?: number }>
+  completedDays: Array<Pick<HistoricalWeatherDay, 'date' | 'minTemperatureC' | 'maxTemperatureC' | 'rainfallMm'>>
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -37,12 +38,21 @@ export function isWeatherLocation(value: unknown): value is GardenWeatherLocatio
 }
 
 async function getJson(url: URL, signal?: AbortSignal): Promise<unknown> {
-  const timeout = AbortSignal.timeout(9000)
-  const response = await fetch(url, {
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout, credentials: 'omit', referrerPolicy: 'no-referrer',
-  })
-  if (!response.ok) throw new Error('The forecast service is temporarily unavailable.')
-  return response.json()
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  const timer = setTimeout(abort, 9000)
+  signal?.addEventListener('abort', abort, { once: true })
+  if (signal?.aborted) abort()
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+    })
+    if (!response.ok) throw new Error('The weather service is temporarily unavailable.')
+    return await response.json()
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+  }
 }
 
 export async function findWeatherLocations(query: string): Promise<GardenWeatherLocation[]> {
@@ -66,6 +76,8 @@ export function readLocalForecast(response: unknown): LocalWeatherForecast {
     !record(response.daily) || !Array.isArray(response.daily.time)) throw new Error('The forecast service returned an unreadable forecast.')
   const { current, daily } = response
   const currentTime = String(current.time)
+  const today = currentTime.slice(0, 10)
+  if (!isCalendarDate(today)) throw new Error('The forecast service returned an invalid local date.')
   const hourly = record(response.hourly) ? response.hourly : {}
   const fromHour = currentTime.slice(0, 13) + ':00'
   const getDay = (name: string, index: number) => numeric(Array.isArray(daily[name]) ? daily[name][index] : undefined)
@@ -82,7 +94,12 @@ export function readLocalForecast(response: unknown): LocalWeatherForecast {
     days: (daily.time as unknown[]).flatMap((date, index) => typeof date === 'string' && isCalendarDate(date) ? [{
       date, min: getDay('temperature_2m_min', index), max: getDay('temperature_2m_max', index),
       rain: getDay('precipitation_sum', index), rainChance: getDay('precipitation_probability_max', index),
-    }] : []),
+    }] : []).filter(day => day.date >= today),
+    completedDays: (daily.time as unknown[]).flatMap((date, index) =>
+      typeof date === 'string' && isCalendarDate(date) && date < today ? [{
+        date, minTemperatureC: getDay('temperature_2m_min', index),
+        maxTemperatureC: getDay('temperature_2m_max', index), rainfallMm: getDay('rain_sum', index),
+      }] : []),
   }
 }
 
@@ -91,9 +108,10 @@ export async function loadLocalForecast(location: GardenWeatherLocation, signal?
   const url = new URL('https://api.open-meteo.com/v1/forecast')
   url.search = new URLSearchParams({
     latitude: String(location.latitude), longitude: String(location.longitude), timezone: 'auto', forecast_days: String(LOCAL_FORECAST_DAYS),
+    past_days: '7',
     current: 'temperature_2m,relative_humidity_2m,wind_speed_10m,pressure_msl',
     hourly: 'temperature_2m,precipitation_probability',
-    daily: 'temperature_2m_min,temperature_2m_max,precipitation_sum,precipitation_probability_max',
+    daily: 'temperature_2m_min,temperature_2m_max,rain_sum,precipitation_sum,precipitation_probability_max',
     temperature_unit: 'celsius', wind_speed_unit: 'kmh', precipitation_unit: 'mm',
   }).toString()
   return readLocalForecast(await getJson(url, signal))

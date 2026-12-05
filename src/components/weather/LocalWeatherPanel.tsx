@@ -8,6 +8,7 @@ import { formatWeatherDate, formatWeatherLocalTime } from '../../utils/recordDat
 interface Props {
   bomUrl?: string
   location?: GardenWeatherLocation
+  automaticWeatherError?: boolean
   onSaveBomLink: (url?: string) => void
   onSaveLocation: (location?: GardenWeatherLocation) => void
 }
@@ -16,7 +17,7 @@ function value(number: number | undefined, unit: string) {
   return number === undefined ? '—' : `${number} ${unit}`
 }
 
-export default function LocalWeatherPanel({ bomUrl, location, onSaveBomLink, onSaveLocation }: Props) {
+export default function LocalWeatherPanel({ bomUrl, location, automaticWeatherError, onSaveBomLink, onSaveLocation }: Props) {
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<GardenWeatherLocation[]>([])
   const [forecast, setForecast] = useState<LocalWeatherForecast | null>(null)
@@ -24,12 +25,12 @@ export default function LocalWeatherPanel({ bomUrl, location, onSaveBomLink, onS
   const [notice, setNotice] = useState('')
   const [bomDraft, setBomDraft] = useState(bomUrl ?? '')
   const [bomStatus, setBomStatus] = useState('')
-  const personalPreview = supportsLocalForecast()
+  const forecastAvailable = supportsLocalForecast()
   let officialLink: string | undefined
   try { officialLink = parseBomWeatherUrl(bomUrl ?? '') } catch { /* Use the homepage for an invalid saved link. */ }
 
   useEffect(() => {
-    if (!personalPreview || !location?.autoLoad) return
+    if (!forecastAvailable || !location?.autoLoad) return
     let active = true
     void loadSharedLocalForecast(location).then(next => {
       if (active) setForecast(next)
@@ -37,7 +38,7 @@ export default function LocalWeatherPanel({ bomUrl, location, onSaveBomLink, onS
       if (active) setNotice('Forecast unavailable. Try again or check the Bureau’s official forecast.')
     })
     return () => { active = false }
-  }, [location, personalPreview])
+  }, [location, forecastAvailable])
 
   function chooseLocation(next: GardenWeatherLocation) {
     onSaveLocation({ ...next, autoLoad: location?.autoLoad })
@@ -91,7 +92,8 @@ export default function LocalWeatherPanel({ bomUrl, location, onSaveBomLink, onS
 
   return <section className="garden-weather-paper">
     <h2>Local forecast</h2>
-    {personalPreview && <>
+    {forecastAvailable && <>
+      {!location && <p>Choose an Open-Meteo location to get local weather. Your saved BOM link is separate.</p>}
       <p>GOM remembers your chosen location. Suburb search sends your search term to Open-Meteo. Forecasts use approximate coordinates.</p>
       <form className="garden-weather-fields" onSubmit={event => { event.preventDefault(); void search() }}>
         <label>Australian suburb or postcode<input disabled={busy} value={query} maxLength={80}
@@ -113,8 +115,9 @@ export default function LocalWeatherPanel({ bomUrl, location, onSaveBomLink, onS
           setNotice('')
           onSaveLocation({ ...location, autoLoad: event.target.checked })
         }} />
-        Automatically show the Open-Meteo forecast in Garden Weather, Calendar and Journal
+        Automatically show forecasts and save recent completed days as Open-Meteo estimates
       </label>}
+      {automaticWeatherError && <p role="status">Automatic weather could not be updated. GOM will retry while it is open.</p>}
       {notice && <p role="status">{notice}</p>}
       {forecast && <>
         <h3>Current modelled conditions</h3>

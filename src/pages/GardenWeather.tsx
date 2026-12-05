@@ -32,6 +32,7 @@ interface Props {
   onSave: (readings: GardenWeatherReading[]) => void
   onSaveBomLink: (url: string | undefined) => void
   onSaveWeatherLocation: (location: GardenWeatherLocation | undefined) => void
+  automaticWeatherError?: boolean
   onOpenInvestigation: (id: string) => void
 }
 
@@ -59,7 +60,7 @@ function showValue(value?: number, unit?: string): string {
 }
 
 export default function GardenWeather({
-  gardenData, selectedId, journeyBackLabel, onBack, onNavigate, onSelect, onSave, onSaveBomLink, onSaveWeatherLocation, onOpenInvestigation,
+  gardenData, selectedId, journeyBackLabel, onBack, onNavigate, onSelect, onSave, onSaveBomLink, onSaveWeatherLocation, automaticWeatherError, onOpenInvestigation,
 }: Props) {
   const readings = gardenData.weatherReadings ?? []
   const selected = readings.find(reading => reading.id === selectedId)
@@ -237,7 +238,7 @@ export default function GardenWeather({
       }} />}
     {!selected && !editor && !importOpen && <>
       <LocalWeatherPanel bomUrl={gardenData.bomWeatherUrl} location={gardenData.weatherLocation}
-        onSaveBomLink={onSaveBomLink} onSaveLocation={onSaveWeatherLocation} />
+        onSaveBomLink={onSaveBomLink} onSaveLocation={onSaveWeatherLocation} automaticWeatherError={automaticWeatherError} />
       {!from && !to && !seriesFilter && <WeatherStationPanel readings={readings} placeName={placeName} onOpen={onSelect} />}
       {supportsLocalForecast() && <WeatherRangeView label="Look up and save historical estimates"
         start={shiftWeatherDate(localWeatherDate(), -7)} end={shiftWeatherDate(localWeatherDate(), -1)}

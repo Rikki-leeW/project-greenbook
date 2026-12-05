@@ -603,7 +603,7 @@ export const sprigNavigation:
       items: [
         { id: 'backup-restore', label: 'Backup & Restore', icon: '💾', status: 'live', page: 'backup', note: 'Keep a safe portable copy of your whole Sprig garden' },
         { id: 'settings', label: 'Settings', icon: '⚙️', status: 'coming-later' },
-        { id: 'help', label: 'Help', icon: '❔', status: 'coming-later' },
+        { id: 'help', label: 'How to use Garden of Mine', icon: '🌿', status: 'live', page: 'how-to-use', note: 'Take a first tour with Sprig' },
       ],
     },
 

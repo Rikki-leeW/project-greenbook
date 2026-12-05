@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useState,
 } from 'react';
 
@@ -28,6 +29,7 @@ import PlantDetail from './pages/PlantDetail';
 import Harvest from './pages/Harvest';
 import Gate from './pages/Gate';
 import Welcome from './pages/Welcome';
+import GettingStarted from './pages/GettingStarted';
 
 import GardenPlaces, {
   type GrowingSection,
@@ -50,6 +52,7 @@ import GardenImports from './pages/GardenImports';
 import GardenWeather from './pages/GardenWeather';
 import { hasGardenImportSource } from './utils/gardenImports';
 import { addHistoricalWeather } from './utils/weatherReadings';
+import { forecastLocationKey, isWeatherLocation, loadSharedLocalForecast, supportsLocalForecast } from './utils/localWeatherForecast';
 
 import type {
   GlobalSearchItem,
@@ -226,6 +229,61 @@ function App() {
     >(
       null,
     );
+
+  const [automaticWeatherError, setAutomaticWeatherError] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const automaticWeatherLocation = gardenData.weatherLocation;
+
+  const saveAutomaticWeather = useEffectEvent(async (location: NonNullable<GardenData['weatherLocation']>, days: HistoricalWeatherDay[]) => {
+    const current = gardenData.weatherLocation;
+    if (!current?.autoLoad || forecastLocationKey(current) !== forecastLocationKey(location)) return;
+    const previous = gardenData.weatherReadings ?? [];
+    const weatherReadings = addHistoricalWeather(previous, days);
+    if (weatherReadings.length === previous.length && !automaticWeatherError) return;
+    const updatedGarden = { ...gardenData, weatherReadings };
+    setGardenData(updatedGarden);
+    if (!await saveGardenData(updatedGarden)) throw new Error('Could not save automatic weather.');
+  });
+
+  useEffect(() => {
+    if (!isGardenDatabaseReady || !supportsLocalForecast() ||
+        !isWeatherLocation(automaticWeatherLocation) || !automaticWeatherLocation.autoLoad) return;
+    const location = automaticWeatherLocation;
+    let active = true;
+    let running = false;
+    let retryAfter = 0;
+
+    async function refresh() {
+      if (!active || running || document.hidden || !navigator.onLine || Date.now() < retryAfter) return;
+      running = true;
+      retryAfter = Date.now() + 10 * 60_000;
+      try {
+        const forecast = await loadSharedLocalForecast(location);
+        if (!active) return;
+        const capturedAt = new Date().toISOString();
+        await saveAutomaticWeather(location, forecast.completedDays.map(day => ({
+          ...day, source: 'open-meteo', capturedAt,
+          locationKey: forecastLocationKey(location), locationLabel: location.label,
+        })));
+        if (active) setAutomaticWeatherError(false);
+      } catch {
+        if (active) setAutomaticWeatherError(true);
+      } finally {
+        running = false;
+      }
+    }
+
+    void refresh();
+    const timer = window.setInterval(refresh, 10 * 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+    };
+  }, [automaticWeatherLocation, isGardenDatabaseReady]);
 
 
   useEffect(
@@ -670,6 +728,8 @@ function App() {
     ) {
       case 'gate':
         return 'Today in the Garden';
+      case 'how-to-use':
+        return 'How to use Garden of Mine';
 
       case 'plants':
         return 'Plants';
@@ -6030,6 +6090,10 @@ function App() {
   ) {
     return (
       <Welcome
+        onGuide={() => {
+          setHasEnteredGarden(true);
+          setActivePage('how-to-use');
+        }}
         onEnter={() =>
           setHasEnteredGarden(
             true,
@@ -6039,6 +6103,9 @@ function App() {
     );
   }
 
+  if (activePage === 'how-to-use') {
+    return <GettingStarted stepIndex={tourStep} onStepChange={setTourStep} onNavigate={handleNavigate} />;
+  }
 
   /* =======================================
      HARVEST DETAIL
@@ -8352,6 +8419,7 @@ if (
         onSave={handleSaveWeatherReadings}
         onSaveBomLink={bomWeatherUrl => handleGardenKnowledgeDataChange({ ...gardenData, bomWeatherUrl })}
         onSaveWeatherLocation={weatherLocation => handleGardenKnowledgeDataChange({ ...gardenData, weatherLocation })}
+        automaticWeatherError={automaticWeatherError && Boolean(automaticWeatherLocation?.autoLoad)}
         onOpenInvestigation={handleOpenInvestigation}
       />
     );

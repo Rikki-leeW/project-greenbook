@@ -3,11 +3,13 @@ import welcomeBackgroundMobile from '../images/backgrounds/welcome-garden-mobile
 
 interface WelcomeProps {
   onEnter: () => void
+  onGuide: () => void
   gardenName?: string
 }
 
 export default function Welcome({
   onEnter,
+  onGuide,
   gardenName,
 }: WelcomeProps) {
   const trimmedGardenName = gardenName?.trim()
@@ -56,6 +58,9 @@ export default function Welcome({
 
             <button type="button" className="enter-button" onClick={onEnter}>
               {enterLabel}
+            </button>
+            <button type="button" className="secondary-button welcome-guide-button" onClick={onGuide}>
+              Take a tour with Sprig
             </button>
           </div>
         </section>

@@ -1,0 +1,53 @@
+.welcome-guide-button {
+  display: flex;
+  margin: 10px auto 0;
+}
+
+.garden-guide {
+  max-width: 760px;
+  padding-top: max(64px, env(safe-area-inset-top));
+}
+
+.garden-guide > h1 {
+  margin: 0 auto 18px;
+  font-size: clamp(1.8rem, 6vw, 3rem);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.garden-guide-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: clamp(12px, 4vw, 24px);
+  padding: clamp(12px, 4vw, 24px);
+  border: 1px solid var(--paper-edge);
+  border-radius: 20px;
+  background: var(--parchment);
+  box-shadow: var(--shadow-soft);
+}
+
+.garden-guide-sprig {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.garden-guide-copy h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 4vw, 1.65rem);
+}
+
+.garden-guide-copy p {
+  margin: 0.65em 0 1em;
+  line-height: 1.5;
+}
+
+.garden-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+}
