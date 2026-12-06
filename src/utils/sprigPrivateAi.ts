@@ -6,6 +6,7 @@ export interface SprigPrivateConnection {
   accessCode: string
 }
 
+export const defaultSprigEndpoint = import.meta.env.VITE_SPRIG_PRIVATE_ENDPOINT ?? ''
 const connectionKey = 'sprig-private-ai-session'
 
 export function privateSprigConnection(endpoint: string, accessCode: string): SprigPrivateConnection {
@@ -55,7 +56,11 @@ export async function askPrivateSprig(connection: SprigPrivateConnection, turns:
     body: JSON.stringify({ messages }),
   })
   if (response.status === 401) throw new Error('The private access code was declined. Check the connection settings.')
-  if (response.status === 429) throw new Error('Private AI is at its request limit. Try again shortly.')
+  if (response.status === 429) {
+    const result = await response.json().catch(() => null)
+    throw new Error(result?.error === 'This trial link has used all its AI requests.' ? result.error
+      : 'Sprig is at its request limit. Try again shortly.')
+  }
   if (!response.ok) throw new Error('Private AI couldn’t finish this reply. Try again shortly.')
   return parseSprigAdvice(await response.json())
 }

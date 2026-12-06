@@ -9,6 +9,7 @@ import type { GardenData } from '../types'
 import type { AppPage } from '../types/navigation'
 import { getCanonicalCropKey } from '../utils/cropNames'
 import { findSprigJournalCandidates } from '../utils/sprigJournalMatches'
+import { readSprigTrialLink } from '../utils/sprigTrialAi'
 import {
   buildSprigInsights,
   getSprigInsightFamilyLabel,
@@ -154,7 +155,7 @@ function runAction(action: SprigInsightAction, props: AskSprigProps) {
 }
 
 export default function AskSprig(props: AskSprigProps) {
-  const [mode, setMode] = useState<'records' | 'guidance'>('records')
+  const [mode, setMode] = useState<'records' | 'guidance'>(() => readSprigTrialLink() ? 'guidance' : 'records')
   const [question, setQuestion] = useState('')
   const [askedQuestion, setAskedQuestion] = useState('')
   const [helpQuestion, setHelpQuestion] = useState('')

@@ -2,12 +2,14 @@ import sprigScene from '../../images/sprig/sprig-standing.png'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { saveSprigChat, type SprigChatTurn } from '../../services/sprigChats'
-import { processSprigPhoto } from '../../utils/photoUtils'
+import { isImageFile, processSprigPhoto } from '../../utils/photoUtils'
 import { sprigStarterGuides } from '../../utils/sprigGardenGuidance'
 import { askSprigForAdvice, sprigModelAvailability } from '../../utils/sprigModel'
 import { askPrivateSprig, readSprigPrivateConnection, storeSprigPrivateConnection } from '../../utils/sprigPrivateAi'
 import SprigChatTranscript from './SprigChatTranscript'
 import SprigPrivateAiSettings from './SprigPrivateAiSettings'
+import SprigTrialAiSettings from './SprigTrialAiSettings'
+import { readSprigTrialConnection, storeSprigTrialConnection } from '../../utils/sprigTrialAi'
 import SprigSavedChats from './SprigSavedChats'
 
 const examples = ['How often should I water tomatoes in a pot?', 'What is chewing holes in my broccoli?',
@@ -28,7 +30,9 @@ export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { 
   const [showSaved, setShowSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveNotice, setSaveNotice] = useState('')
-  const [connection, setConnection] = useState(readSprigPrivateConnection)
+  const [privateConnection, setPrivateConnection] = useState(readSprigPrivateConnection)
+  const [trialConnection, setTrialConnection] = useState(readSprigTrialConnection)
+  const connection = privateConnection ?? trialConnection
   const [replyError, setReplyError] = useState('')
   const [modelStatus, setModelStatus] = useState<{ image: boolean; status: Awaited<ReturnType<typeof sprigModelAvailability>> }>()
   const request = useRef<AbortController | null>(null)
@@ -92,8 +96,8 @@ export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { 
     setPhoto(undefined)
     setPreparingPhoto(false)
     setPhotoMessage('')
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > maxPhotoBytes) {
-      setPhotoMessage('Choose a JPEG, PNG or WebP photo up to 20 MB.')
+    if (!isImageFile(file) || file.size > maxPhotoBytes) {
+      setPhotoMessage('Choose a photo up to 20 MB.')
       return
     }
     setPreparingPhoto(true)
@@ -103,7 +107,7 @@ export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { 
       const bytes = Uint8Array.from(atob(preview.split(',')[1]), character => character.charCodeAt(0))
       setPhoto({ preview, blob: new Blob([bytes], { type: 'image/jpeg' }) })
     } catch {
-      if (sequence === photoSequence.current) setPhotoMessage('Sprig couldn’t open this photo. Try another image.')
+      if (sequence === photoSequence.current) setPhotoMessage('Sprig couldn’t open this photo. Try a JPEG, PNG or a screenshot.')
     } finally {
       if (sequence === photoSequence.current) setPreparingPhoto(false)
     }
@@ -182,6 +186,16 @@ export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { 
     </div>
     {saveNotice && <p role="status">{saveNotice}</p>}
     {connection && <p id="sprig-private-ai-notice">Each Gemini reply sends recent messages and up to two photos from this chat to Google Gemini.</p>}
+    <SprigTrialAiSettings connected={Boolean(trialConnection)} busy={working} onConnect={next => {
+      storeSprigTrialConnection(next)
+      setTrialConnection(next)
+      setReplyError('')
+    }} />
+    <SprigPrivateAiSettings connection={privateConnection} busy={working} onConnect={next => {
+      storeSprigPrivateConnection(next)
+      setPrivateConnection(next)
+      setReplyError('')
+    }} />
     {latest && <>
       <SprigChatTranscript turns={turns} live />
       {working && <div className="ask-sprig-progress">
@@ -216,7 +230,7 @@ export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { 
       </div>
       <div className="ask-sprig-photo">
         <label htmlFor="sprig-help-photo">Add a plant or pest photo <small>(optional)</small></label>
-        <input id="sprig-help-photo" type="file" accept="image/jpeg,image/png,image/webp"
+        <input id="sprig-help-photo" type="file" accept="image/*"
           onChange={event => {
             void selectPhoto(event.currentTarget.files?.[0])
             event.currentTarget.value = ''
@@ -229,17 +243,12 @@ export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { 
         </div>}
         {!connection && availability === 'unavailable' && <p>{image
           ? 'Photo AI is unavailable here. Describe what you see to use the guides, or try text AI without the photo.'
-          : 'On-device AI is unavailable here. You can still use the starter guides.'}</p>}
+          : 'Use a Sprig trial link for conversational replies on this device. Starter guides are available without a link.'}</p>}
         {!connection && (availability === 'downloadable' || availability === 'downloading') &&
           <p>The first AI reply may require a model download from Chrome.</p>}
         <p>Use Save chat to keep this conversation and its photos in this browser.</p>
       </div>
     </form>
-    <SprigPrivateAiSettings connection={connection} busy={working} onConnect={next => {
-      storeSprigPrivateConnection(next)
-      setConnection(next)
-      setReplyError('')
-    }} />
     {!latest && <div className="ask-sprig-suggestions" aria-label="Example gardening questions">
       {examples.map(example => <button type="button" key={example} className="secondary-button"
         onClick={() => { setQuestion(example); composer.current?.focus() }}>{example}</button>)}

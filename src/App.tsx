@@ -1,4 +1,5 @@
 import Archives from './pages/Archives';
+import { readSprigTrialLink } from './utils/sprigTrialAi';
 import {
   useEffect,
   useEffectEvent,
@@ -372,7 +373,7 @@ function App() {
     setHasEnteredGarden,
   ] =
     useState(
-      false,
+      () => Boolean(readSprigTrialLink()),
     );
 
 
@@ -696,7 +697,7 @@ function App() {
     useState<
       AppPage
     >(
-      'gate',
+      () => readSprigTrialLink() ? 'ask-sprig' : 'gate',
     );
 
 
