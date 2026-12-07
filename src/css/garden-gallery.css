@@ -644,7 +644,7 @@ color: var(--moss);
   width: min(940px, 100%);
   max-height:
     calc(
-      100dvh -
+      var(--garden-viewport-height) -
       max(28px, env(safe-area-inset-top)) -
       max(28px, env(safe-area-inset-bottom))
     );
@@ -882,7 +882,7 @@ color: var(--moss);
     width: 100%;
     height:
       calc(
-        100dvh -
+        var(--garden-viewport-height) -
         max(12px, env(safe-area-inset-top)) -
         max(12px, env(safe-area-inset-bottom))
       );

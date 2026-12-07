@@ -24,7 +24,7 @@
       inset -12px 0 24px rgba(120, 91, 43, 0.035);
   }
 
-  .garden-category-page { overflow: hidden; }
+  .garden-category-page { overflow-x: clip; }
 
   :is(.garden-category-page, .garden-detail-page)::before {
     position: absolute;

@@ -405,7 +405,9 @@
 }
 
 /* The app frame is a plain container; each template owns its main landmark. */
-.garden-layout-content { padding-bottom: 74px; }
+.garden-layout-content {
+  padding-bottom: calc(var(--garden-quick-nav-height) + 16px + env(safe-area-inset-bottom, 0px));
+}
 
 /* All saved-record headers share the same reading-page presentation. */
 .garden-detail-page .garden-header {

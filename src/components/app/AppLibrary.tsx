@@ -592,28 +592,6 @@ export default function AppLibrary({
         selectedIngredientId,
     );
 
-  useEffect(() => {
-    const hasOpenEditor =
-      isRecipeEditorOpen ||
-      isIngredientEditorOpen ||
-      isProductEditorOpen ||
-      isPurchaseEditorOpen;
-
-    if (hasOpenEditor) return;
-
-    document.body.style.overflow = '';
-    document.body.style.position = '';
-    document.body.style.top = '';
-    document.body.style.width = '';
-    document.documentElement.style.overflow =
-      '';
-  }, [
-    isRecipeEditorOpen,
-    isIngredientEditorOpen,
-    isProductEditorOpen,
-    isPurchaseEditorOpen,
-  ]);
-
   function handleLibraryNavigate(
     page: AppPage,
     libraryView?: LibraryDestination,

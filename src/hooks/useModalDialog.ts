@@ -14,11 +14,13 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+let openDialogCount = 0
+
 
 /**
  * Gives custom modal panels the keyboard behaviour people expect:
  * focus enters the panel, Tab stays inside it, Escape closes it, and
- * focus returns to the control that opened it.
+ * focus returns to the control that opened it. Only open dialogs lock page scrolling.
  */
 export function useModalDialog<T extends HTMLElement>(
   onClose: () => void,
@@ -43,6 +45,9 @@ export function useModalDialog<T extends HTMLElement>(
     }
 
     const dialogElement = dialog
+    const root = document.documentElement
+    openDialogCount += 1
+    root.classList.add('garden-modal-open')
 
     const previouslyFocused =
       document.activeElement instanceof HTMLElement
@@ -132,6 +137,11 @@ export function useModalDialog<T extends HTMLElement>(
       window.cancelAnimationFrame(focusFrame)
       dialogElement.removeEventListener('keydown', handleKeyDown)
 
+      openDialogCount -= 1
+      if (openDialogCount === 0) {
+        root.classList.remove('garden-modal-open')
+      }
+
       for (const item of hiddenSiblings) {
         item.element.inert = item.inert
 
@@ -143,7 +153,7 @@ export function useModalDialog<T extends HTMLElement>(
       }
 
       if (previouslyFocused?.isConnected) {
-        window.requestAnimationFrame(() => previouslyFocused.focus())
+        window.requestAnimationFrame(() => previouslyFocused.focus({ preventScroll: true }))
       }
     }
   }, [isOpen])

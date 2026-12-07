@@ -258,6 +258,8 @@
 /* Fixed Satchel access belongs to the shared frame, not individual pages. */
 .garden-satchel-toggle {
   position: fixed; top: 14px; right: 14px; z-index: 4000;
+  top: max(14px, env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
   padding: 9px 12px; border: 1px solid rgba(50, 75, 50, 0.24);
   border-radius: 10px; background: #fffdf7; color: #304a32;
   font-weight: 800; cursor: pointer;
@@ -270,7 +272,7 @@ body:has(.form-backdrop) .garden-satchel-toggle {
 }
 
 .garden-satchel-panel {
-  --satchel-height: min(78dvh, 760px);
+  --satchel-height: min(calc(var(--garden-viewport-height) * 0.78), 760px);
 
   width: min(100%, 520px);
   height: var(--satchel-height);

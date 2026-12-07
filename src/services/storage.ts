@@ -4,10 +4,6 @@ import type {
 } from '../types'
 
 import {
-  sampleGardenData,
-} from '../data/sampleData'
-
-import {
   databaseHasGarden,
   readGardenFromDatabase,
   requestSprigPersistentStorage,
@@ -18,6 +14,21 @@ import {
 
 const LEGACY_STORAGE_KEY =
   'sprig-garden-data'
+
+const emptyGardenData: GardenData = {
+  plantStories: [],
+  growingSpaces: [],
+  growingPlaces: [],
+  growingSetups: [],
+  ingredients: [],
+  products: [],
+  purchases: [],
+  costAllocations: [],
+  events: [],
+  harvests: [],
+  plans: [],
+  savedComparisons: [],
+}
 
 
 /* =======================================
@@ -783,7 +794,7 @@ export function loadGardenData():
 
 
   return normalizeGardenData(
-    sampleGardenData,
+    emptyGardenData,
   )
 }
 
@@ -797,7 +808,7 @@ export function loadGardenData():
  *
  * 1. Existing IndexedDB garden
  * 2. Existing old localStorage garden
- * 3. Brand-new sample garden
+ * 3. Brand-new empty garden
  *
  * Migration is deliberately conservative.
  *
@@ -903,7 +914,7 @@ export async function initializeGardenData():
 
   const initialGarden =
     normalizeGardenData(
-      sampleGardenData,
+      emptyGardenData,
     )
 
 
@@ -1145,7 +1156,7 @@ export async function resetGardenData():
   Promise<GardenData> {
   const resetData =
     normalizeGardenData(
-      sampleGardenData,
+      emptyGardenData,
     )
 
 

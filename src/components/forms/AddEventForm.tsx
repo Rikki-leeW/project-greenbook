@@ -1562,65 +1562,6 @@ export default function AddEventForm({
 
 
   /* =======================================
-     LOCK BACKGROUND PAGE
-  ======================================= */
-
-  useEffect(
-      () => {
-          const body =
-              document.body;
-
-          const html =
-              document
-                  .documentElement;
-
-          const previousBodyOverflow =
-              body.style
-                  .overflow;
-
-          const previousBodyOverscroll =
-              body.style
-                  .overscrollBehavior;
-
-          const previousHtmlOverflow =
-              html.style
-                  .overflow;
-
-          const previousHtmlOverscroll =
-              html.style
-                  .overscrollBehavior;
-
-          body.style.overflow =
-              'hidden';
-
-          body.style.overscrollBehavior =
-              'none';
-
-          html.style.overflow =
-              'hidden';
-
-          html.style.overscrollBehavior =
-              'none';
-
-          return () => {
-              body.style.overflow =
-                  previousBodyOverflow;
-
-              body.style.overscrollBehavior =
-                  previousBodyOverscroll;
-
-              html.style.overflow =
-                  previousHtmlOverflow;
-
-              html.style.overscrollBehavior =
-                  previousHtmlOverscroll;
-          };
-      },
-      [],
-  );
-
-
-  /* =======================================
      FILTER OPTIONS
   ======================================= */
 

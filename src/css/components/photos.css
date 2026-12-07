@@ -298,7 +298,7 @@ body:has(.sprig-photo-viewer) .garden-satchel-toggle {
   display: grid;
   gap: 14px;
   width: min(100%, var(--sprig-photo-viewer-max-width));
-  max-height: calc(100dvh - 36px);
+  max-height: calc(var(--garden-viewport-height) - 36px);
   padding: 14px;
   overflow-y: auto;
   border: 1px solid rgba(255, 250, 232, 0.3);
@@ -403,7 +403,7 @@ body:has(.sprig-photo-viewer) .garden-satchel-toggle {
   }
 
   .sprig-photo-viewer-inner {
-    max-height: calc(100dvh - 20px);
+    max-height: calc(var(--garden-viewport-height) - 20px);
     padding: 10px;
   }
 }

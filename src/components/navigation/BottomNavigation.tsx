@@ -96,7 +96,10 @@ export default function BottomNavigation({
           0,
 
         minHeight:
-          '58px',
+          'calc(var(--garden-quick-nav-height) + env(safe-area-inset-bottom, 0px))',
+
+        paddingBottom:
+          'env(safe-area-inset-bottom, 0px)',
 
         borderTop:
           '1px solid rgba(50, 75, 50, 0.2)',

@@ -1,8 +1,19 @@
 @import './variables.css';
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,500&display=swap');
+
+:root {
+  color-scheme: only light;
+  --garden-viewport-height: 100vh;
+  --garden-quick-nav-height: 58px;
+}
+
+@supports (height: 100dvh) {
+  :root { --garden-viewport-height: 100dvh; }
+}
+
 #root {
   width: 100%;
-  min-height: 100dvh;
+  min-height: var(--garden-viewport-height);
   overflow-x: clip;
 }
 
@@ -14,18 +25,17 @@ html {
   max-width: 100%;
   width: 100%;
   min-height: 100%;
-  overflow-x: hidden;
-  overscroll-behavior: none;
+}
+
+html.garden-modal-open {
+  overflow: hidden;
 }
 
 body {
   max-width: 100%;
   width: 100%;
-  min-height: 100dvh;
+  min-height: var(--garden-viewport-height);
   margin: 0;
-
-  overflow-x: hidden;
-  overscroll-behavior: none;
 
   background-color: var(--parchment);
   background-image: url('../../images/backgrounds/woodland-frame.png');

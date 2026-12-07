@@ -27,7 +27,7 @@
   box-sizing: border-box;
 
   width: 100%;
-  height: 100dvh;
+  height: var(--garden-viewport-height);
 
   padding:
     max(16px, env(safe-area-inset-top))
@@ -2984,9 +2984,6 @@ button:disabled {
 
     box-sizing:
       border-box;
-
-    height:
-      100dvh;
 
     padding:
       max(

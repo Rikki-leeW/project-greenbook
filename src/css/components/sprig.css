@@ -1612,8 +1612,9 @@
   position: relative;
 
   width: min(92vw, 430px);
-  max-height: min(76vh, 620px);
+  max-height: min(calc(var(--garden-viewport-height) * 0.76), 620px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   padding: 28px;
 
