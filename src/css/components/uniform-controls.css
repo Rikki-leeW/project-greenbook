@@ -898,6 +898,10 @@ box-shadow: var(--gom-focus-ring);
 }
 
 /* iOS focus guard: keep text-entry controls at 16px on compact screens. */
-@media (max-width: 700px) {
-  input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 16px; }
+@media (max-width: 700px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
 }

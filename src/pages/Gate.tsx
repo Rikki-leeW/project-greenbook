@@ -727,6 +727,11 @@ export default function Gate({
         </button>
       }
     >
+        <button type="button" className="garden-satchel-search" onClick={() => onNavigate('search')}>
+          <span aria-hidden="true">🔎</span>
+          <span>Search Garden of Mine…</span>
+        </button>
+
         {/* =====================================
             QUICK ACTIONS
         ====================================== */}
@@ -1379,29 +1384,6 @@ export default function Gate({
               </button>
 
 
-              <button
-                type="button"
-                onClick={
-                  () =>
-                    onNavigate(
-                      'search',
-                    )
-                }
-              >
-                <span>
-                  🔎
-                </span>
-
-                <span>
-                  <strong>
-                    Search Sprig
-                  </strong>
-
-                  <small>
-                    Find anything remembered
-                  </small>
-                </span>
-              </button>
             </section>
           )
         }

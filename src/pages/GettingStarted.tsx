@@ -15,6 +15,21 @@ const steps = [
     action: 'Open Today',
   },
   {
+    title: 'When can I sow and harvest?',
+    text: 'Use the Sowing & Harvest Calculator to see when you can sow a crop and roughly when it could be ready to harvest. You’ll find it in the Satchel under Sowing & Harvest Calculator, or on the Calendar & Planning page.',
+    image: sprigStanding,
+    page: 'calendar',
+    action: 'Open Sowing & Harvest Calculator',
+    anchor: 'sprig-sowing-harvest-calculator',
+  },
+  {
+    title: 'Already have a growing garden? Wonderful!',
+    text: 'You don’t need to remember when everything was planted or how it started. Begin with what you know today. Add photographs, observations and harvests as you go. Your garden’s story can grow with you.',
+    image: sprigNoticing,
+    page: 'journal',
+    action: 'Open Garden Journal',
+  },
+  {
     title: 'Start a Plant Story',
     text: 'Pick one plant you’re growing. Open Plants and choose Add a plant. Give it a name and record when its story began. You can add photos and observations as it grows.',
     image: sprigStanding,
@@ -92,7 +107,10 @@ export default function GettingStarted({ stepIndex, onStepChange, onNavigate }: 
             <h2 id="garden-guide-step" tabIndex={-1} ref={heading} aria-live="polite">{step.title}</h2>
             <p>{step.text}</p>
             {'followUp' in step && <p>{step.followUp}</p>}
-            <button type="button" className="secondary-button" onClick={() => onNavigate(step.page)}>
+            <button type="button" className="secondary-button" onClick={() => {
+              if ('anchor' in step) window.location.hash = step.anchor
+              onNavigate(step.page)
+            }}>
               {step.action}
             </button>
           </div>

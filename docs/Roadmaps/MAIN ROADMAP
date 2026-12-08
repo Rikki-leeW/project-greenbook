@@ -1622,3 +1622,9 @@ Acceptance test: five sunflower seeds start together; the gardener can
 allocate them among current places/recipes, record failures, open each
 descendant story, see inherited history, and start one Garden Trial from
 the resulting branches.
+
+## Optional tour enhancement
+
+After the current changes are complete, explore adding short animations or annotated previews to Sprig’s tour. Show what key screens look like and how to find them, starting with the Sowing & Harvest Calculator and its Satchel shortcut. Keep the tour usable with static previews when reduced motion is enabled.
+
+As a later option, explore animating Sprig as the tour guide, for example with a small wave at the welcome step or a gesture toward the Satchel. Offer the same guidance with static Sprig artwork when reduced motion is enabled.

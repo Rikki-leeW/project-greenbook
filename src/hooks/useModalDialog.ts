@@ -15,6 +15,39 @@ const FOCUSABLE_SELECTOR = [
 ].join(',')
 
 let openDialogCount = 0
+let unlockPage: (() => void) | undefined
+
+function lockPage(): () => void {
+  const root = document.documentElement
+  const scrollY = window.scrollY
+  const viewport = window.visualViewport
+
+  function updateDialogViewport() {
+    if (viewport && viewport.scale === 1 && viewport.height > 0) {
+      root.style.setProperty('--garden-dialog-height', `${viewport.height}px`)
+      root.style.setProperty('--garden-dialog-top', `${viewport.offsetTop}px`)
+    } else {
+      root.style.removeProperty('--garden-dialog-height')
+      root.style.removeProperty('--garden-dialog-top')
+    }
+  }
+
+  root.style.setProperty('--garden-locked-page-top', `${-scrollY}px`)
+  root.classList.add('garden-modal-open')
+  updateDialogViewport()
+  viewport?.addEventListener('resize', updateDialogViewport)
+  viewport?.addEventListener('scroll', updateDialogViewport)
+
+  return () => {
+    viewport?.removeEventListener('resize', updateDialogViewport)
+    viewport?.removeEventListener('scroll', updateDialogViewport)
+    root.classList.remove('garden-modal-open')
+    root.style.removeProperty('--garden-locked-page-top')
+    root.style.removeProperty('--garden-dialog-height')
+    root.style.removeProperty('--garden-dialog-top')
+    window.scrollTo({ top: scrollY, behavior: 'instant' })
+  }
+}
 
 
 /**
@@ -45,9 +78,10 @@ export function useModalDialog<T extends HTMLElement>(
     }
 
     const dialogElement = dialog
-    const root = document.documentElement
+    if (openDialogCount === 0) {
+      unlockPage = lockPage()
+    }
     openDialogCount += 1
-    root.classList.add('garden-modal-open')
 
     const previouslyFocused =
       document.activeElement instanceof HTMLElement
@@ -97,7 +131,7 @@ export function useModalDialog<T extends HTMLElement>(
       dialogElement
 
     const focusFrame = window.requestAnimationFrame(() => {
-      initialFocus.focus()
+      initialFocus.focus({ preventScroll: true })
     })
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -139,7 +173,8 @@ export function useModalDialog<T extends HTMLElement>(
 
       openDialogCount -= 1
       if (openDialogCount === 0) {
-        root.classList.remove('garden-modal-open')
+        unlockPage?.()
+        unlockPage = undefined
       }
 
       for (const item of hiddenSiblings) {

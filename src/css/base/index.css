@@ -25,10 +25,13 @@ html {
   max-width: 100%;
   width: 100%;
   min-height: 100%;
+  overflow-x: clip;
 }
 
-html.garden-modal-open {
-  overflow: hidden;
+/* Keep the background at its current position while the dialog scrolls. */
+html.garden-modal-open body {
+  position: fixed;
+  inset: var(--garden-locked-page-top) 0 auto;
 }
 
 body {

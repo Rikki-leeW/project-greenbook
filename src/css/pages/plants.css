@@ -961,17 +961,6 @@
 
 
 @media (max-width: 560px) {
-  .form-backdrop {
-    align-items: end;
-    padding: 0;
-  }
-
-  .add-plant-panel {
-    max-height: 92vh;
-    padding: 24px 20px 28px;
-    border-radius: 28px 28px 0 0;
-  }
-
   .form-row,
   .form-actions {
     grid-template-columns: 1fr;
