@@ -10,6 +10,18 @@
 ========================================================= */
 
 @media screen and (min-width: 701px) {
+  :root {
+    --garden-card-paper: linear-gradient(rgba(255, 250, 230, 0.55), rgba(255, 250, 230, 0.55)),
+      url('../../images/backgrounds/comparison-card-paper-mobile-test.png') center / 500px auto;
+  }
+
+  .garden-category-page :is(.journal-tools, .journal-entry, .sprig-gallery-paper, .sprig-gallery-card,
+    .sprig-knowledge-paper, .sprig-calendar-search, .sprig-calendar-filter-panel),
+  #plants-page-top :is(.plant-card, .plant-card-button, .plant-browser-controls) {
+    background: var(--garden-card-paper);
+    border-color: rgba(91, 65, 34, 0.3);
+  }
+
   :is(.garden-page.garden-category-page, .garden-detail-page, .garden-page#plants-page-top) {
     --garden-desktop-gutter: clamp(16px, 2.5vw, 28px);
     padding-inline: var(--garden-desktop-gutter);
