@@ -8,24 +8,29 @@ interface HarvestCalendarReminderProps {
   earliestDate?: string
   latestDate?: string
   onAddPlan: (plan: GardenPlan) => void
+  onViewDate?: (date: string) => void
 }
 
-export default function HarvestCalendarReminder({ cropName, plantId, earliestDate, latestDate, onAddPlan }: HarvestCalendarReminderProps) {
+export default function HarvestCalendarReminder({
+  cropName, plantId, earliestDate, latestDate, onAddPlan, onViewDate,
+}: HarvestCalendarReminderProps) {
   const [chosenDate, setChosenDate] = useState('')
+  const [titleDraft, setTitleDraft] = useState<{ name: string; value: string }>()
   const [savedIds, setSavedIds] = useState<string[]>([])
   const dates = [...new Set([earliestDate, latestDate].filter((date): date is string => Boolean(date)))].sort()
   if (!dates.length) return null
 
   const date = dates.includes(chosenDate) ? chosenDate : dates[0]
-  const name = cropName?.trim()
-  const title = name ? `Check for harvest – ${name}` : 'Check for harvest'
+  const name = cropName?.trim() ?? ''
+  const defaultTitle = name ? `Check for harvest – ${name}` : 'Check for harvest'
+  const titleInput = titleDraft?.name === name ? titleDraft.value : defaultTitle
   const id = `harvest-check:${plantId ?? name?.toLowerCase().replace(/\s+/g, ' ') ?? ''}:${date}`
   const saved = savedIds.includes(id)
 
   function addReminder() {
     onAddPlan({
       id,
-      title,
+      title: titleInput.trim() || defaultTitle,
       kind: 'garden-task',
       date,
       plantStoryIds: plantId ? [plantId] : undefined,
@@ -49,10 +54,20 @@ export default function HarvestCalendarReminder({ cropName, plantId, earliestDat
           </select>
         </label>
       )}
+      <label>
+        Reminder title
+        <input type="text" value={titleInput} placeholder={defaultTitle} disabled={saved}
+          onChange={event => setTitleDraft({ name, value: event.target.value })} />
+      </label>
       <button type="button" className="secondary-button" disabled={saved} onClick={addReminder}>
         Add harvest reminder
       </button>
       {saved && <p role="status" className="form-whisper">Added to GOM Calendar for {formatGardenTimingDate(date)}.</p>}
+      {saved && onViewDate && (
+        <button type="button" className="text-button" onClick={() => onViewDate(date)}>
+          View in GOM Calendar
+        </button>
+      )}
     </details>
   )
 }

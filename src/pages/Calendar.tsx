@@ -876,6 +876,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
       useRef<HTMLElement | null>(
         null,
       )
+    const dayStoryRef = useRef<HTMLElement>(null)
   
   
     useEffect(
@@ -3337,24 +3338,20 @@ import { useModalDialog } from '../hooks/useModalDialog'
     function jumpToCalendarItem(
       item: CalendarItem,
     ) {
-      const date =
-        fromDateString(
-          item.startDate,
-        )
-  
-  
-      setVisibleMonth(
-        new Date(
-          date.getFullYear(),
-          date.getMonth(),
-          1,
-        ),
-      )
-  
-  
-      setSelectedDate(
-        item.startDate,
-      )
+      showCalendarDate(item.startDate)
+    }
+
+    function showCalendarDate(dateKey: string) {
+      const date = fromDateString(dateKey)
+      setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1))
+      setSelectedDate(dateKey)
+    }
+
+    function viewHarvestReminder(dateKey: string) {
+      showCalendarDate(dateKey)
+      setSelectedFilters(current => current.includes('planned') ? current : [...current, 'planned'])
+      dayStoryRef.current?.focus({ preventScroll: true })
+      dayStoryRef.current?.scrollIntoView({ block: 'start' })
     }
   
   
@@ -4453,7 +4450,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
             DAY STORY
         ======================================= */}
 
-        <section className="sprig-calendar-day-story">
+        <section className="sprig-calendar-day-story" ref={dayStoryRef} tabIndex={-1}>
           <div className="sprig-calendar-section-heading">
             <div>
               <p className="section-label">
@@ -4588,6 +4585,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
           <GardenTimingCalculator
             cropLookup
             onAddPlan={onAddPlan}
+            onViewReminderDate={viewHarvestReminder}
             referenceType="sown"
 
             referenceDate={

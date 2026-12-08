@@ -43,6 +43,7 @@ export type GardenTimingCalculatorUnit =
 interface GardenTimingCalculatorProps {
   cropLookup?: boolean
   onAddPlan?: (plan: GardenPlan) => void
+  onViewReminderDate?: (date: string) => void
   referenceType:
     GardenTimingReferenceType
 
@@ -275,6 +276,7 @@ function GardenTimingCalculator({
   referenceType: defaultReferenceType,
   cropLookup = false,
   onAddPlan,
+  onViewReminderDate,
 
   referenceDate,
   referenceEndDate,
@@ -1266,7 +1268,7 @@ function GardenTimingCalculator({
                 </p>
               )}
               {onAddPlan && (
-                <HarvestCalendarReminder cropName={cropName} onAddPlan={onAddPlan}
+                <HarvestCalendarReminder cropName={cropName} onAddPlan={onAddPlan} onViewDate={onViewReminderDate}
                   earliestDate={forwardWindow?.earliestDate} latestDate={forwardWindow?.laterDate} />
               )}
             </>
