@@ -72,6 +72,7 @@ interface AddPlantFormProps {
   variationFrom?: PlantStory
 
   planToRecord?: GardenPlan
+  observation?: import('../../types').GardenNote
 
   onAddGrowingPlace: (
     place: GrowingPlace,
@@ -875,6 +876,7 @@ export default function AddPlantForm({
   plantToEdit,
   variationFrom,
   planToRecord,
+  observation,
   onAddGrowingPlace,
   onAddRecipe,
 
@@ -945,6 +947,7 @@ export default function AddPlantForm({
       recordingPlan
         ?.plannedPlant
         ?.plantName ??
+      (observation?.observationSubjects?.length === 1 ? observation.observationSubjects[0] : undefined) ??
       '',
     )
 
@@ -1073,6 +1076,7 @@ export default function AddPlantForm({
   ] =
     useState<StartMethod>(
       sourcePlant?.startMethod ??
+      (observation ? 'other' : undefined) ??
       (
         isNewPlantOutFromPlan
           ? 'bought-plant'
@@ -1134,7 +1138,7 @@ export default function AddPlantForm({
     useState(
       sourcePlant?.plantedDate ??
       recordingPlan?.date ??
-      today,
+      (observation ? '' : today),
     )
 
   const [
@@ -1220,6 +1224,7 @@ export default function AddPlantForm({
       recordingPlan
         ?.growingPlaceIds
         ?.[0] ??
+      observation?.relationships?.find(link => link.targetType === 'growing-place')?.targetId ??
       '',
     )
 
@@ -1475,6 +1480,9 @@ export default function AddPlantForm({
   )
   const [editedHarvestReference, setEditedHarvestReference] = useState<HarvestEstimateReference>()
   const sownForHarvest = startMethod === 'seed'
+  const [seedSowingLocation, setSeedSowingLocation] = useState<PlantStory['seedSowingLocation']>(
+    sourcePlant?.seedSowingLocation,
+  )
   const recordedPlantOutDate = hasBeenPlantedOut ? plantedOutDate : ''
   const harvestEstimate = getHarvestEstimate(plantName, variety, startMethod, Boolean(recordedPlantOutDate))
   const seedPotatoEstimate = harvestEstimate ? undefined : getHarvestEstimate(plantName, variety, 'seed-potato', false)
@@ -2510,6 +2518,8 @@ const beganFromSeed =
                 ?.createdByLineageEventId,
 
         startMethod,
+
+        seedSowingLocation: beganFromSeed ? seedSowingLocation : undefined,
 
         customStartMethodLabel:
           startMethod ===
@@ -3649,12 +3659,27 @@ const beganFromSeed =
                       event.target.value,
                     )
                   }
-                  required
+                  required={!observation && plantToEdit?.plantedDate !== ''}
                 />
               </label>
 
 
               {beganFromSeed && (
+                <label>
+                  Where were the seeds sown?
+                  <select value={seedSowingLocation ?? 'unknown'} onChange={event => {
+                    const location = event.target.value as NonNullable<PlantStory['seedSowingLocation']>
+                    setSeedSowingLocation(location)
+                    if (location === 'direct') setHasBeenPlantedOut(false)
+                  }}>
+                    <option value="direct">Directly where they will grow</option>
+                    <option value="elsewhere">Started elsewhere for planting out later</option>
+                    <option value="unknown">Not sure / not recorded</option>
+                  </select>
+                </label>
+              )}
+
+              {beganFromSeed && seedSowingLocation !== 'direct' && (
                 <button
                   type="button"
                   className={

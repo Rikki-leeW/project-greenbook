@@ -53,6 +53,7 @@ interface AddHarvestFormProps {
   harvest?: HarvestRecord | null
 
   initialPlantStoryIds?: string[]
+  initialCropDescription?: string
 
   /*
    * Optional source intention.
@@ -430,10 +431,13 @@ export default function AddHarvestForm({
   products,
   harvest = null,
   initialPlantStoryIds = [],
+  initialCropDescription = '',
   planToRecord,
   onSaveHarvest,
   onClose,
 }: AddHarvestFormProps) {
+  const [cropDescription, setCropDescription] = useState(harvest?.cropDescription ?? initialCropDescription)
+  const [growingPlaceId, setGrowingPlaceId] = useState(harvest?.growingPlaceId ?? '')
   const today =
     getTodayDate()
 
@@ -1053,10 +1057,10 @@ export default function AddHarvestForm({
 
     if (
       plantStoryIds.length ===
-      0
+      0 && !cropDescription.trim()
     ) {
       window.alert(
-        'Choose at least one Plant Story for this harvest.',
+        'Enter a crop or description, or link a Plant Story.',
       )
 
       return
@@ -1117,6 +1121,9 @@ export default function AddHarvestForm({
 
     const savedHarvest:
       HarvestRecord = {
+        sourceObservationId: harvest?.sourceObservationId,
+        cropDescription: cropDescription.trim() || undefined,
+        growingPlaceId: growingPlaceId || undefined,
         id:
           harvest?.id ??
           crypto.randomUUID(),
@@ -1286,6 +1293,20 @@ export default function AddHarvestForm({
                   </p>
                 </section>
               )}
+            <label>
+              Crop or description {plantStoryIds.length > 0 && '(optional)'}
+              <input value={cropDescription} onChange={event => setCropDescription(event.target.value)}
+                required={plantStoryIds.length === 0} placeholder="e.g. Volunteer cherry tomatoes" />
+            </label>
+            <label>
+              Growing place (optional)
+              <select value={growingPlaceId} onChange={event => setGrowingPlaceId(event.target.value)}>
+                <option value="">Choose a growing place</option>
+                {growingPlaceId && !growingPlaces.some(place => place.id === growingPlaceId) &&
+                  <option value={growingPlaceId}>Previously linked place</option>}
+                {growingPlaces.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
+              </select>
+            </label>
 
 
             {!isRecordingPlan && (

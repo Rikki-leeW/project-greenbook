@@ -1,4 +1,5 @@
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
+import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
 
 import sprigWave from '../images/sprig/sprig-wave.png'
 
@@ -30,6 +31,7 @@ import '../css/gate-intelligence.css'
 ======================================= */
 
 interface GateProps {
+  onInsightHistoryChange: (history: NonNullable<GardenData['sprigInsightHistory']>) => void
   gardenData:
     GardenData
 
@@ -535,6 +537,7 @@ function chooseTodayInsights(
 
 export default function Gate({
   gardenData,
+  onInsightHistoryChange,
 
   onOpenPlant,
 
@@ -561,10 +564,11 @@ export default function Gate({
     )
 
 
+  const insightHistory = getSprigInsightHistory(gardenData.sprigInsightHistory, onInsightHistoryChange)
   const todayInsights =
     chooseTodayInsights(
       intelligence,
-    )
+    ).filter(insightHistory.isVisible)
 
 
   const upcomingPlans =
@@ -949,6 +953,8 @@ export default function Gate({
               </div>
 
 
+              <InsightArchive history={insightHistory} />
+
               {
                 todayInsights.length >
                   0
@@ -994,6 +1000,7 @@ export default function Gate({
                               </p>
 
 
+                              <InsightControls insight={insight} history={insightHistory} />
                               <details className="sprig-why">
                                 <summary>
                                   Why did Sprig notice this?

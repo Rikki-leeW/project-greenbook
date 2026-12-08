@@ -1,13 +1,76 @@
 /* =========================================================
    CATEGORY PAGE COMPOSITION
 
-   Shared mobile presentation for top-level collection and
+   Shared presentation for top-level collection and
    destination pages. Used by collection, destination, and detail pages.
 
    This file owns only the shared page canvas, botanical header
    and header alignment. Page-specific content remains in each
    page stylesheet; search and buttons retain their own owners.
 ========================================================= */
+
+@media screen and (min-width: 701px) {
+  :is(.garden-page.garden-category-page, .garden-detail-page, .garden-page#plants-page-top) {
+    --garden-desktop-gutter: clamp(16px, 2.5vw, 28px);
+    padding-inline: var(--garden-desktop-gutter);
+  }
+
+  :is(.garden-page, .garden-detail-page) > .garden-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: none;
+    justify-items: center;
+    text-align: center;
+  }
+
+  :is(.garden-page, .garden-detail-page) > .garden-header .garden-header-copy {
+    display: grid;
+    justify-items: center;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin-inline: auto;
+  }
+
+  :is(.garden-page, .garden-detail-page) > .garden-header .garden-page-header-actions {
+    justify-content: center;
+  }
+
+  .gate-page > .garden-header > .garden-header-copy {
+    position: relative;
+    z-index: 1;
+  }
+
+  .garden-detail-page.sprig-comparison-report {
+    width: min(100%, 1320px);
+    margin-inline: auto;
+    padding-block: 32px 110px;
+  }
+
+  :is(.garden-category-page, .garden-detail-page, :where(#plants-page-top)) {
+    position: relative;
+    isolation: isolate;
+    background:
+      linear-gradient(rgba(247, 228, 184, 0.22), rgba(249, 234, 199, 0.3)),
+      url('../../images/backgrounds/base-paper-texture.jpg') center top / 620px auto repeat;
+  }
+
+  :is(.garden-category-page, .garden-detail-page, :where(#plants-page-top))::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto;
+    width: 100%;
+    height: 560px;
+    opacity: 0.48;
+    background:
+      url('../../images/decorations/plants-journal-header-mobile-test.png')
+      center top / 100% auto no-repeat;
+    content: '';
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, #000 58%, transparent);
+  }
+}
 
 @media screen and (max-width: 700px) {
   :is(.garden-category-page, .garden-detail-page) {

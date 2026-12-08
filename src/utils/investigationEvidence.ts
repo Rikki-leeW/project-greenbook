@@ -27,7 +27,7 @@ export function getInvestigationSources(garden: GardenData): InvestigationSource
     })),
     ...garden.harvests.map(harvest => ({
       targetType: 'harvest' as const, targetId: harvest.id, group: 'Harvests',
-      label: [harvest.harvestType ? `${harvest.harvestType[0].toUpperCase()}${harvest.harvestType.slice(1)} harvest` : 'Harvest',
+      label: [harvest.cropDescription || (harvest.harvestType ? `${harvest.harvestType[0].toUpperCase()}${harvest.harvestType.slice(1)} harvest` : 'Harvest'),
         harvest.quality ? `${harvest.quality} quality` : undefined].filter(Boolean).join(' · '),
       date: harvest.date, detail: harvest.notes,
     })),

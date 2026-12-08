@@ -3620,3 +3620,13 @@ p:last-child {
       0.2rem;
   }
 }
+.sprig-calendar-linked-events > .sprig-calendar-story-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sprig-calendar-linked-events > .sprig-calendar-story-card + .sprig-calendar-story-card {
+  border-top: 1px solid var(--paper-edge);
+}

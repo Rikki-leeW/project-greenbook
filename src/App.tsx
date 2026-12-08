@@ -419,6 +419,8 @@ function App() {
     >(
       null,
     );
+  const [harvestObservationId, setHarvestObservationId] = useState<string>();
+  const [plantObservationId, setPlantObservationId] = useState<string>();
 
 
   const [
@@ -596,6 +598,7 @@ function App() {
   const [selectedWeatherReadingId, setSelectedWeatherReadingId] = useState<string | null>(null);
   const [investigationNoteId, setInvestigationNoteId] = useState<string | null>(null);
   const [trialInvestigationId, setTrialInvestigationId] = useState<string | null>(null);
+  const [trialObservationId, setTrialObservationId] = useState<string>();
 
   const [
     selectedPurchase,
@@ -2483,7 +2486,16 @@ function App() {
   function handleDraftInvestigationTrial(id: string) {
     rememberCurrentJourneyState();
     prepareForRecordNavigation();
+    setTrialObservationId(undefined);
     setTrialInvestigationId(id);
+    setActivePage('garden-trials');
+  }
+
+  function handleDraftObservationTrial(id: string) {
+    rememberCurrentJourneyState();
+    prepareForRecordNavigation();
+    setTrialInvestigationId(null);
+    setTrialObservationId(id);
     setActivePage('garden-trials');
   }
 
@@ -2890,9 +2902,15 @@ function App() {
   function handleAddPlant(
     newPlant:
       PlantStory,
+    observationId?: string,
   ) {
     const updatedGardenData = {
       ...gardenData,
+      gardenNotes: gardenData.gardenNotes?.map(note => note.id === observationId
+        ? { ...note, relationships: [...(note.relationships ?? []), {
+          targetType: 'plant-story' as const, targetId: newPlant.id, label: newPlant.displayName,
+        }] }
+        : note),
 
       plantStories: [
         ...gardenData
@@ -5478,6 +5496,11 @@ function App() {
   ) {
     const updatedGardenData = {
       ...gardenData,
+      gardenNotes: gardenData.gardenNotes?.map(note => note.id === newHarvest.sourceObservationId
+        ? { ...note, relationships: [...(note.relationships ?? []), {
+          targetType: 'harvest' as const, targetId: newHarvest.id, label: newHarvest.cropDescription || 'Harvest',
+        }] }
+        : note),
 
       harvests: [
         ...gardenData.harvests,
@@ -6618,6 +6641,7 @@ function App() {
     return (
       <>
             <PlantDetail
+          onOpenObservation={id => handleOpenKnowledgeRelationship('garden-note', id)}
           onAddPlan={handleAddGardenPlan}
           onSaveWeatherHistory={handleSaveWeatherHistory}
           onOpenWeatherReading={handleOpenWeatherReading}
@@ -7818,7 +7842,11 @@ if (
         }
 
         initialInvestigation={(gardenData.gardenInvestigations ?? []).find(item => item.id === trialInvestigationId)}
-        onInvestigationDraftClose={() => setTrialInvestigationId(null)}
+        initialObservation={(gardenData.gardenNotes ?? []).find(note => note.id === trialObservationId)}
+        onInvestigationDraftClose={() => {
+          setTrialInvestigationId(null);
+          setTrialObservationId(undefined);
+        }}
 
         journeyBackLabel={
           journeyBackLabel
@@ -7992,6 +8020,9 @@ if (
           }
 
           onStartInvestigation={handleStartNoteInvestigation}
+          onRecordObservationHarvest={setHarvestObservationId}
+          onStartObservationTrial={handleDraftObservationTrial}
+          onStartObservationPlant={setPlantObservationId}
           onOpenImportSource={handleOpenImportSource}
 
           onNavigate={
@@ -8003,6 +8034,45 @@ if (
           }
         />
 
+
+        {activePage === 'garden-notes' && plantObservationId && (
+          <AddPlantForm
+            observation={gardenData.gardenNotes?.find(note => note.id === plantObservationId)}
+            weather={gardenData}
+            onSaveWeatherHistory={handleSaveWeatherHistory}
+            onAddPlan={handleAddGardenPlan}
+            GrowingPlaces={gardenData.growingPlaces}
+            GrowingSetups={gardenData.growingSetups}
+            Ingredients={gardenData.ingredients}
+            Products={gardenData.products}
+            onAddPlant={plant => {
+              handleAddPlant(plant, plantObservationId);
+              setPlantObservationId(undefined);
+            }}
+            onAddGrowingPlace={handleAddGrowingPlace}
+            onAddRecipe={handleAddRecipe}
+            onAddIngredient={handleAddIngredient}
+            onAddProduct={handleAddProduct}
+            onClose={() => setPlantObservationId(undefined)}
+          />
+        )}
+
+        {activePage === 'garden-notes' && harvestObservationId && (
+          <AddHarvestForm
+            plants={gardenData.plantStories}
+            growingPlaces={gardenData.growingPlaces}
+            events={gardenData.events}
+            harvests={gardenData.harvests}
+            products={gardenData.products ?? []}
+            initialCropDescription={gardenData.gardenNotes?.find(note => note.id === harvestObservationId)
+              ?.observationSubjects?.join(', ')}
+            onSaveHarvest={harvest => {
+              handleAddHarvest({ ...harvest, sourceObservationId: harvestObservationId });
+              setHarvestObservationId(undefined);
+            }}
+            onClose={() => setHarvestObservationId(undefined)}
+          />
+        )}
 
         {selectedPurchase && (
           <PurchaseEditor
@@ -8522,6 +8592,7 @@ if (
   ) {
     return (
       <SprigSmart
+      onInsightHistoryChange={sprigInsightHistory => handleGardenKnowledgeDataChange({ ...gardenData, sprigInsightHistory })}
       gardenData={
         gardenData
       }
@@ -8753,6 +8824,7 @@ if (
   return (
     <>
       <Gate
+        onInsightHistoryChange={sprigInsightHistory => handleGardenKnowledgeDataChange({ ...gardenData, sprigInsightHistory })}
         gardenData={
           gardenData
         }

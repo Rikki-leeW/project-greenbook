@@ -624,7 +624,7 @@ function buildPlantCalendarItems(
         'sown',
 
       title:
-        'Sown',
+        plant.seedSowingLocation === 'direct' ? 'Sown directly' : 'Sown',
 
       contextLabel:
         plantLabel,
@@ -655,7 +655,7 @@ function buildPlantCalendarItems(
      PLANTED / STORY BEGAN
   ======================================= */
 
-  items.push({
+  if (plant.plantedDate && !(plant.startMethod === 'seed' && plant.sownDate === plant.plantedDate)) items.push({
     id:
       `plant:${plant.id}:planted`,
 
@@ -1396,7 +1396,7 @@ function buildHarvestCalendarItems(
           ? plantNames.join(
               ', ',
             )
-          : 'Garden harvest'
+          : harvest.cropDescription || 'Garden harvest'
 
 
       const harvestTypeLabel =
@@ -1489,6 +1489,8 @@ function buildHarvestCalendarItems(
             harvest.plantOutcome,
             harvest.customPlantOutcomeLabel,
             harvest.quality,
+            harvest.cropDescription,
+            data.growingPlaces.find(place => place.id === harvest.growingPlaceId)?.name,
             harvest.notes,
             'harvest',
             'harvest record',

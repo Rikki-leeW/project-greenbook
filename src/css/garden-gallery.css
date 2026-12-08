@@ -5,7 +5,13 @@
 .sprig-gallery-page {
   width: min(100%, 1180px);
   margin: 0 auto;
-  padding: 8px 0 72px;
+}
+
+@media (max-width: 700px) {
+  .sprig-gallery-page {
+    padding-inline: 0;
+    padding-bottom: 72px;
+  }
 }
 
 

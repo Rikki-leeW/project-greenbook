@@ -2585,7 +2585,7 @@ export default function Plants({
       
       <button
       type="button"
-      className="text-button"
+      className="secondary-button"
       onClick={
       toggleCompareMode
       }

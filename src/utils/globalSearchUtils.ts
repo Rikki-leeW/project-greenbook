@@ -1374,6 +1374,7 @@ function buildHarvestSearchItem(
       searchableValues([
         title,
 
+        harvest.cropDescription,
         harvest.harvestType,
 
         harvest.customHarvestTypeLabel,

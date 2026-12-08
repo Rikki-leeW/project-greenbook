@@ -51,6 +51,7 @@ interface GardenTrialsProps {
     gardenData: GardenData;
     initialTrialId?: string | null;
     initialInvestigation?: GardenInvestigation;
+    initialObservation?: import('../types').GardenNote;
     onInvestigationDraftClose?: () => void;
     journeyBackLabel?: string | null;
     onJourneyBack?: () => void;
@@ -3091,6 +3092,7 @@ export default function GardenTrials({
     initialTrialId =
         null,
     initialInvestigation,
+    initialObservation,
     onInvestigationDraftClose,
     journeyBackLabel,
     onJourneyBack,
@@ -3105,7 +3107,11 @@ export default function GardenTrials({
 
     const creationDraft = useMemo<TrialDraft>(() => {
         const empty = makeEmptyDraft();
-        if (!initialInvestigation) return empty;
+        if (!initialInvestigation) return initialObservation ? {
+            ...empty,
+            title: initialObservation.title ?? '',
+            purpose: initialObservation.body,
+        } : empty;
         const candidateIds = new Set(initialInvestigation.plantStoryIds);
         return {
             ...empty,
@@ -3118,7 +3124,7 @@ export default function GardenTrials({
                 plantStoryIds: [plant.id],
             })),
         };
-    }, [initialInvestigation, gardenData.plantStories]);
+    }, [initialInvestigation, initialObservation, gardenData.plantStories]);
 
     const [
         selectedTrialId,
@@ -3136,7 +3142,7 @@ export default function GardenTrials({
         setIsCreating,
     ] =
         useState(
-            Boolean(initialInvestigation),
+            Boolean(initialInvestigation || initialObservation),
         );
 
     const [
@@ -3604,9 +3610,18 @@ export default function GardenTrials({
         if (initialInvestigation) {
             trial.relationships = getInvestigationTrialLinks(initialInvestigation);
         }
+        if (initialObservation) {
+            trial.relationships = [{ targetType: 'garden-note', targetId: initialObservation.id }];
+        }
 
         save({
             ...gardenData,
+
+            gardenNotes: gardenData.gardenNotes?.map(note => note.id === initialObservation?.id
+                ? { ...note, relationships: [...(note.relationships ?? []), {
+                    targetType: 'garden-trial' as const, targetId: trial.id, label: trial.title,
+                }] }
+                : note),
 
             gardenTrials: [
                 ...trials,

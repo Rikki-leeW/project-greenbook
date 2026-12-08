@@ -1,4 +1,5 @@
 import sprigScene from '../images/sprig/sprig-noticing.png'
+import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
 import {
   useMemo,
   useState,
@@ -35,6 +36,7 @@ import {
 import { printDocument } from '../utils/exportUtils'
 
 interface SprigSmartProps {
+  onInsightHistoryChange: (history: NonNullable<GardenData['sprigInsightHistory']>) => void
   gardenData: GardenData
 
   onBack?: () => void
@@ -503,7 +505,9 @@ function runInsightAction(
 function InsightCard({
   insight,
   props,
+  history,
 }: {
+  history: ReturnType<typeof getSprigInsightHistory>
   insight:
     SprigInsight
 
@@ -562,6 +566,7 @@ function InsightCard({
       >
         {insight.message}
       </p>
+      <InsightControls insight={insight} history={history} />
 
       <details
         className="sprig-smart-why"
@@ -751,11 +756,12 @@ export default function SprigSmart(
     )
 
 
+  const insightHistory = getSprigInsightHistory(gardenData.sprigInsightHistory, props.onInsightHistoryChange)
   const sourceInsights =
-    view ===
+    (view ===
       'curated'
       ? curatedInsights
-      : result.insights
+      : result.insights).filter(insightHistory.isVisible)
 
 
   const filteredInsights =
@@ -989,6 +995,7 @@ export default function SprigSmart(
       intro={<><p className="sprig-smart-intro">Useful things Sprig is beginning to notice from your own garden.</p><p className="sprig-smart-intro-detail">Sprig looks across connected Plant Stories, Journal moments, Harvests, photographs, Trials and growing relationships. It keeps the quieter calculations underneath and brings forward only the things that may be useful to you.</p></>}
       headerActions={
         <>
+          <InsightArchive history={insightHistory} />
           <button
             type="button"
             className="secondary-button"
@@ -1422,6 +1429,7 @@ export default function SprigSmart(
                           key={
                             insight.id
                           }
+                          history={insightHistory}
                           insight={
                             insight
                           }
@@ -1476,6 +1484,7 @@ export default function SprigSmart(
                   {gardenMathsInsights.map(
                     insight => (
                       <InsightCard
+                        history={insightHistory}
                         key={
                           insight.id
                         }

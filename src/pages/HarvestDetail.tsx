@@ -742,7 +742,7 @@ export default function HarvestDetail({
                 .join(
                     ', ',
                 )
-            : 'Unknown Plant Story';
+            : harvest.cropDescription || 'Garden harvest';
 
 
     const totalCount =

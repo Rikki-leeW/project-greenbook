@@ -225,3 +225,12 @@
     font-size: 0.9rem;
   }
 }
+.sprig-notices-section .sprig-insight-archive {
+  margin-block: 12px 16px;
+}
+
+.sprig-insight-archive > summary {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+}

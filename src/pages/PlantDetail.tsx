@@ -53,6 +53,7 @@ import {
 ======================================= */
 
 interface PlantDetailProps {
+    onOpenObservation: (id: string) => void
     onAddPlan: (plan: GardenPlan) => void;
     onSaveWeatherHistory: (days: import('../types').HistoricalWeatherDay[]) => number;
     plant: PlantStory;
@@ -385,6 +386,7 @@ function createSafeFileName(value: string): string {
 ======================================= */
 
 export default function PlantDetail({
+    onOpenObservation,
     onAddPlan,
     plant,
     gardenData,
@@ -2884,6 +2886,25 @@ export default function PlantDetail({
                                     Timeline
                                 </p>
                                 <h2>The story so far</h2>
+                                {(gardenData.gardenNotes ?? []).filter(note => note.kind === 'observation' &&
+                                    note.relationships?.some(link => link.targetType === 'plant-story' && link.targetId === plant.id)
+                                ).map(note => (
+                                    <article key={note.id}>
+                                        <button type="button" className="text-button" onClick={() => onOpenObservation(note.id)}>
+                                            {note.title || 'Garden observation'}
+                                        </button>
+                                        {note.noteDate && <p><time dateTime={note.noteDate}>{note.noteDate}</time></p>}
+                                        {note.body && <p>{note.body}</p>}
+                                        {note.observationUpdates?.filter(update =>
+                                            !update.plantStoryIds?.length || update.plantStoryIds.includes(plant.id)
+                                        ).sort((a, b) => a.date.localeCompare(b.date)).map(update => (
+                                            <div key={update.id}>
+                                                <time dateTime={update.date}>{update.date}</time>
+                                                <p>{update.body}</p>
+                                            </div>
+                                        ))}
+                                    </article>
+                                ))}
                             </div>
                             <button
                                 type="button"

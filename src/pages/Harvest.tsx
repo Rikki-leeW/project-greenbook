@@ -94,7 +94,7 @@ function getPlantNames(
     matchingPlants.length ===
     0
   ) {
-    return 'Unknown Plant Story'
+    return harvest.cropDescription || 'Garden harvest'
   }
 
 

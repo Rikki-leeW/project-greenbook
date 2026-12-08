@@ -507,6 +507,7 @@ export interface PlantStory {
   parentPlantStoryId?: string;
   createdByLineageEventId?: string;
   startMethod: StartMethod;
+  seedSowingLocation?: 'direct' | 'elsewhere' | 'unknown';
   customStartMethodLabel?: string;
   /*
    * Reusable Growing Setup records that describe how the starting
@@ -830,6 +831,9 @@ export type HarvestMeasurementUnit =
 
 export interface HarvestRecord {
   id: string;
+  cropDescription?: string;
+  sourceObservationId?: string;
+  growingPlaceId?: string;
   plantStoryIds: string[];
   date: string;
   harvestType?: HarvestType;
@@ -1004,6 +1008,7 @@ export interface GardenNote {
   title?: string;
   body: string;
   kind?: 'observation';
+  observationUpdates?: Array<{ id: string; date: string; body: string; photoUrls?: string[]; plantStoryIds?: string[] }>;
   observationSubjects?: string[];
   importSource?: GardenImportSource;
 
@@ -1014,6 +1019,7 @@ export interface GardenNote {
   category?: string;
 
   noteDate?: string;
+  observationDateContext?: { kind: 'estimate' | 'recollection' | 'inference'; text: string };
   origin: GardenNoteOrigin;
   originalBody?: string;
   sourceLabel?: string;
@@ -1342,6 +1348,10 @@ export interface HistoricalWeatherDay {
 }
 
 export interface GardenData {
+  sprigInsightHistory?: Record<string, {
+    insight: import('./utils/sprigInsights').SprigInsight;
+    status: 'acknowledged' | 'put-aside';
+  }>;
   plantStories: PlantStory[];
   plantStoryLineageEvents?: PlantStoryLineageEvent[];
   growingSpaces: GrowingSpace[];

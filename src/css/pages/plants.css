@@ -666,7 +666,9 @@
 #plants-page-top .plant-browser-controls {
   position: relative;
   overflow: hidden;
-  border-color: rgba(94, 111, 65, 0.16);
+  padding: 18px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 20px 16px 22px 17px;
   background:
     radial-gradient(circle at 100% 0, rgba(117, 143, 86, 0.09), transparent 28%),
     linear-gradient(145deg, rgba(255, 253, 245, 0.96), rgba(248, 243, 226, 0.88));

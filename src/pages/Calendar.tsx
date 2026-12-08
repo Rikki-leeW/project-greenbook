@@ -3359,6 +3359,25 @@ import { useModalDialog } from '../hooks/useModalDialog'
        CALENDAR ITEM CARD
     ======================================= */
   
+    function renderDayItems(items: CalendarItem[]) {
+      const groups = new Map<string, CalendarItem[]>()
+      for (const item of items) {
+        const plants = [...new Set(item.plantStoryIds)].sort()
+        const key = item.timeType === 'recorded' && plants.length
+          ? JSON.stringify([item.startDate, plants])
+          : item.id
+        const group = groups.get(key) ?? []
+        group.push(item)
+        groups.set(key, group)
+      }
+      return Array.from(groups, ([key, group]) => group.length === 1
+        ? renderCalendarItem(group[0])
+        : <section key={key} className="sprig-calendar-story-card sprig-calendar-story-card--recorded sprig-calendar-linked-events"
+            aria-label="Same-day events for the same Plant Stories">
+            {group.map(renderCalendarItem)}
+          </section>)
+    }
+
     function renderCalendarItem(
       item: CalendarItem,
     ) {
@@ -4535,9 +4554,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
 
 
                     <div className="sprig-calendar-day-group-items">
-                      {group.items.map(
-                        renderCalendarItem,
-                      )}
+                      {renderDayItems(group.items)}
                     </div>
                   </section>
                 ),

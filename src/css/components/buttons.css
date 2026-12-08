@@ -741,6 +741,25 @@
   outline-offset: 3px;
 }
 
+.growing-index-row .open-detail-control {
+  min-height: 34px;
+  padding-inline: 0.85rem;
+  border-color: #657e58;
+  background: #e4edd9;
+  color: #304d35;
+}
+
+.growing-index-row:is(:hover, :focus-visible) .open-detail-control {
+  border-color: #405e42;
+  background: #405e42;
+  color: #fffdf5;
+}
+
+.growing-index-row:focus-visible .open-detail-control {
+  outline: 2px solid #405e42;
+  outline-offset: 3px;
+}
+
 
 /* =======================================
    PICKER CREATE CONTROLS
