@@ -2827,7 +2827,7 @@ export default function GardenKnowledge({
             GardenNote,
     ) {
         if (
-            !editNoteBody.trim()
+            !editNoteBody.trim() && !(editNoteIsObservation && editNotePhotoUrls.length)
         ) {
             return;
         }
@@ -4679,7 +4679,7 @@ export default function GardenKnowledge({
                                         )
                                     }
                                     disabled={
-                                        !editNoteBody.trim()
+                                        !editNoteBody.trim() && !(editNoteIsObservation && editNotePhotoUrls.length)
                                     }
                                 >
                                     Save changes
@@ -4880,7 +4880,7 @@ export default function GardenKnowledge({
 
         return (
             <div className="sprig-knowledge-two-column sprig-knowledge-browse-first">
-                <button type="button" className="sprig-knowledge-secondary-button" onClick={() => {
+                <button type="button" className="sprig-knowledge-secondary-button sprig-knowledge-observation-action" onClick={() => {
                     resetNoteComposer()
                     setNoteIsObservation(true)
                     setNoteDate('')

@@ -132,6 +132,12 @@
   gap: 12px;
 }
 
+.sprig-knowledge-observation-action {
+  grid-column: 1 / -1;
+  justify-self: start;
+  align-self: flex-start;
+}
+
 .sprig-knowledge-capture-footer {
   align-items: center;
   margin-top: 14px;
