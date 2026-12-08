@@ -3,6 +3,9 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { getHarvestEstimate, getHarvestReadiness, getMissingHarvestEstimateMessage } from '../data/harvestEstimates'
+import type { GardenPlan, StartMethod } from '../types'
+import HarvestCalendarReminder from './HarvestCalendarReminder'
 
 import type {
   GardenTimingReferenceType,
@@ -14,6 +17,7 @@ import {
   calculateGardenTimingWindowFromRange,
   formatGardenReverseTimingWindow,
   formatGardenTimingDays,
+  formatGardenTimingDate,
   formatGardenTimingWeeks,
   formatGardenTimingWindow,
   gardenWeeksToDays,
@@ -37,6 +41,8 @@ export type GardenTimingCalculatorUnit =
 
 
 interface GardenTimingCalculatorProps {
+  cropLookup?: boolean
+  onAddPlan?: (plan: GardenPlan) => void
   referenceType:
     GardenTimingReferenceType
 
@@ -266,7 +272,9 @@ function displayedValueToDays(
 ======================================= */
 
 function GardenTimingCalculator({
-  referenceType,
+  referenceType: defaultReferenceType,
+  cropLookup = false,
+  onAddPlan,
 
   referenceDate,
   referenceEndDate,
@@ -299,6 +307,18 @@ function GardenTimingCalculator({
 
   compact = false,
 }: GardenTimingCalculatorProps) {
+  const [cropName, setCropName] = useState('')
+  const [startMethod, setStartMethod] = useState<StartMethod>('seed')
+  const estimate = cropLookup ? getHarvestEstimate(cropName, '', startMethod, false) : undefined
+  const readiness = cropLookup ? getHarvestReadiness(cropName, '') : undefined
+  const referenceType = cropLookup && startMethod !== 'seed' ? 'planted' : defaultReferenceType
+
+  function updateCrop(nextCrop: string, method: StartMethod) {
+    setCropName(nextCrop)
+    setStartMethod(method)
+    const nextEstimate = getHarvestEstimate(nextCrop, '', method, false)
+    setTiming(nextEstimate?.daysMin, nextEstimate?.daysMax)
+  }
 
   /* =======================================
      DIRECTION
@@ -811,6 +831,43 @@ function GardenTimingCalculator({
           {intro}
         </p>
       </div>
+      {cropLookup && (
+        <div className="form-row">
+          <label>
+            Crop
+            <input type="text" value={cropName} placeholder="Lettuce, capsicum, tomato…"
+              onChange={event => updateCrop(event.target.value, startMethod)} />
+          </label>
+          <label>
+            Starting with
+            <select value={startMethod} onChange={event => updateCrop(cropName, event.target.value as StartMethod)}>
+              <option value="seed">Seeds</option>
+              <option value="seedling">Seedling</option>
+              <option value="bought-plant">Bought plant</option>
+              <option value="seed-potato">Seed potato</option>
+              <option value="bulb">Bulb or clove</option>
+              <option value="cutting">Cutting</option>
+              <option value="sucker">Sucker or offshoot</option>
+              <option value="division">Division</option>
+            </select>
+          </label>
+          {estimate ? (
+            <p className="form-whisper">
+              {estimate.matchKind === 'crop' && `Using Sprig’s general estimate for ${estimate.name}. `}
+              {estimate.matchKind === 'variety' && `Using Sprig’s variety estimate for ${estimate.name}. `}
+              {estimate.note && `${estimate.note} `}
+              {estimate.headStartDays ? 'Rough guide assuming your seedling is about two weeks old. A well-established plant may be ready sooner.'
+                : 'You can enter your own growing time below.'}{' '}
+              <a href={estimate.source.url} target="_blank" rel="noreferrer">{estimate.source.label}</a>
+            </p>
+          ) : cropName.trim() && (
+            <p className="form-whisper">
+              {getMissingHarvestEstimateMessage(cropName, '', startMethod)}{' '}
+              You can enter your own growing time below.
+            </p>
+          )}
+        </div>
+      )}
 
 
       {/* =======================================
@@ -1172,15 +1229,7 @@ function GardenTimingCalculator({
             </span>
 
             {timingWeeksLabel && (
-              <>
-                <span aria-hidden="true">
-                  ·
-                </span>
-
-                <span>
-                  {timingWeeksLabel}
-                </span>
-              </>
+              <> ({timingWeeksLabel.replace(/^About /, 'about ')})</>
             )}
           </div>
         )}
@@ -1195,35 +1244,36 @@ function GardenTimingCalculator({
         'forward' && (
         <div className="sprig-timing-calculator-result">
 
-          <p className="section-label">
-            Possible harvest
-          </p>
+          <h3 className="sprig-timing-result-title">
+            {estimate?.mode === 'production-start' ? 'Possible first harvest' : 'Possible harvest'}
+          </h3>
 
 
           {forwardResult ? (
             <>
-              <h3>
-                {forwardResult}
-              </h3>
+              <p className="sprig-timing-result-date">{forwardResult}</p>
 
               <p>
                 If you {actionLabel}{' '}
                 {referenceDate
-                  ? `on ${referenceLabel.toLowerCase()} date shown above`
+                  ? `on ${formatGardenTimingDate(referenceDate)}`
                   : 'on the date you choose'}
                 , this is the window your timing estimate points to.
               </p>
+              {readiness && (
+                <p><strong>How to tell it’s ready</strong><br />{readiness.text}{' '}
+                  <a href={readiness.url} target="_blank" rel="noreferrer">Growing guide</a>
+                </p>
+              )}
+              {onAddPlan && (
+                <HarvestCalendarReminder cropName={cropName} onAddPlan={onAddPlan}
+                  earliestDate={forwardWindow?.earliestDate} latestDate={forwardWindow?.laterDate} />
+              )}
             </>
           ) : (
             <>
-              <h3>
-                Waiting for the pieces
-              </h3>
-
               <p>
-                Give Sprig a starting date and expected
-                growing time and the possible dates will
-                appear here immediately.
+                Choose a starting date and enter a crop or growing time to see the estimated harvest dates.
               </p>
             </>
           )}

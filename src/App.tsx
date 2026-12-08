@@ -5163,6 +5163,8 @@ function App() {
     newPlan:
       GardenPlan,
   ) {
+    if (gardenData.plans?.some(plan => plan.id === newPlan.id)) return;
+
     const updatedGardenData = {
       ...gardenData,
 
@@ -6616,6 +6618,7 @@ function App() {
     return (
       <>
             <PlantDetail
+          onAddPlan={handleAddGardenPlan}
           onSaveWeatherHistory={handleSaveWeatherHistory}
           onOpenWeatherReading={handleOpenWeatherReading}
           plant={
@@ -7259,6 +7262,7 @@ if (
 
         {isAddPlantOpen && (
           <AddPlantForm
+            onAddPlan={handleAddGardenPlan}
             weather={gardenData}
             onSaveWeatherHistory={handleSaveWeatherHistory}
             GrowingPlaces={
@@ -8177,6 +8181,7 @@ if (
             )
           ) && (
           <AddPlantForm
+            onAddPlan={handleAddGardenPlan}
             weather={gardenData}
             onSaveWeatherHistory={handleSaveWeatherHistory}
             GrowingPlaces={
@@ -8820,6 +8825,7 @@ if (
 
       {isAddPlantOpen && (
         <AddPlantForm
+          onAddPlan={handleAddGardenPlan}
           weather={gardenData}
           onSaveWeatherHistory={handleSaveWeatherHistory}
           GrowingPlaces={

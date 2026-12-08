@@ -2466,6 +2466,16 @@ label {
     0;
 }
 
+.add-plant-form .harvest-timing-choice input[type='radio'] {
+  flex: 0 0 16px;
+  aspect-ratio: 1;
+}
+
+.add-plant-form .harvest-timing-choice input[type='radio']:checked {
+  background: radial-gradient(circle, var(--gom-primary) 0 4px, #fffdf7 5px);
+  border-color: var(--gom-primary);
+}
+
 
 .harvest-timing-choice-copy strong,
 .harvest-timing-choice-copy small {
@@ -3661,4 +3671,80 @@ button[type="submit"] {
     padding-bottom: max(24px, env(safe-area-inset-bottom));
   }
 
+}
+.harvest-estimate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  margin-block-start: 0.75rem;
+}
+
+.harvest-estimate-date {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.harvest-estimate-row + .harvest-estimate-help {
+  margin-block: 0.85rem;
+}
+
+.harvest-estimate-summary {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.harvest-timing-unit-grid[aria-label="Show harvest estimate in"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.harvest-timing-unit-grid > button[aria-pressed="true"] {
+  background: #eaf1e5;
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+
+.sprig-timing-calculator-duration,
+.sprig-timing-calculator-conversion {
+  margin-block-start: 0.9rem;
+}
+
+.sprig-timing-calculator-result {
+  margin-block-start: 1rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid rgba(65, 89, 57, 0.2);
+}
+
+.sprig-timing-calculator-result > .section-label {
+  margin-block-end: 0;
+}
+
+.sprig-timing-calculator-result > h3 {
+  margin-block-start: 0.25rem;
+}
+
+.sprig-timing-calculator-result > .sprig-timing-result-title {
+  margin-block-end: 0.25rem;
+  font-size: 1.5rem;
+}
+
+.sprig-timing-calculator-result > .sprig-timing-result-date {
+  margin-block-start: 0;
+  font-weight: 600;
+}
+
+.harvest-calendar-reminder {
+  margin-block: 0.85rem;
+}
+
+.harvest-calendar-reminder > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.harvest-calendar-reminder > .secondary-button {
+  margin-block-start: 0.5rem;
 }

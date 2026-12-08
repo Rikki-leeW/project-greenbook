@@ -43,8 +43,12 @@ import WeatherDateContext from '../weather/WeatherDateContext'
 import HistoricalWeatherAction from '../weather/HistoricalWeatherAction'
 import useHistoricalWeather from '../../hooks/useHistoricalWeather'
 import { weatherOnDay } from '../../utils/weatherEvidence'
+import { getHarvestEstimate, getHarvestReadiness, getMissingHarvestEstimateMessage, type HarvestEstimateReference } from '../../data/harvestEstimates'
+import HarvestCalendarReminder from '../HarvestCalendarReminder'
+import { calculateGardenTimingWindow, formatGardenTimingDate, formatGardenTimingWindow } from '../../utils/gardenTimingUtils'
 
 interface AddPlantFormProps {
+  onAddPlan: (plan: GardenPlan) => void
   weather: Pick<GardenData, 'weatherReadings' | 'weatherLocation'>
   onSaveWeatherHistory: (days: HistoricalWeatherDay[]) => number
   GrowingPlaces: GrowingPlace[]
@@ -637,6 +641,11 @@ function daysPerTimingUnit(
 }
 
 
+function formatHarvestEstimateInput(days: number | undefined, unit: PlantHarvestTimingUnit): string {
+  if (days === undefined || !Number.isFinite(days)) return ''
+  return String(Math.round(days / daysPerTimingUnit(unit)))
+}
+
 function convertDaysToDisplayValue(
   days:
     number | undefined,
@@ -855,6 +864,7 @@ function PlantingWeather({ startedDate, plantedOutDate, weather, places, placeId
 }
 
 export default function AddPlantForm({
+  onAddPlan,
   weather,
   onSaveWeatherHistory,
   GrowingPlaces,
@@ -1413,13 +1423,13 @@ export default function AddPlantForm({
       : 'weeks'
 
   const [
-    harvestTimingInputUnit,
+    chosenHarvestTimingUnit,
     setHarvestTimingInputUnit,
   ] =
     useState<
-      PlantHarvestTimingUnit
+      PlantHarvestTimingUnit | undefined
     >(
-      initialTimingUnit,
+      sourcePlant ? initialTimingUnit : undefined,
     )
 
   /*
@@ -1435,15 +1445,14 @@ export default function AddPlantForm({
    * producing after the first harvest.
    */
   const [
-    harvestTimingMode,
+    manualHarvestTimingMode,
     setHarvestTimingMode,
   ] =
     useState<
-      PlantHarvestTimingMode
+      PlantHarvestTimingMode | undefined
     >(
       sourcePlant
-        ?.harvestTimingMode ??
-      'maturity-window',
+        ?.harvestTimingMode,
     )
 
   const sourceHarvestDaysMin =
@@ -1460,27 +1469,97 @@ export default function AddPlantForm({
       ?.timingAssumption
       ?.daysMax
 
-  const [
-    expectedHarvestMin,
-    setExpectedHarvestMin,
-  ] =
-    useState(
-      convertDaysToDisplayValue(
-        sourceHarvestDaysMin,
-        initialTimingUnit,
-      ),
-    )
+  const [manualHarvestMin, setManualHarvestMin] = useState<{ days?: number; input?: string }>({ days: sourceHarvestDaysMin })
+  const [manualHarvestMax, setManualHarvestMax] = useState<{ days?: number; input?: string }>({ days: sourceHarvestDaysMax })
 
-  const [
-    expectedHarvestMax,
-    setExpectedHarvestMax,
-  ] =
-    useState(
-      convertDaysToDisplayValue(
-        sourceHarvestDaysMax,
-        initialTimingUnit,
-      ),
-    )
+  const [useBuiltInHarvestTiming, setUseBuiltInHarvestTiming] = useState(
+    !sourcePlant && sourceHarvestDaysMin === undefined && sourceHarvestDaysMax === undefined,
+  )
+  const [editedHarvestReference, setEditedHarvestReference] = useState<HarvestEstimateReference>()
+  const sownForHarvest = startMethod === 'seed'
+  const recordedPlantOutDate = hasBeenPlantedOut ? plantedOutDate : ''
+  const harvestEstimate = getHarvestEstimate(plantName, variety, startMethod, Boolean(recordedPlantOutDate))
+  const seedPotatoEstimate = harvestEstimate ? undefined : getHarvestEstimate(plantName, variety, 'seed-potato', false)
+  const seedPotatoPreview = seedPotatoEstimate
+    ? formatGardenTimingWindow(calculateGardenTimingWindow(startedDate, {
+      referenceType: 'planted',
+      daysMin: seedPotatoEstimate.daysMin,
+      daysMax: seedPotatoEstimate.daysMax,
+    }))
+    : undefined
+  const appliedHarvestEstimate = useBuiltInHarvestTiming ? harvestEstimate : undefined
+  const harvestTimingInputUnit = chosenHarvestTimingUnit ?? appliedHarvestEstimate?.unit ?? initialTimingUnit
+  const harvestTimingMode = manualHarvestTimingMode ?? appliedHarvestEstimate?.mode ?? 'maturity-window'
+  const minimumHarvestDays = appliedHarvestEstimate?.daysMin ?? manualHarvestMin.days
+  const maximumHarvestDays = appliedHarvestEstimate?.daysMax ?? manualHarvestMax.days
+  const expectedHarvestMin = (!appliedHarvestEstimate ? manualHarvestMin.input : undefined)
+    ?? formatHarvestEstimateInput(minimumHarvestDays, harvestTimingInputUnit)
+  const expectedHarvestMax = (!appliedHarvestEstimate ? manualHarvestMax.input : undefined)
+    ?? formatHarvestEstimateInput(maximumHarvestDays, harvestTimingInputUnit)
+  const editedReferenceStillApplies =
+    (editedHarvestReference !== 'sown' || sownForHarvest) &&
+    (editedHarvestReference !== 'planted-out' || Boolean(recordedPlantOutDate))
+  const referenceOverride = appliedHarvestEstimate?.reference
+    ?? (editedReferenceStillApplies ? editedHarvestReference : undefined)
+  const harvestTimingReference: NonNullable<PlantStory['harvestTimingReference']> = referenceOverride
+    ? { sourceType: referenceOverride }
+    : sourcePlant?.harvestTimingReference ?? getPlanHarvestTimingReference(recordingPlan)
+      ?? { sourceType: sownForHarvest ? 'sown' : 'planted' }
+  const harvestReferenceType = harvestTimingReference.sourceType
+  const harvestReferenceDate = {
+    sown: sownForHarvest ? startedDate : sourcePlant?.sownDate,
+    planted: startedDate,
+    'planted-out': recordedPlantOutDate,
+    'custom-date': harvestTimingReference.customDate,
+    'garden-event': undefined,
+    purchased: undefined,
+  }[harvestReferenceType]
+  const harvestWindow = harvestReferenceDate && harvestReferenceType !== 'purchased'
+    ? calculateGardenTimingWindow(harvestReferenceDate, {
+      referenceType: harvestReferenceType,
+      daysMin: minimumHarvestDays,
+      daysMax: maximumHarvestDays,
+    })
+    : undefined
+  const harvestPreview = formatGardenTimingWindow(harvestWindow)
+  const harvestReadiness = getHarvestReadiness(plantName, variety)
+  const displayedMin = formatHarvestEstimateInput(minimumHarvestDays, harvestTimingInputUnit)
+  const displayedMax = formatHarvestEstimateInput(maximumHarvestDays, harvestTimingInputUnit)
+  const duration = displayedMin && displayedMax && displayedMin !== displayedMax
+    ? `${displayedMin}–${displayedMax}`
+    : displayedMin || displayedMax
+  const durationQualifier = displayedMin && displayedMax ? 'About' : displayedMin ? 'At least' : 'Up to'
+  const harvestDurationLabel = `${durationQualifier} ${duration} ${duration === '1' ? harvestTimingInputUnit.slice(0, -1) : harvestTimingInputUnit}`
+  const harvestReferenceLabel = {
+    sown: 'sowing',
+    planted: 'planting',
+    'planted-out': 'planting out',
+    'custom-date': 'the chosen date',
+    'garden-event': 'the garden event',
+    purchased: 'purchase',
+  }[harvestReferenceType]
+
+  function editHarvestTiming(bound: 'min' | 'max', input: string) {
+    if (appliedHarvestEstimate) {
+      setEditedHarvestReference(appliedHarvestEstimate.reference)
+      setHarvestTimingInputUnit(harvestTimingInputUnit)
+    }
+    setUseBuiltInHarvestTiming(false)
+    const edited = { input, days: convertDisplayValueToDays(input, harvestTimingInputUnit) }
+    setManualHarvestMin(bound === 'min' ? edited : { days: minimumHarvestDays, input: expectedHarvestMin })
+    setManualHarvestMax(bound === 'max' ? edited : { days: maximumHarvestDays, input: expectedHarvestMax })
+    setHarvestTimingMode(harvestTimingMode)
+  }
+
+  function refreshHarvestTimingForCropChange(previous: string, next: string) {
+    if (sourcePlant || recordingPlan?.timingAssumption || previous.trim().toLowerCase() === next.trim().toLowerCase()) return
+
+    setUseBuiltInHarvestTiming(true)
+    setEditedHarvestReference(undefined)
+    setManualHarvestMin({})
+    setManualHarvestMax({})
+    setHarvestTimingMode(undefined)
+  }
 
     const initialProductionTimingUnit:
     PlantHarvestTimingUnit =
@@ -1738,36 +1817,11 @@ const formRef =
       return
     }
 
-    const minimumDays =
-      convertDisplayValueToDays(
-        expectedHarvestMin,
-        harvestTimingInputUnit,
-      )
-
-    const maximumDays =
-      convertDisplayValueToDays(
-        expectedHarvestMax,
-        harvestTimingInputUnit,
-      )
-
-    setExpectedHarvestMin(
-      convertDaysToDisplayValue(
-        minimumDays,
-        nextUnit,
-      ),
-    )
-
-    setExpectedHarvestMax(
-      convertDaysToDisplayValue(
-        maximumDays,
-        nextUnit,
-      ),
-    )
-
-    setHarvestTimingInputUnit(
-      nextUnit,
-    )
+    setManualHarvestMin(previous => ({ days: previous.days }))
+    setManualHarvestMax(previous => ({ days: previous.days }))
+    setHarvestTimingInputUnit(nextUnit)
   }
+
 
   function handleProductionDurationUnitChange(
     nextUnit:
@@ -2080,18 +2134,6 @@ const formRef =
     const displayName =
       trimmedVariety ||
       trimmedPlantName
-
-    const minimumHarvestDays =
-      convertDisplayValueToDays(
-        expectedHarvestMin,
-        harvestTimingInputUnit,
-      )
-
-    const maximumHarvestDays =
-      convertDisplayValueToDays(
-        expectedHarvestMax,
-        harvestTimingInputUnit,
-      )
 
     const hasHarvestTiming =
       minimumHarvestDays !==
@@ -2716,19 +2758,7 @@ const formRef =
 
         harvestTimingReference:
           hasHarvestTiming
-            ? (
-                sourcePlant
-                  ?.harvestTimingReference ??
-                getPlanHarvestTimingReference(
-                  recordingPlan,
-                ) ??
-                {
-                  sourceType:
-                    beganFromSeed
-                      ? 'sown'
-                      : 'planted',
-                }
-              )
+            ? harvestTimingReference
             : undefined,
 
         tags:
@@ -3169,10 +3199,12 @@ const formRef =
                   }
                   onChange={(
                     event,
-                  ) =>
+                    ) => {
+                    refreshHarvestTimingForCropChange(plantName, event.target.value)
                     setPlantName(
                       event.target.value,
                     )
+                    }
                   }
                   placeholder="Potato, tomato, broccoli..."
                   required
@@ -3190,10 +3222,12 @@ const formRef =
                   }
                   onChange={(
                     event,
-                  ) =>
+                    ) => {
+                    refreshHarvestTimingForCropChange(variety, event.target.value)
                     setVariety(
                       event.target.value,
                     )
+                    }
                   }
                   placeholder="Royal Blue, Black Russian..."
                 />
@@ -4448,205 +4482,183 @@ const formRef =
 
 
             <section className="sprig-form-section growing-setup-details">
-              <p className="section-label">
-                Expected harvest
-              </p>
-
               <h3>
-                About how long might it take?
+                Expected harvest
               </h3>
 
-              <p className="form-whisper">
-                Optional. Leave this completely
-                blank if you do not know yet.
-                Sprig can still keep the Plant
-                Story without a harvest estimate.
-              </p>
-              <fieldset className="form-fieldset harvest-timing-choice-fieldset">
-                <legend>
-                  Choose what the estimate means
-                </legend>
+              {harvestPreview && (
+                <p role="status" className="harvest-estimate-summary">
+                  <strong>
+                    {harvestTimingMode === 'production-start' ? 'Estimated first harvest' : 'Estimated ready-to-harvest window'}
+                    {plantName.trim() && ` for ${appliedHarvestEstimate?.name ?? plantName.trim()}`}{' '}
+                  </strong>
+                  <span>{harvestPreview}</span>
+                  <span>{harvestDurationLabel} from {harvestReferenceLabel}{harvestReferenceDate && ` on ${formatGardenTimingDate(harvestReferenceDate)}`}</span>
+                </p>
+              )}
+              {harvestReadiness && (
+                <p className="form-whisper">
+                  <strong>How to tell it’s ready</strong><br />
+                  {harvestReadiness.text}{' '}
+                  <a href={harvestReadiness.url} target="_blank" rel="noreferrer">Growing guide</a>
+                </p>
+              )}
+              <HarvestCalendarReminder cropName={[plantName, variety].filter(Boolean).join(' · ')}
+                onAddPlan={onAddPlan} plantId={plantToEdit?.id}
+                earliestDate={harvestWindow?.earliestDate} latestDate={harvestWindow?.laterDate} />
+              {seedPotatoEstimate && (
+                <>
+                  {startMethod === 'seed' && (
+                    <p className="form-whisper">{getMissingHarvestEstimateMessage(plantName, variety, startMethod)}</p>
+                  )}
+                  {seedPotatoPreview && !harvestPreview && (
+                    <p role="status"><strong>Estimated harvest from a seed potato </strong>{seedPotatoPreview}</p>
+                  )}
+                  {!startedDate && <p className="form-whisper">Enter the planting date to see the estimated harvest.</p>}
+                  <button type="button" className="secondary-button" onClick={() => {
+                  setStartMethod('seed-potato')
+                  setUseBuiltInHarvestTiming(true)
+                  setHarvestTimingMode(undefined)
+                  }}>Use this seed potato estimate</button>
+                </>
+              )}
+              {appliedHarvestEstimate ? (
+                <p className="form-whisper">
+                  {appliedHarvestEstimate.matchKind === 'crop' && `Using Sprig’s general estimate for ${appliedHarvestEstimate.name}. `}
+                  {appliedHarvestEstimate.headStartDays ? 'Rough guide assuming your seedling is about two weeks old. A well-established plant may be ready sooner.'
+                    : `Sprig’s estimate from ${{
+                    sown: 'sowing',
+                    planted: 'planting',
+                    'planted-out': 'planting out',
+                  }[appliedHarvestEstimate.reference]}.`}{' '}
+                  {appliedHarvestEstimate.note && `${appliedHarvestEstimate.note} `}
+                  <a href={appliedHarvestEstimate.source.url} target="_blank" rel="noreferrer">{appliedHarvestEstimate.source.label}</a>
+                </p>
+              ) : harvestEstimate ? (
+                <button type="button" className="text-button" onClick={() => setUseBuiltInHarvestTiming(true)}>
+                  Use Sprig’s estimate for {harvestEstimate.name}
+                </button>
+              ) : !seedPotatoEstimate && plantName.trim() && (
+                <p className="form-whisper">
+                  {getMissingHarvestEstimateMessage(plantName, variety, startMethod)}{' '}
+                  You can enter your own range or leave it blank.
+                </p>
+              )}
+              {appliedHarvestEstimate && !harvestReferenceDate && (
+                <p className="form-whisper">Enter when you planted or potted up your plant to see calendar dates.</p>
+              )}
+              {harvestPreview && !appliedHarvestEstimate && (
+                <p className="form-whisper">Using your harvest estimate.</p>
+              )}
+              <div className="harvest-timing-unit-grid" role="group" aria-label="Show harvest estimate in">
+                {timingUnitOptions.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="secondary-button"
+                    aria-pressed={harvestTimingInputUnit === value}
+                    onClick={() => handleTimingUnitChange(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <details className="form-section">
+                <summary>Enter your own harvest estimate</summary>
+                <p className="form-whisper">Change Earliest or Latest to use your own timing. Sprig updates the dates beside the fields.</p>
+                <fieldset className="form-fieldset harvest-timing-choice-fieldset">
+                  <legend>How will you harvest it?</legend>
 
-                <div className="harvest-timing-choice-list">
-                  <label className="harvest-timing-choice">
-                    <input
-                      type="radio"
-                      name="harvest-timing-mode"
-                      value="production-start"
-                      checked={
-                        harvestTimingMode ===
-                        'production-start'
-                      }
-                      onChange={() =>
-                        setHarvestTimingMode(
-                          'production-start',
-                        )
-                      }
-                    />
-
-                    <span className="harvest-timing-choice-copy">
-                      <strong>
-                        When I can start harvesting
-                      </strong>
-
-                      <small>
-                        For plants that keep producing,
-                        such as tomatoes, cucumbers,
-                        zucchini, beans and many flowers.
-                      </small>
-                    </span>
-                  </label>
-
-                  <label className="harvest-timing-choice">
-                    <input
-                      type="radio"
-                      name="harvest-timing-mode"
-                      value="maturity-window"
-                      checked={
-                        harvestTimingMode ===
-                        'maturity-window'
-                      }
-                      onChange={() =>
-                        setHarvestTimingMode(
-                          'maturity-window',
-                        )
-                      }
-                    />
-
-                    <span className="harvest-timing-choice-copy">
-                      <strong>
-                        When it should be ready to harvest
-                      </strong>
-
-                      <small>
-                        For crops with a useful maturity
-                        window, such as potatoes, onions,
-                        carrots and cabbage.
-                      </small>
-                    </span>
-                  </label>
-                </div>
-              </fieldset>
-
-              <div
-                className="selection-card-grid harvest-timing-unit-grid"
-                role="group"
-                aria-label="Harvest timing unit"
-              >
-                {timingUnitOptions.map(
-                  option => {
-                    const isSelected =
-                      harvestTimingInputUnit ===
-                      option.value
-
-                    return (
-                      <button
-                        key={
-                          option.value
+                  <div className="harvest-timing-choice-list">
+                    <label className="harvest-timing-choice">
+                      <input
+                        type="radio"
+                        name="harvest-timing-mode"
+                        value="production-start"
+                        checked={
+                          harvestTimingMode ===
+                          'production-start'
                         }
-                        type="button"
-                        className={
-                          isSelected
-                            ? 'selection-card selected'
-                            : 'selection-card'
-                        }
-                        aria-pressed={
-                          isSelected
-                        }
-                        onClick={() =>
-                          handleTimingUnitChange(
-                            option.value,
-                          )
-                        }
-                      >
+                        onChange={() => setHarvestTimingMode('production-start')}
+                      />
+
+                      <span className="harvest-timing-choice-copy">
                         <strong>
-                          {isSelected
-                            ? '✓ '
-                            : ''}
-                          {option.label}
+                          Pick repeatedly
                         </strong>
 
-                        {isSelected && (
-                          <span>
-                            Selected
-                          </span>
-                        )}
-                      </button>
-                    )
-                  },
-                )}
-              </div>
+                        <small>
+                          Estimate when you can start picking crops such as capsicums
+                          and tomatoes. You can keep picking as the plant produces more.
+                        </small>
+                      </span>
+                    </label>
+
+                    <label className="harvest-timing-choice">
+                      <input
+                        type="radio"
+                        name="harvest-timing-mode"
+                        value="maturity-window"
+                        checked={
+                          harvestTimingMode ===
+                          'maturity-window'
+                        }
+                        onChange={() => setHarvestTimingMode('maturity-window')}
+                      />
+
+                      <span className="harvest-timing-choice-copy">
+                        <strong>
+                          Harvest when the crop is ready
+                        </strong>
+
+                        <small>
+                          Estimate when the crop is ready to lift or cut,
+                          as with potatoes, carrots or cabbage.
+                        </small>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                {([
+                  ['min', 'Earliest', expectedHarvestMin, harvestWindow?.earliestDate],
+                  ['max', 'Latest', expectedHarvestMax, harvestWindow?.laterDate],
+                ] as const).map(([bound, label, value, date]) => (
+                  <div className="harvest-estimate-row" key={bound}>
+                    <label>
+                      {label}
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={value}
+                        onChange={event => editHarvestTiming(bound, event.target.value)}
+                        placeholder="Optional"
+                      />
+                    </label>
+                    {date && (
+                      <div className="harvest-estimate-date">
+                        <span>Est. date</span>
+                        <time dateTime={date}>{formatGardenTimingDate(date)}</time>
+                      </div>
+                    )}
+                  </div>
+                ))}
 
 
-              <div className="form-row">
-                <label>
-                  Earliest
-
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    value={
-                      expectedHarvestMin
-                    }
-                    onChange={(
-                      event,
-                    ) =>
-                      setExpectedHarvestMin(
-                        event.target.value,
-                      )
-                    }
-                    placeholder="Optional"
-                  />
-                </label>
-
-
-                <label>
-                  Latest
-
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    value={
-                      expectedHarvestMax
-                    }
-                    onChange={(
-                      event,
-                    ) =>
-                      setExpectedHarvestMax(
-                        event.target.value,
-                      )
-                    }
-                    placeholder="Optional"
-                  />
-                </label>
-              </div>
-
-
-              <p className="form-whisper">
-                Enter the estimate in{' '}
-                <strong>
-                  {harvestTimingInputUnit}
-                </strong>
-                . Sprig stores the timing in a
-                consistent form behind the scenes
-                while remembering how you chose
-                to enter it.
-              </p>
+                <p className="form-whisper harvest-estimate-help">
+                  Count in <strong>{harvestTimingInputUnit}</strong> from the starting date
+                  to {harvestTimingMode === 'production-start' ? 'the first picking' : 'when the crop is ready'}.
+                </p>
+              </details>
 
               {harvestTimingMode ===
                 'production-start' && (
-                <div className="form-section">
-                  <h4>
-                    How long might it keep producing?
-                  </h4>
+                <details className="form-section">
+                  <summary>Picking period (optional)</summary>
 
                   <p className="field-helper">
-                    Optional. This is the expected
-                    productive period, not the life of
-                    the Plant Story. Leave it blank if
-                    you do not know.
+                    How long do you expect to keep picking after the first harvest?
                   </p>
 
                   <div className="form-row">
@@ -4714,7 +4726,7 @@ const formRef =
                       </select>
                     </label>
                   </div>
-                </div>
+                </details>
               )}
             </section>
 

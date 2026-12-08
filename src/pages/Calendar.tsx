@@ -4585,7 +4585,9 @@ import { useModalDialog } from '../hooks/useModalDialog'
           </div>
 
 
-                    <GardenTimingCalculator
+          <GardenTimingCalculator
+            cropLookup
+            onAddPlan={onAddPlan}
             referenceType="sown"
 
             referenceDate={

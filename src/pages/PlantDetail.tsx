@@ -11,6 +11,7 @@ import SprigPhotoGallery from '../components/photos/SprigPhotoGallery';
 import SprigPhotoPicker from '../components/photos/SprigPhotoPicker';
 import SprigQuickPeek from '../components/common/SprigQuickPeek';
 import PlantSmartComparisons from '../components/plants/PlantSmartComparisons';
+import HarvestCalendarReminder from '../components/HarvestCalendarReminder';
 
 import {
     buildSprigInsights,
@@ -22,6 +23,7 @@ import {
 
 import type {
     GardenData,
+    GardenPlan,
     GardenEvent,
     GardenProduct,
     GrowingPlace,
@@ -51,6 +53,7 @@ import {
 ======================================= */
 
 interface PlantDetailProps {
+    onAddPlan: (plan: GardenPlan) => void;
     onSaveWeatherHistory: (days: import('../types').HistoricalWeatherDay[]) => number;
     plant: PlantStory;
     gardenData: GardenData;
@@ -382,6 +385,7 @@ function createSafeFileName(value: string): string {
 ======================================= */
 
 export default function PlantDetail({
+    onAddPlan,
     plant,
     gardenData,
     onSaveWeatherHistory,
@@ -2394,6 +2398,14 @@ export default function PlantDetail({
                                         )}
                                     </div>
 
+                                    <HarvestCalendarReminder
+                                        onAddPlan={onAddPlan}
+                                        plantId={plant.id}
+                                        cropName={[plant.plantName, plant.variety].filter(Boolean).join(' · ')}
+                                        earliestDate={expectedHarvestStart && getLocalDateKey(expectedHarvestStart)}
+                                        latestDate={expectedHarvestEnd && getLocalDateKey(expectedHarvestEnd)}
+                                    />
+
                                     {!harvestTimingReferenceDate && (
                                         <p className="form-whisper">
                                             Garden of Mine knows the
@@ -3169,6 +3181,7 @@ export default function PlantDetail({
 
             {isEditOpen && (
                 <AddPlantForm
+                    onAddPlan={onAddPlan}
                     weather={gardenData}
                     onSaveWeatherHistory={onSaveWeatherHistory}
                     GrowingPlaces={growingPlaces}
@@ -3188,6 +3201,7 @@ export default function PlantDetail({
 
             {isVariationOpen && (
                 <AddPlantForm
+                    onAddPlan={onAddPlan}
                     weather={gardenData}
                     onSaveWeatherHistory={onSaveWeatherHistory}
                     GrowingPlaces={growingPlaces}

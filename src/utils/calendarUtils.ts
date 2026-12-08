@@ -1103,11 +1103,6 @@ function buildPlantCalendarItems(
       startDate &&
       endDate
     ) {
-      const isSingleDay =
-        startDate ===
-        endDate
-
-
       items.push({
         id:
           `plant:${plant.id}:expected-harvest`,
@@ -1128,10 +1123,7 @@ function buildPlantCalendarItems(
         kind:
           'expected-harvest',
 
-        title:
-          isSingleDay
-            ? 'Likely harvest'
-            : 'Likely harvest window',
+        title: 'Check for harvest',
 
         contextLabel:
           plantLabel,
@@ -1139,8 +1131,8 @@ function buildPlantCalendarItems(
         description:
           timingRange.daysMin ===
           timingRange.daysMax
-            ? `${timingRange.daysMin} days from the harvest timing reference`
-            : `${timingRange.daysMin}–${timingRange.daysMax} days from the harvest timing reference`,
+            ? 'Check whether the crop is ready around this estimated date.'
+            : 'Start checking at the beginning of this estimated harvest window.',
 
         sourceLabel:
           'Plant Story',
@@ -1157,6 +1149,7 @@ function buildPlantCalendarItems(
             ...baseSearchValues,
             plantLabel,
             'expected harvest',
+            'check for harvest',
             'likely harvest',
             'harvest window',
             'plant story',
