@@ -5,7 +5,7 @@ import './field-guide.css'
 
 type Marker = NonNullable<GrowingPlace['layoutMarkers']>[number]
 type Stroke = NonNullable<GrowingPlace['layoutStrokes']>[number]
-const markerLabels = { plant: '', orchard: '', trellis: 'Trellis', building: 'Building', round: 'Round feature', text: '' }
+const markerLabels = { plant: '', orchard: '', forage: '', trellis: 'Trellis', building: 'Building', round: 'Round feature', text: '' }
 
 interface Props {
   place: GrowingPlace
@@ -24,6 +24,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
   const [scattered, setScattered] = useState(false)
   const [seedCount, setSeedCount] = useState('')
   const [treeCount, setTreeCount] = useState('')
+  const [forageMix, setForageMix] = useState('')
   const [treeVariety, setTreeVariety] = useState('')
   const [preview, setPreview] = useState<{ id: string; x: number; y: number }>()
   const drag = useRef<{ id: string; pointer: number; x: number; y: number }>(null)
@@ -54,7 +55,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
   }
   const trees = Number(treeCount)
   const canAdd = kind === 'orchard' ? !!label.trim() && Number.isSafeInteger(trees) && trees > 0 :
-    kind === 'plant' ? !!(label.trim() || linked) : kind !== 'text' || !!label.trim()
+    kind === 'plant' ? !!(label.trim() || linked) : (kind !== 'text' && kind !== 'forage') || !!label.trim()
   const seedBatch = kind === 'plant' && !linked && scattered
   const count = kind === 'plant' && !seedBatch ? Math.max(1, Math.min(6, Math.floor(amount) || 1)) : 1
   const spacing = 15
@@ -77,6 +78,11 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
     const stories: PlantStory[] = []
     const name = (kind === 'plant' && (linked?.displayName || linked?.plantName)) || label.trim() || markerLabels[kind]
     const newMarkers = Array.from({ length: count }, (_, i): Marker => {
+      if (kind === 'forage') {
+        const story = { ...createStory(name), quantity: undefined, notes: forageMix.trim() || undefined }
+        stories.push(story)
+        return { id: crypto.randomUUID(), label: name, plantId: story.id, kind, x, y }
+      }
       if (kind === 'orchard') {
         const variety = treeVariety.trim() || undefined
         const displayName = [name, variety].filter(Boolean).join(' · ')
@@ -144,12 +150,13 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
     </div>
     {editing && <>
       <div className="field-controls">
-        <label>Marker type<select value={kind} onChange={event => { setKind(event.target.value as Marker['kind']); setLabel(''); setAction(undefined) }}><option value="plant">Plant</option><option value="orchard">Orchard block</option><option value="trellis">Trellis</option><option value="building">Building</option><option value="round">Round feature</option><option value="text">Text</option></select></label>
+        <label>Marker type<select value={kind} onChange={event => { setKind(event.target.value as Marker['kind']); setLabel(''); setAction(undefined) }}><option value="plant">Plant</option><option value="orchard">Orchard block</option><option value="forage">Forage patch</option><option value="trellis">Trellis</option><option value="building">Building</option><option value="round">Round feature</option><option value="text">Text</option></select></label>
         {kind === 'plant' && plants.length > 0 && <label>Plant Story<select value={plantId} onChange={event => { setPlantId(event.target.value); setAction(undefined) }}>
           <option value="">Create new Plant Story</option>
           {plants.map(plant => <option key={plant.id} value={plant.id}>{plant.displayName || plant.plantName}</option>)}
         </select></label>}
-        {(kind !== 'plant' || !linked) && <label>{kind === 'orchard' ? 'Tree crop' : kind === 'plant' ? 'Plant name' : kind === 'text' ? 'Map text' : 'Marker name'}<input value={label} onChange={event => setLabel(event.target.value)} placeholder={kind === 'orchard' ? 'e.g. Mango' : kind === 'plant' ? 'e.g. Cucumber' : kind === 'round' ? 'e.g. Bird bath' : markerLabels[kind]} /></label>}
+        {(kind !== 'plant' || !linked) && <label>{kind === 'forage' ? 'Patch name' : kind === 'orchard' ? 'Tree crop' : kind === 'plant' ? 'Plant name' : kind === 'text' ? 'Map text' : 'Marker name'}<input value={label} onChange={event => setLabel(event.target.value)} placeholder={kind === 'forage' ? 'e.g. Chook forage mix' : kind === 'orchard' ? 'e.g. Mango' : kind === 'plant' ? 'e.g. Cucumber' : kind === 'round' ? 'e.g. Bird bath' : markerLabels[kind]} /></label>}
+        {kind === 'forage' && <label>Crops in the mix (optional)<input value={forageMix} onChange={event => setForageMix(event.target.value)} placeholder="e.g. Oats and clover" /></label>}
         {kind === 'orchard' && <>
           <label>Variety (optional)<input value={treeVariety} onChange={event => setTreeVariety(event.target.value)} placeholder="e.g. Kensington Pride" /></label>
           <label>Number of trees<input type="number" min="1" step="1" value={treeCount} onChange={event => setTreeCount(event.target.value)} /></label>
@@ -179,6 +186,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
       {kind === 'plant' && <p>{linked ? 'Markers placed here link to the selected Plant Story.' :
         scattered ? 'One marker represents the whole batch. You can edit its Plant Story later.' :
         'Each new plant gets its own editable Plant Story.'}</p>}
+      {kind === 'forage' && <p>One marker and one editable Plant Story for the whole patch.</p>}
       {kind === 'orchard' && <p>Place one marker and one editable Plant Story for the whole block. Record each variety you manage separately as its own block.</p>}
     </>}
     <div className="field-bed" ref={board} data-editing={editing} data-action={action}
@@ -253,7 +261,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
         {(marker.kind === 'building' || marker.kind === 'round') ? <span aria-hidden="true" className={marker.kind === 'round' ? 'field-round-feature' : 'field-building'} style={{ width: `${marker.size ?? 48}px` }} /> :
           marker.kind === 'text' ? null :
           <FieldIllustration tile={marker.kind === 'trellis' ? 15 : plantIllustrationTile(plants.find(plant => plant.id === marker.plantId)?.plantName ?? marker.label)} />}
-        <span style={marker.kind === 'text' ? { color: marker.color, background: '#fffaf0' } : undefined}>{markerName(marker)}{marker.kind === 'orchard' ? ' · Orchard block' : ''}</span>
+        <span style={marker.kind === 'text' ? { color: marker.color, background: '#fffaf0' } : undefined}>{markerName(marker)}{marker.kind === 'orchard' ? ' · Orchard block' : marker.kind === 'forage' ? ' · Forage patch' : ''}</span>
       </button>)}
     </div>
     {selected && <div className="field-actions" aria-label={`Selected marker: ${markerName(selected)}`}>
@@ -267,7 +275,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
           save(markers.map(marker => marker.id === selected.id ? { ...marker, plantId: story.id } : marker), [story])
           setAction(undefined)
         }}>Create Plant Story</button>}
-        {!selected.seedBatch && selected.kind !== 'orchard' && <button type="button" className="field-button" aria-pressed={action === 'duplicate'} onClick={() => toggleAction('duplicate')}>{selected.kind === 'plant' ? 'Duplicate plant' : 'Duplicate marker'}</button>}
+        {!selected.seedBatch && selected.kind !== 'orchard' && selected.kind !== 'forage' && <button type="button" className="field-button" aria-pressed={action === 'duplicate'} onClick={() => toggleAction('duplicate')}>{selected.kind === 'plant' ? 'Duplicate plant' : 'Duplicate marker'}</button>}
         {(selected.kind === 'building' || selected.kind === 'round') && <label>Feature size <input type="range" min="32" max="96" value={selected.size ?? 48} onChange={event =>
           save(markers.map(marker => marker.id === selected.id ? { ...marker, size: Number(event.target.value) } : marker))} /></label>}
         {selected.kind === 'text' && <label>Selected text colour <input type="color" value={selected.color ?? '#355840'} onChange={event =>
