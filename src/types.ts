@@ -1,3 +1,13 @@
+export interface MapFootprint {
+  shape: 'rectangle' | 'round';
+  width: number;
+  height: number;
+}
+
+export type LayoutBoundary =
+  | { shape: 'rectangle' | 'square' | 'circle' | 'triangle' }
+  | { shape: 'custom'; points: { x: number; y: number }[] };
+
 export type PlantStatus =
   | 'planned'
   | 'growing'
@@ -236,8 +246,10 @@ export interface GrowingSetup {
 export interface GrowingPlace {
   id: string;
   mapPosition?: { x: number; y: number };
-  layoutMarkers?: { id: string; label: string; kind: 'plant' | 'orchard' | 'forage' | 'trellis' | 'building' | 'round' | 'text'; plantId?: string; x: number; y: number; size?: number; color?: string; seedBatch?: boolean }[];
+  mapFootprint?: MapFootprint;
+  layoutMarkers?: { id: string; label: string; kind: 'plant' | 'orchard' | 'forage' | 'trellis' | 'building' | 'round' | 'text'; plantId?: string; x: number; y: number; size?: number; color?: string; seedBatch?: boolean; footprint?: MapFootprint; rowId?: string; spread?: { x: number; y: number }[] }[];
   layoutStrokes?: { id: string; color: string; points: { x: number; y: number }[] }[];
+  layoutBoundary?: LayoutBoundary;
   physicalMoves?: { id: string; date: string; location: string }[];
   name: string;
   kind: GrowingPlaceKind;

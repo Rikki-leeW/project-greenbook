@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import type { GrowingPlace } from '../../types'
 import { FieldIllustration, localDay } from './SowingGuide'
+import MapFootprintControls, { areaFromCorners, footprintStyle } from './MapFootprintControls'
 
 type Position = NonNullable<GrowingPlace['mapPosition']>
 const initialPosition = (index: number, total: number): Position => {
@@ -23,8 +24,11 @@ interface Props {
 
 export default function GrowingPlaceMap({ places, onUpdate, onOpen }: Props) {
   const [editing, setEditing] = useState(false)
+  const [showLabels, setShowLabels] = useState(false)
+  const [outlining, setOutlining] = useState(false)
+  const [firstCorner, setFirstCorner] = useState<Position>()
   const [selectedId, setSelectedId] = useState('')
-  const [undo, setUndo] = useState<{ id: string; previous?: Position }[]>([])
+  const [undo, setUndo] = useState<{ id: string; position?: Position; footprint?: GrowingPlace['mapFootprint'] }[]>([])
   const [preview, setPreview] = useState<{ id: string; position: Position }>()
   const [moving, setMoving] = useState(false)
   const [location, setLocation] = useState('')
@@ -34,7 +38,7 @@ export default function GrowingPlaceMap({ places, onUpdate, onOpen }: Props) {
   const dragging = useRef<{ id: string; x: number; y: number } | null>(null)
   const selected = places.find(place => place.id === selectedId)
   const remember = (place: GrowingPlace, position: Position) => {
-    setUndo(history => [...history, { id: place.id, previous: place.mapPosition }])
+    setUndo(history => [...history, { id: place.id, position: place.mapPosition, footprint: place.mapFootprint }])
     onUpdate({ ...place, mapPosition: position })
     setNotice('Map arrangement saved.')
   }
@@ -45,23 +49,39 @@ export default function GrowingPlaceMap({ places, onUpdate, onOpen }: Props) {
   }
 
   return <section className="field-guide" aria-label="Garden map">
-    <div className="field-heading"><div><p className="section-label">Growing Places</p><h3>Your garden map</h3><p>Open a place to see its record. Rearrange the drawing whenever you like.</p></div></div>
-    <div className="field-actions"><button type="button" className="field-button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done arranging' : 'Arrange map'}</button>
-      <button type="button" className="field-button" disabled={!undo.length} onClick={() => {
+    <div className="field-heading"><div><p className="section-label">Growing Places</p><h3>Your garden map</h3><p>Arrange paddocks, yards and beds on one map. Open a place to view its planting layout.</p></div></div>
+    <div className="field-actions"><button type="button" className="field-button" aria-pressed={editing} onClick={() => { setEditing(!editing); setOutlining(false) }}>{editing ? 'Done arranging' : 'Arrange map'}</button>
+      <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
+      {editing && <button type="button" className="field-button" disabled={!undo.length} onClick={() => {
         const change = undo.at(-1)
         const place = places.find(item => item.id === change?.id)
         if (place && change) {
-          onUpdate({ ...place, mapPosition: change.previous })
+          onUpdate({ ...place, mapPosition: change.position, mapFootprint: change.footprint })
           setNotice('Map arrangement restored.')
         }
         setUndo(history => history.slice(0, -1))
-      }}>Undo arrangement</button></div>
-    <div className="field-map" ref={board} data-editing={editing} style={{ minHeight: Math.max(420, Math.ceil(places.length / 4) * 115) }}>
+      }}>Undo arrangement</button>}</div>
+    {outlining && <p>{firstCorner ? 'Tap the opposite corner of the area.' : 'Tap one corner of the area.'}</p>}
+    <div className="field-map" ref={board} data-editing={editing} data-action={outlining ? 'outline' : undefined}
+      data-show-labels={showLabels} style={{ minHeight: Math.max(420, Math.ceil(places.length / 4) * 115) }} onClick={event => {
+        if (!outlining || !selected) return
+        const bounds = event.currentTarget.getBoundingClientRect()
+        const clamp = (value: number) => Math.max(5, Math.min(95, value))
+        const point = { x: clamp((event.clientX - bounds.left) * 100 / bounds.width), y: clamp((event.clientY - bounds.top) * 100 / bounds.height) }
+        if (!firstCorner) { setFirstCorner(point); return }
+        const area = areaFromCorners(firstCorner, point, selected.mapFootprint?.shape ?? 'rectangle')
+        setUndo(history => [...history, { id: selected.id, position: selected.mapPosition, footprint: selected.mapFootprint }])
+        onUpdate({ ...selected, mapPosition: area.position, mapFootprint: area.footprint })
+        setOutlining(false)
+        setFirstCorner(undefined)
+        setNotice('Area outline saved.')
+      }}>
       {!places.length && <p>Add a Growing Place to start your map.</p>}
       <div className="field-map-path" aria-hidden="true" />
       {places.map((place, index) => {
         const position = preview?.id === place.id ? preview.position : place.mapPosition ?? initialPosition(index, places.length)
-        return <button type="button" className="field-marker" key={place.id} aria-pressed={selectedId === place.id} style={{ left: `${position.x}%`, top: `${position.y}%` }}
+        return <button type="button" className="field-marker" key={place.id} aria-label={place.name} aria-pressed={selectedId === place.id}
+          data-footprint={place.mapFootprint?.shape} style={{ left: `${position.x}%`, top: `${position.y}%`, ...(place.mapFootprint && footprintStyle(place.mapFootprint)) }}
           onClick={() => { setSelectedId(place.id); setMoving(false) }}
           onPointerDown={event => {
             if (!editing || event.button !== 0) return
@@ -96,6 +116,12 @@ export default function GrowingPlaceMap({ places, onUpdate, onOpen }: Props) {
           remember(selected, { x: clamp(position.x + dx), y: clamp(position.y + dy) })
         }}>{label}</button>)}
       </div>}
+      {editing && <MapFootprintControls value={selected.mapFootprint} drawing={outlining}
+        onDraw={() => { setOutlining(!outlining); setFirstCorner(undefined) }} onChange={footprint => {
+        setUndo(history => [...history, { id: selected.id, position: selected.mapPosition, footprint: selected.mapFootprint }])
+        onUpdate({ ...selected, mapFootprint: footprint })
+        setNotice('Area shape saved.')
+      }} />}
       {moving && <form onSubmit={event => {
         event.preventDefault()
         if (!location.trim()) return

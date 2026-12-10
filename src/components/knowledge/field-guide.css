@@ -203,5 +203,53 @@
 .field-bed[data-action='draw'] { touch-action: none; }
 .field-bed[data-action='draw'] .field-marker { pointer-events: none; }
 .field-drawing { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.field-bed[data-boundary="true"] { background: #efe5ce; }
+.field-boundary { position: absolute; inset: 0; pointer-events: none; }
+.field-boundary svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.field-boundary svg > * { fill: #ceb586; stroke: #745d37; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.field-boundary svg > polyline { fill: none; }
+.field-boundary[data-spread="true"] svg > *,
+.field-spreads polygon { fill: rgb(103 151 82 / 30%); stroke: #405e34; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.field-boundary[data-spread="true"] svg > polyline { fill: none; }
+.field-spreads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.field-spread-control { display: grid; justify-items: start; gap: .25rem; }
+.field-spreads polygon[data-interactive="true"] { pointer-events: visiblePainted; cursor: pointer; }
+@media (max-width: 700px) {
+  .field-spreads polygon[data-selected="false"] { display: none; }
+}
+.field-boundary[data-active="true"] { cursor: crosshair; pointer-events: auto; z-index: 3; }
+.field-boundary-point {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 2.5rem; height: 2.5rem; padding: 0; touch-action: none; cursor: grab;
+  border: 0; border-radius: 50%; background: #375841; color: white; font-size: .8rem;
+}
+.field-boundary-tools { margin-block: .6rem; }
+.field-boundary-tools .field-actions { margin-top: .5rem; }
 .field-bed .field-marker { max-width: min(26%, 8rem); }
 .field-bed .field-marker .field-illustration { width: clamp(1.65rem, 4vw, 3rem); }
+
+.field-map, .field-bed { overflow: clip; }
+:is(.field-map, .field-bed)[data-action="outline"] { cursor: crosshair; }
+:is(.field-map, .field-bed)[data-action="outline"] .field-marker { pointer-events: none; }
+.field-map .field-marker[data-footprint], .field-bed .field-marker[data-footprint] {
+  max-width: none;
+  place-content: center;
+  border: 2px dashed #536c41;
+  border-radius: .55rem;
+  background: rgb(214 231 184 / 64%);
+}
+.field-map .field-marker[data-footprint="round"], .field-bed .field-marker[data-footprint="round"] { border-radius: 50%; }
+.field-marker:not([data-footprint]) { z-index: 1; }
+.field-marker[aria-pressed="true"] { z-index: 2; }
+.field-marker[data-footprint][aria-pressed="true"] { border-style: solid; }
+.field-map-options { flex-basis: 100%; margin-block: .45rem; }
+.field-map-options > summary { cursor: pointer; font-weight: 600; }
+.field-map-options > .field-controls { margin-top: .5rem; }
+.field-label-toggle { display: none; }
+@media (max-width: 700px) {
+  .field-label-toggle { display: inline-flex; }
+  :is(.field-map, .field-bed)[data-show-labels="false"] .field-marker:not([aria-pressed="true"]):not([data-marker-kind="text"]) > span:last-child {
+    display: none;
+  }
+  .field-marker { min-width: 2rem; min-height: 2rem; }
+}
