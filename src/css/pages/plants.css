@@ -2058,7 +2058,7 @@
    Cards live in cards/plantcard.css; controls in buttons.css.
 ======================================= */
 
-@media (max-width: 620px) {
+@media (max-width: 700px) {
   #plants-page-top {
     position: relative;
     isolation: isolate;

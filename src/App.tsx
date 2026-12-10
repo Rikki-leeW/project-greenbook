@@ -233,7 +233,6 @@ function App() {
     );
 
   const [automaticWeatherError, setAutomaticWeatherError] = useState(false);
-  const [tourStep, setTourStep] = useState(0);
   const automaticWeatherLocation = gardenData.weatherLocation;
 
   const saveAutomaticWeather = useEffectEvent(async (location: NonNullable<GardenData['weatherLocation']>, days: HistoricalWeatherDay[]) => {
@@ -700,7 +699,24 @@ function App() {
     useState<
       AppPage
     >(
-      () => readSprigTrialLink() ? 'ask-sprig' : 'gate',
+      () => {
+        if (readSprigTrialLink()) return 'ask-sprig';
+        const destination = new URLSearchParams(window.location.search).get('tourPage');
+        switch (destination) {
+          case 'calendar':
+          case 'growing-places':
+          case 'weather':
+          case 'sprig-smart':
+          case 'plants':
+          case 'journal':
+          case 'garden-notes':
+          case 'garden-almanac':
+          case 'ask-sprig':
+            return destination;
+          default:
+            return 'gate';
+        }
+      },
     );
 
 
@@ -6142,7 +6158,7 @@ function App() {
   }
 
   if (activePage === 'how-to-use') {
-    return <GettingStarted stepIndex={tourStep} onStepChange={setTourStep} onNavigate={handleNavigate} />;
+    return <GettingStarted onNavigate={handleNavigate} />;
   }
 
   /* =======================================

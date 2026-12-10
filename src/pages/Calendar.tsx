@@ -874,7 +874,8 @@ import FormTemplate from '../components/templates/FormTemplate'
         null,
       )
     const [fieldView, setFieldView] = useState<'calendar' | 'sow' | 'week'>(() =>
-      window.location.hash.startsWith('#sprig-when-to-sow') ? 'sow' : 'calendar',
+      window.location.hash === '#sprig-weekly-spread' ? 'week' :
+        window.location.hash.startsWith('#sprig-when-to-sow') ? 'sow' : 'calendar',
     )
     const [guideQuery, setGuideQuery] = useState(() => new URLSearchParams(window.location.hash.split('?')[1]).get('plant') ?? '')
     useEffect(() => {
