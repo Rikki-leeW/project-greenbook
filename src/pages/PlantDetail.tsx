@@ -1681,6 +1681,10 @@ export default function PlantDetail({
                 onHome={onOpenPlants}
                 navigationAriaLabel="Plant Story navigation"
             >
+                    <button type="button" className="field-button" onClick={() => {
+                        window.location.hash = `sprig-when-to-sow?plant=${encodeURIComponent(plant.plantName)}`;
+                        onNavigate('calendar');
+                    }}>Find in When to Sow</button>
                     <WeatherRangeView label="View weather for this Plant Story"
                         {...weatherPeriodDefaults(plant.sownDate ?? plant.plantedDate, plant.completedAt)}
                         since={{ label: 'Since planting', from: (plant.plantedOutDate ?? plant.plantedDate).slice(0, 10),

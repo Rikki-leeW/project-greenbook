@@ -16,6 +16,7 @@ export type SprigLibraryView =
 
 
 export type SprigCalendarView =
+  | 'sowing-guide'
   | 'calculator'
 
 
@@ -335,6 +336,16 @@ export const sprigNavigation:
 
           note:
             'Your garden through time: what happened, what is expected and what you are planning',
+        },
+
+        {
+          id: 'when-to-sow',
+          label: 'When to Sow',
+          icon: '🌱',
+          status: 'live',
+          page: 'calendar',
+          calendarView: 'sowing-guide',
+          note: 'Browse the plant encyclopedia and plan a sowing',
         },
 
         {

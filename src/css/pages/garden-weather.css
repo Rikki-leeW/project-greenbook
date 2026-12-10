@@ -288,3 +288,36 @@
     border-bottom: 1px solid;
   }
 }
+
+.garden-weather-summary { margin-block: .65rem; }
+.garden-weather-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: .45rem;
+  margin: .5rem 0;
+}
+.garden-weather-metrics > div {
+  padding: .55rem .7rem;
+  border: 1px solid #c9cfb9;
+  border-radius: .7rem;
+  background: #edf1e4;
+}
+.garden-weather-metrics dt { font-size: .85rem; }
+.garden-weather-metrics dd { margin: .1rem 0 0; font-size: 1.15rem; font-weight: 700; }
+
+.garden-weather-forecast-days {
+  display: grid;
+  gap: .75rem;
+  list-style: none;
+  padding: 0;
+}
+
+.garden-weather-forecast-days > li {
+  border: 1px solid var(--garden-border, #c5cbb6);
+  border-radius: .75rem;
+  padding: .75rem;
+}
+
+.garden-weather-forecast-days h4 { margin: 0 0 .5rem; }
+.garden-weather-forecast-days .garden-weather-metrics { margin: 0; }
+.garden-weather-summary a { color: #365e46; }

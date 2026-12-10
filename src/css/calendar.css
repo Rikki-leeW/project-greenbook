@@ -3630,3 +3630,8 @@ p:last-child {
 .sprig-calendar-linked-events > .sprig-calendar-story-card + .sprig-calendar-story-card {
   border-top: 1px solid var(--paper-edge);
 }
+
+.garden-plan-form .sprig-calendar-plan-sheet-heading { padding: 2.75rem 0 0; text-align: center; }
+.garden-plan-form .sprig-calendar-plan-sheet-heading h2,
+.garden-plan-form .sprig-calendar-plan-sheet-heading p { text-align: center; margin-inline: auto; }
+.garden-plan-form .sprig-calendar-plan-sheet-heading > div { flex: 1; }

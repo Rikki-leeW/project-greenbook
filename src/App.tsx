@@ -3313,7 +3313,9 @@ function App() {
         ...gardenData
           .plantStories,
 
-        newPlant,
+        sourcePlan.referencePlantStoryId
+          ? { ...newPlant, basedOnPlantStoryId: sourcePlan.referencePlantStoryId }
+          : newPlant,
       ],
 
       plans:
@@ -5177,6 +5179,15 @@ function App() {
      ADD GARDEN PLAN
   ======================================= */
 
+  function handleAddGardenPlans(newPlans: GardenPlan[]) {
+    const plans = gardenData.plans ?? [];
+    const additions = newPlans.filter(newPlan => !plans.some(plan => plan.id === newPlan.id));
+    if (!additions.length) return;
+    const updatedGardenData = { ...gardenData, plans: [...plans, ...additions] };
+    setGardenData(updatedGardenData);
+    saveGardenData(updatedGardenData);
+  }
+
   function handleAddGardenPlan(
     newPlan:
       GardenPlan,
@@ -6434,6 +6445,7 @@ function App() {
     return (
       <>
         <GrowingPlaceDetail
+          onSaveLayout={handleUpdateGrowingPlace}
           weatherReadings={(gardenData.weatherReadings ?? []).filter(reading => reading.growingPlaceId === selectedGrowingPlace.id)}
           onOpenWeatherReading={handleOpenWeatherReading}
           growingPlace={
@@ -7375,6 +7387,7 @@ if (
     return (
       <>
         <GardenPlaces
+          onUpdatePlace={handleUpdateGrowingPlace}
           gardenPlaces={
             gardenData.growingPlaces
           }
@@ -8125,6 +8138,7 @@ if (
     return (
       <>
         <Calendar
+          onAddPlans={handleAddGardenPlans}
           onOpenWeatherReading={handleOpenWeatherReading}
           onSaveWeatherReadings={handleSaveWeatherReadings}
           gardenData={

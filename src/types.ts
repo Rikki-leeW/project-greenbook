@@ -235,6 +235,9 @@ export interface GrowingSetup {
 
 export interface GrowingPlace {
   id: string;
+  mapPosition?: { x: number; y: number };
+  layoutMarkers?: { id: string; label: string; kind: 'plant' | 'trellis'; plantId?: string; x: number; y: number }[];
+  physicalMoves?: { id: string; date: string; location: string }[];
   name: string;
   kind: GrowingPlaceKind;
   customKindLabel?: string;
@@ -920,6 +923,7 @@ export interface GardenPlanResult {
 
 export interface GardenPlan {
   id: string;
+  referencePlantStoryId?: string;
   title: string;
   kind: GardenPlanKind;
   customKindLabel?: string;

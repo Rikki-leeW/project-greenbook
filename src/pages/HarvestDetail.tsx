@@ -1193,6 +1193,10 @@ export default function HarvestDetail({
       onHome={onOpenHarvests}
       navigationAriaLabel="Harvests record navigation"
     >
+      {matchingPlants.length === 1 && <button type="button" className="field-button" onClick={() => {
+          window.location.hash = `sprig-when-to-sow?plant=${encodeURIComponent(matchingPlants[0].plantName)}`;
+          onNavigate('calendar');
+      }}>Find in When to Sow</button>}
 
 
 

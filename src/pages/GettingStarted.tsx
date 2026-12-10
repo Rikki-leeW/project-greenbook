@@ -6,21 +6,67 @@ import sprigStanding from '../images/sprig/sprig-standing.png'
 import sprigNoticing from '../images/sprig/sprig-noticing.png'
 import '../css/pages/getting-started.css'
 
+const highlights = [
+  {
+    label: 'When to Sow',
+    title: 'What can I sow this month?',
+    text: 'Pick your Australian growing climate and month to see seasonal crops. Open a plant to check its sowing window and time to harvest, then save a sowing straight to Calendar.',
+    image: sprigStanding,
+    page: 'calendar',
+    action: 'Open When to Sow',
+    anchor: 'sprig-when-to-sow',
+  },
+  {
+    label: 'Calculator',
+    title: 'When might I be picking?',
+    text: 'Tap Calculator at the top of Calendar to open the Sowing & Harvest Calculator. Try out dates before you commit to a plan.',
+    image: sprigStanding,
+    page: 'calendar',
+    action: 'Open Calculator',
+    anchor: 'sprig-sowing-harvest-calculator',
+  },
+  {
+    label: 'Bed layouts',
+    title: 'See what’s planted where',
+    text: 'Open Growing Places and choose Map. Open a bed to arrange plant markers in rows or on their own. Link a marker to a Plant Story to find its record again.',
+    image: sprigNoticing,
+    page: 'growing-places',
+    action: 'Open Growing Places',
+  },
+  {
+    label: 'Garden Weather',
+    title: 'Plan around your local weather',
+    text: 'The five-day forecast shows daily lows, highs, rain chance and rainfall. Choose a date in Calendar to see the available forecast, saved readings or historical estimates for that day.',
+    image: sprigStanding,
+    page: 'weather',
+    action: 'Open Garden Weather',
+  },
+  {
+    label: 'Weekly Spread',
+    title: 'See your garden week together',
+    text: 'Open Weekly Spread in Calendar to see your plans and garden records for the week. Tap a day to jump back to that date in Calendar.',
+    image: sprigStanding,
+    page: 'calendar',
+    action: 'Open Calendar',
+  },
+  {
+    label: 'Sprig’s observations',
+    title: 'Find patterns in your own garden',
+    text: 'Sprig can connect what you’ve recorded across Plant Stories, journal entries, weather and harvests. Open an observation to see the records behind it.',
+    image: sprigPortrait,
+    page: 'sprig-smart',
+    action: 'See what Sprig has noticed',
+  },
+] as const
+
 const steps = [
+  ...highlights,
   {
     title: 'Hello, I’m Sprig',
     text: 'Start in Today. It’s where you can add a plant, write a journal entry, or record a harvest. I’ll also show you things I’ve noticed as your garden records grow.',
     image: sprigPortrait,
     page: 'gate',
     action: 'Open Today',
-  },
-  {
-    title: 'When can I sow and harvest?',
-    text: 'Use the Sowing & Harvest Calculator to see when you can sow a crop and roughly when it could be ready to harvest. You’ll find it in the Satchel under Sowing & Harvest Calculator, or on the Calendar & Planning page.',
-    image: sprigStanding,
-    page: 'calendar',
-    action: 'Open Sowing & Harvest Calculator',
-    anchor: 'sprig-sowing-harvest-calculator',
   },
   {
     title: 'Already have a growing garden? Wonderful!',
@@ -65,13 +111,6 @@ const steps = [
     action: 'Open Garden Almanac',
   },
   {
-    title: 'Your garden is what guides me',
-    text: 'Garden of Mine builds a picture of your garden from what you record. When you save plant stories, journal entries, weather readings and harvests, I can connect them to spot patterns, show the records behind a suggestion, and help you decide what to watch next.',
-    image: sprigPortrait,
-    page: 'sprig-smart',
-    action: 'See what Sprig has noticed',
-  },
-  {
     title: 'Ask me about your garden',
     text: 'Try My Garden Records in Ask Sprig once you’ve recorded a few moments. You could ask, “What should I pay attention to this week?” You can find this tour again in the Satchel.',
     followUp: 'However, for everyday questions you’d usually search online, choose AI Gardening Help and Photos. Chat right here in GOM about identifying a plant, spotting pests or diseases, or finding out what a particular plant needs. You can add a photo if it helps.',
@@ -102,7 +141,7 @@ export default function GettingStarted({ stepIndex, onStepChange, onNavigate }: 
       <main className="garden-page garden-category-page garden-guide">
         <h1>How to use Garden of Mine</h1>
         <section className="garden-guide-card" aria-labelledby="garden-guide-step">
-          <img className="garden-guide-sprig" src={step.image} alt="" />
+          <img key={step.title} className="garden-guide-sprig" src={step.image} alt="" />
           <div className="garden-guide-copy">
             <h2 id="garden-guide-step" tabIndex={-1} ref={heading} aria-live="polite">{step.title}</h2>
             <p>{step.text}</p>
@@ -122,6 +161,10 @@ export default function GettingStarted({ stepIndex, onStepChange, onNavigate }: 
             if (isLastStep) onNavigate('gate')
             else changeStep(stepIndex + 1)
           }}>{isLastStep ? 'Finish tour' : 'Next'}</button>
+        </nav>
+        <nav className="garden-guide-highlights" aria-label="Jump to a feature">
+          {highlights.map(({ label }, index) => <button key={label} type="button" className="secondary-button"
+            aria-current={stepIndex === index ? 'step' : undefined} onClick={() => changeStep(index)}>{label}</button>)}
         </nav>
       </main>
     </GardenLayout>

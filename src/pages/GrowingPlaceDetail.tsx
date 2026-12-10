@@ -1,3 +1,5 @@
+import { PlaceMoveHistory } from '../components/knowledge/GrowingPlaceMap'
+import GrowingPlaceLayout from '../components/knowledge/GrowingPlaceLayout'
 import { BackToTop } from '../components/layout/GardenPage'
 import type {
   CSSProperties,
@@ -21,6 +23,7 @@ import type {
 
 
 interface GrowingPlaceDetailProps {
+  onSaveLayout: (place: GrowingPlace) => void
   weatherReadings: GardenWeatherReading[]
   onOpenWeatherReading: (id: string) => void
   growingPlace:
@@ -306,6 +309,7 @@ function DetailRow({
 ======================================= */
 
 export default function GrowingPlaceDetail({
+  onSaveLayout,
   growingPlace,
   weatherReadings,
   onOpenWeatherReading,
@@ -601,6 +605,8 @@ export default function GrowingPlaceDetail({
     >
 
 
+        <GrowingPlaceLayout key={growingPlace.id} place={growingPlace} plants={plantsHere} onSave={onSaveLayout} onOpenPlant={onOpenPlant} />
+        <PlaceMoveHistory place={growingPlace} />
         <WeatherRangeView label="View weather assigned to this Growing Place" readings={weatherReadings}
           start={shiftWeatherDate(localWeatherDate(), -30)} end={localWeatherDate()}
           places={[growingPlace]} onOpen={onOpenWeatherReading} />

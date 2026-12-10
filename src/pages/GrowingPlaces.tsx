@@ -6,6 +6,7 @@ import {
 import type {
   CSSProperties,
 } from 'react';
+import GrowingPlaceMap from '../components/knowledge/GrowingPlaceMap'
 import MultiPageTemplate from '../components/templates/MultiPageTemplate'
 import type {
   GardenProduct,
@@ -53,6 +54,7 @@ type GrowingSort =
 
 interface GrowingPlacesProps {
   gardenPlaces: GrowingPlace[];
+  onUpdatePlace: (place: GrowingPlace) => void;
 
   growingSetups: GrowingSetup[];
 
@@ -823,6 +825,7 @@ const rowTitleStyle:
 
 export default function GrowingPlaces({
   gardenPlaces,
+  onUpdatePlace,
   growingSetups,
   ingredients,
   products,
@@ -843,6 +846,7 @@ export default function GrowingPlaces({
   onOpenLibrary,
   onNavigate,
 }: GrowingPlacesProps) {
+  const [placeView, setPlaceView] = useState<'list' | 'map'>('list');
 
   /* =======================================
      SEARCH / SORT
@@ -2764,7 +2768,13 @@ return (
           SEARCH / FILTER WORKSPACE
       =================================== */}
 
-      <div className="growing-browser-layout">
+      {section === 'places' && <div className="field-actions" role="group" aria-label="Growing Places view">
+        <button type="button" className="field-button" aria-pressed={placeView === 'list'} onClick={() => setPlaceView('list')}>List</button>
+        <button type="button" className="field-button" aria-pressed={placeView === 'map'} onClick={() => setPlaceView('map')}>Map</button>
+      </div>}
+      {section === 'places' && placeView === 'map'
+        ? <GrowingPlaceMap places={gardenPlaces} onUpdate={onUpdatePlace} onOpen={onOpenPlace} />
+        : <div className="growing-browser-layout">
         <aside className="collection-search-panel growing-browser-tools">
           <div className="collection-search-heading growing-browser-tools-heading">
             <div>
@@ -2943,7 +2953,7 @@ return (
 
           {renderResults()}
         </section>
-      </div>
+      </div>}
 
 
     </MultiPageTemplate>

@@ -51,3 +51,37 @@
   gap: 8px;
   margin-top: 16px;
 }
+
+.garden-guide-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.garden-guide-highlights [aria-current='step'] {
+  background: #355440;
+  color: #fffaf0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .garden-guide-sprig {
+    animation: garden-guide-arrive 460ms ease-out both;
+  }
+}
+
+@keyframes garden-guide-arrive {
+  from { opacity: 0; transform: translateY(16px) rotate(-4deg) scale(.94); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+  .garden-guide-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .garden-guide-sprig {
+    max-height: 132px;
+  }
+}

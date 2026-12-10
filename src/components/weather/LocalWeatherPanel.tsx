@@ -4,6 +4,7 @@ import { findWeatherLocations, loadSharedLocalForecast, OPEN_METEO_SOURCE, suppo
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import { BOM_LOCATION_FINDER, BOM_QUEENSLAND_OBSERVATIONS, parseBomWeatherUrl } from '../../utils/bomWeatherLink'
 import { formatWeatherDate, formatWeatherLocalTime } from '../../utils/recordDate'
+import ForecastMetrics from './ForecastMetrics'
 
 interface Props {
   bomUrl?: string
@@ -133,8 +134,10 @@ export default function LocalWeatherPanel({ bomUrl, location, automaticWeatherEr
             {' · '}{value(hour.rainChance, '%')} chance of precipitation</li>)}</ul>
         </details>}
         <h3>Five-day forecast</h3>
-        <ul>{forecast.days.map(day => <li key={day.date}><strong><time dateTime={day.date}>{formatWeatherDate(day.date)}</time></strong> · {value(day.min, '°C')} to {value(day.max, '°C')}
-          {' · '}Precipitation {value(day.rain, 'mm')} · {value(day.rainChance, '%')} chance</li>)}</ul>
+        <ul className="garden-weather-forecast-days">{forecast.days.map(day => <li key={day.date}>
+          <h4><time dateTime={day.date}>{formatWeatherDate(day.date)}</time></h4>
+          <ForecastMetrics day={day} />
+        </li>)}</ul>
         <p>Forecast by <a href={OPEN_METEO_SOURCE} target="_blank" rel="noreferrer">Open-Meteo</a>. Forecasts are separate from saved station readings.</p>
       </>}
     </>}

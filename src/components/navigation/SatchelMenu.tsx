@@ -296,6 +296,11 @@ export default function SatchelMenu({
                               item.page ===
                                 'calendar'
                             ) {
+                              if (item.calendarView === 'sowing-guide') {
+                                window.location.hash = 'sprig-when-to-sow'
+                                handleNavigate('calendar')
+                                return
+                              }
                               if (
                                 item.calendarView ===
                                   'calculator'
@@ -319,11 +324,7 @@ export default function SatchelMenu({
                                * further down the Calendar page.
                                */
 
-                              window.history.replaceState(
-                                null,
-                                '',
-                                `${window.location.pathname}${window.location.search}`,
-                              )
+                              window.location.hash = 'sprig-calendar-home'
 
 
                               handleNavigate(

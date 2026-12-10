@@ -1,3 +1,5 @@
+import SowingGuide from '../components/knowledge/SowingGuide'
+import GardenWeek from '../components/knowledge/GardenWeek'
 import {
   useEffect,
   useMemo,
@@ -11,7 +13,7 @@ import {
   
   import GardenTimingCalculator from '../components/GardenTimingCalculator'
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
-import { useModalDialog } from '../hooks/useModalDialog'
+import FormTemplate from '../components/templates/FormTemplate'
   
   import '../css/calendar.css'
   
@@ -53,6 +55,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
   import type { GardenWeatherReading, HistoricalWeatherDay } from '../types'
 
   interface CalendarProps {
+    onAddPlans: (plans: GardenPlan[]) => void
     gardenData: GardenData
     onOpenWeatherReading: (id: string) => void
     onSaveWeatherReadings: (readings: GardenWeatherReading[]) => void
@@ -849,6 +852,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
   
   function Calendar({
     gardenData,
+    onAddPlans,
     onOpenWeatherReading,
     onSaveWeatherReadings,
     initialDate,
@@ -865,6 +869,38 @@ import { useModalDialog } from '../hooks/useModalDialog'
     onOpenGrowingPlace,
     onOpenGrowingRecipe,
   }: CalendarProps) {
+    const calculatorSectionRef =
+      useRef<HTMLElement | null>(
+        null,
+      )
+    const [fieldView, setFieldView] = useState<'calendar' | 'sow' | 'week'>(() =>
+      window.location.hash.startsWith('#sprig-when-to-sow') ? 'sow' : 'calendar',
+    )
+    const [guideQuery, setGuideQuery] = useState(() => new URLSearchParams(window.location.hash.split('?')[1]).get('plant') ?? '')
+    useEffect(() => {
+      const openGuide = () => {
+        const hash = window.location.hash
+        if (hash === '#sprig-sowing-harvest-calculator') {
+          setFieldView('calendar')
+          requestAnimationFrame(() => {
+            calculatorSectionRef.current?.scrollIntoView({ block: 'start' })
+            window.history.replaceState(null, '', window.location.pathname + window.location.search)
+          })
+          return
+        }
+        if (hash === '#sprig-calendar-home') {
+          setFieldView('calendar')
+        } else if (hash.startsWith('#sprig-when-to-sow')) {
+          setGuideQuery(new URLSearchParams(hash.split('?')[1]).get('plant') ?? '')
+          setFieldView('sow')
+        } else return
+        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+        requestAnimationFrame(() => document.getElementById('sprig-field-views')?.scrollIntoView({ block: 'start' }))
+      }
+      openGuide()
+      window.addEventListener('hashchange', openGuide)
+      return () => window.removeEventListener('hashchange', openGuide)
+    }, [])
     const outlook = useLocalForecast(gardenData.weatherLocation)
     const weatherByDate = useMemo(() => indexWeatherByDate(gardenData.weatherReadings ?? []), [gardenData.weatherReadings])
   
@@ -872,68 +908,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
        CALENDAR DOORWAYS
     ======================================= */
   
-    const calculatorSectionRef =
-      useRef<HTMLElement | null>(
-        null,
-      )
     const dayStoryRef = useRef<HTMLElement>(null)
-  
-  
-    useEffect(
-      () => {
-        if (
-          window.location.hash !==
-          '#sprig-sowing-harvest-calculator'
-        ) {
-          return
-        }
-  
-  
-        /*
-         * Satchel can open Calendar directly at
-         * the existing garden timing calculator.
-         *
-         * Calendar remains the destination.
-         * The calculator remains a tool inside it.
-         */
-  
-        const animationFrame =
-          window.requestAnimationFrame(
-            () => {
-              calculatorSectionRef
-                .current
-                ?.scrollIntoView({
-                  behavior:
-                    'smooth',
-  
-                  block:
-                    'start',
-                })
-  
-  
-              /*
-               * The hash is only a hand-off signal.
-               * Once Calendar has used it, remove it
-               * so an ordinary later visit to Calendar
-               * behaves normally.
-               */
-              window.history.replaceState(
-                null,
-                '',
-                `${window.location.pathname}${window.location.search}`,
-              )
-            },
-          )
-  
-  
-        return () => {
-          window.cancelAnimationFrame(
-            animationFrame,
-          )
-        }
-      },
-      [],
-    )
   
   
     /* =======================================
@@ -1810,10 +1785,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
       )
     }
 
-    const planDialogRef = useModalDialog<HTMLElement>(
-      closePlanComposer,
-      isPlanComposerOpen,
-    )
+
   
   
     function choosePlanKind(
@@ -2165,6 +2137,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
             'planned',
   
           scheduleHistory,
+          referencePlantStoryId: basePlan?.referencePlantStoryId,
   
           results:
             [
@@ -3951,6 +3924,24 @@ import { useModalDialog } from '../hooks/useModalDialog'
     >
 
 
+        <div id="sprig-field-views" className="field-actions" role="group" aria-label="Calendar view">
+          {([['calendar', 'Calendar'], ['sow', 'When to Sow'], ['week', 'Weekly Spread']] as const).map(([view, label]) => (
+            <button type="button" key={view} className="field-button" aria-pressed={fieldView === view} onClick={() => setFieldView(view)}>{label}</button>
+          ))}
+          <button type="button" className="field-button" onClick={() => {
+            setFieldView('calendar')
+            requestAnimationFrame(() => {
+              calculatorSectionRef.current?.scrollIntoView({ block: 'start' })
+              calculatorSectionRef.current?.focus({ preventScroll: true })
+            })
+          }}>Calculator</button>
+        </div>
+        {fieldView === 'sow' && <SowingGuide key={guideQuery} initialQuery={guideQuery} garden={gardenData} onSavePlans={onAddPlans} onOpenPlant={onOpenPlant} />}
+        {fieldView === 'week' && <GardenWeek day={selectedDate} garden={gardenData} items={calendarItems} onSelectDay={showCalendarDate}
+          onOpenPlan={openExistingPlan} onOpenEvent={onOpenJournalEntry} onOpenHarvest={onOpenHarvest}
+          onOpenPlant={onOpenPlant} onOpenPurchase={onOpenPurchase} />}
+
+        <div hidden={fieldView !== 'calendar'}>
         {/* =======================================
             CONTROLS
         ======================================= */}
@@ -4575,6 +4566,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
           }
 
           id="sprig-sowing-harvest-calculator"
+          tabIndex={-1}
 
           className="
             sprig-calendar-tool-section
@@ -4724,9 +4716,10 @@ import { useModalDialog } from '../hooks/useModalDialog'
             PLAN COMPOSER
         ======================================= */}
 
+        </div>
         {isPlanComposerOpen && (
           <div
-            className="sprig-calendar-plan-backdrop"
+            className="form-backdrop"
 
             role="presentation"
 
@@ -4741,16 +4734,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
               }
             }
           >
-            <section
-              ref={planDialogRef}
-              className="sprig-calendar-plan-sheet"
-
-              role="dialog"
-
-              aria-modal="true"
-
-              aria-labelledby="sprig-calendar-plan-title"
-            >
+            <FormTemplate ariaLabelledBy="sprig-calendar-plan-title" onClose={closePlanComposer} className="garden-plan-form">
               {/* =================================
                   HEADING
               ================================= */}
@@ -4761,7 +4745,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
                     Garden Plan
                   </p>
 
-                  <h2 id="sprig-calendar-plan-title">
+                  <h2 id="sprig-calendar-plan-title" className="notebook-page-title">
                     {isEditingPlan
                       ? generatedPlanTitle ||
                         editingPlan?.title ||
@@ -4781,7 +4765,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
                     data-dialog-initial-focus
                     type="button"
 
-                    className="sprig-calendar-plan-close"
+                    className="close-button"
 
                     onClick={
                         closePlanComposer
@@ -6089,7 +6073,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
                   </button>
                 )}
               </div>
-            </section>
+            </FormTemplate>
           </div>
         )}
 
