@@ -236,7 +236,8 @@ export interface GrowingSetup {
 export interface GrowingPlace {
   id: string;
   mapPosition?: { x: number; y: number };
-  layoutMarkers?: { id: string; label: string; kind: 'plant' | 'trellis'; plantId?: string; x: number; y: number }[];
+  layoutMarkers?: { id: string; label: string; kind: 'plant' | 'trellis' | 'building' | 'round' | 'text'; plantId?: string; x: number; y: number; size?: number; color?: string; seedBatch?: boolean }[];
+  layoutStrokes?: { id: string; color: string; points: { x: number; y: number }[] }[];
   physicalMoves?: { id: string; date: string; location: string }[];
   name: string;
   kind: GrowingPlaceKind;

@@ -184,6 +184,24 @@
   background: radial-gradient(ellipse at 30% 30%, #d6bf92, #c7ac82 85%);
 }
 .field-bed p { pointer-events: none; max-width: 24rem; margin: .5rem; }
-.field-bed[data-editing='true'] { cursor: crosshair; }
+.field-bed[data-action] { cursor: crosshair; }
+.field-bed[data-editing='true'] .field-marker { touch-action: none; cursor: grab; }
+.field-building {
+  display: block;
+  aspect-ratio: 3 / 2;
+  border: 2px solid #705034;
+  border-radius: .2rem;
+  background: linear-gradient(180deg, #a97950 48%, #68472d 49%, #a97950 55%);
+}
+.field-round-feature {
+  display: block;
+  aspect-ratio: 1;
+  border: 2px solid #55706b;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 39%, #a8c5c4, #729696 63%, #e0cfac 66%);
+}
+.field-bed[data-action='draw'] { touch-action: none; }
+.field-bed[data-action='draw'] .field-marker { pointer-events: none; }
+.field-drawing { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .field-bed .field-marker { max-width: min(26%, 8rem); }
 .field-bed .field-marker .field-illustration { width: clamp(1.65rem, 4vw, 3rem); }

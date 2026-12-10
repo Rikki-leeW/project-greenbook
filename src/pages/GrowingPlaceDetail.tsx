@@ -23,7 +23,7 @@ import type {
 
 
 interface GrowingPlaceDetailProps {
-  onSaveLayout: (place: GrowingPlace) => void
+  onSaveLayout: (place: GrowingPlace, newStories?: PlantStory[]) => void
   weatherReadings: GardenWeatherReading[]
   onOpenWeatherReading: (id: string) => void
   growingPlace:

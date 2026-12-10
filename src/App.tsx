@@ -3421,9 +3421,11 @@ function App() {
   function handleUpdateGrowingPlace(
     updatedPlace:
       GrowingPlace,
+    newStories: PlantStory[] = [],
   ) {
     const updatedGardenData = {
       ...gardenData,
+      plantStories: [...newStories, ...gardenData.plantStories],
 
       growingPlaces:
         gardenData
