@@ -147,6 +147,20 @@ export default function SowingGuide({ initialQuery = '', garden, onSavePlans, on
     setPlan({ name, kind, storyId })
   }
 
+  const monthlyPicks = !chosen && !query.trim() && <section className="field-crop">
+      <h3>What to plant in {monthNames.format(new Date(2026, months.indexOf(month), 1))}</h3>
+      {climate ? <>
+        <p>Seasonal picks for {climate.toLowerCase()} gardens</p>
+        <div className="field-index">{guide.filter(entry => entry.category === 'Food crops' && windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month))
+          .sort((a, b) => Number(key(b.name) in art) - Number(key(a.name) in art)).slice(0, 8).map(entry =>
+            <button key={entry.name} type="button" className="field-index-entry" onClick={() => setChosen(entry)}>
+              <FieldIllustration tile={art[key(entry.name)] ?? 11} />
+              <span><strong>{entry.name}</strong><small>{entry.windows?.[zoneIndex]}</small></span>
+            </button>)}</div>
+        <button type="button" className="field-button" onClick={() => { setOnlyNow(true); setCategory(''); requestAnimationFrame(() => document.getElementById('sprig-sowing-results')?.scrollIntoView({ block: 'start' })) }}>Browse all in season</button>
+      </> : <p>Choose your Australian growing climate to see what to plant each month.</p>}
+    </section>
+
   return <section className="field-guide" aria-label="When to Sow">
     <header className="field-heading"><div><p className="section-label">Plant encyclopedia</p><h2>When to Sow</h2><p>Find a crop, check its growing window, and make a plan.</p></div><FieldIllustration tile={11} /></header>
     <div className="field-controls">
@@ -161,19 +175,7 @@ export default function SowingGuide({ initialQuery = '', garden, onSavePlans, on
       <label>Plant type<select aria-label="Plant type" value={category} onChange={event => { setCategory(event.target.value); setLimit(18) }}><option value="">All plants</option>{categories.map(label => <option key={label}>{label}</option>)}</select></label>
       <label className="field-check"><input type="checkbox" disabled={!climate} checked={onlyNow} onChange={event => setOnlyNow(event.target.checked)} /> In season this month</label>
     </div>
-    {!chosen && !query.trim() && <section className="field-crop">
-      <h3>What to plant in {monthNames.format(new Date(2026, months.indexOf(month), 1))}</h3>
-      {climate ? <>
-        <p>Seasonal picks for {climate.toLowerCase()} gardens</p>
-        <div className="field-index">{guide.filter(entry => entry.category === 'Food crops' && windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month))
-          .sort((a, b) => Number(key(b.name) in art) - Number(key(a.name) in art)).slice(0, 8).map(entry =>
-            <button key={entry.name} type="button" className="field-index-entry" onClick={() => setChosen(entry)}>
-              <FieldIllustration tile={art[key(entry.name)] ?? 11} />
-              <span><strong>{entry.name}</strong><small>{entry.windows?.[zoneIndex]}</small></span>
-            </button>)}</div>
-        <button type="button" className="field-button" onClick={() => { setOnlyNow(true); setCategory(''); document.getElementById('sprig-sowing-results')?.scrollIntoView({ block: 'start' }) }}>Browse all in season</button>
-      </> : <p>Choose your Australian growing climate to see what to plant each month.</p>}
-    </section>}
+    {!category && monthlyPicks}
     {chosen && <article className="field-crop" id="sprig-chosen-crop">
       <div className="field-heading">
         <div><p className="section-label">{chosen.category}</p><h3>{chosen.name}</h3></div>
@@ -255,5 +257,6 @@ export default function SowingGuide({ initialQuery = '', garden, onSavePlans, on
     {limit < matches.length && <button type="button" className="field-button" onClick={() => setLimit(limit + 36)}>Show more plants</button>}
     {query.trim() && !matches.length && <p>{guide.some(entry => [entry.name, ...entry.aliases].some(name => key(name).includes(key(query))))
       ? 'No results match these filters.' : <>Sprig has no entry for this name yet. <button type="button" className="field-button" onClick={() => begin(query.trim(), 'sow')}>Plan a sowing for {query.trim()}</button></>}</p>}
+    {category && monthlyPicks}
   </section>
 }
