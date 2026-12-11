@@ -324,10 +324,13 @@ function looksLikeGardenData(
     )
 
 
-  return (
-    hasRequiredLegacyShape &&
-    knownCollectionsAreReadable
+  const compost = value.compost
+  const compostCollectionsAreReadable = compost === undefined || (
+    isRecord(compost) &&
+    ['setups', 'batches', 'entries', 'transfers', 'applications'].every(field => Array.isArray(compost[field]))
   )
+
+  return hasRequiredLegacyShape && knownCollectionsAreReadable && compostCollectionsAreReadable
 }
 
 

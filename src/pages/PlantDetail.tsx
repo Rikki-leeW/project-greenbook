@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackToTop } from '../components/layout/GardenPage';
 import WeatherRangeView from '../components/weather/WeatherRangeView';
 import { weatherForPlant } from '../utils/weatherEvidence';
@@ -53,6 +53,7 @@ import {
 ======================================= */
 
 interface PlantDetailProps {
+    compostSection?: ReactNode;
     onOpenObservation: (id: string) => void
     onAddPlan: (plan: GardenPlan) => void;
     onSaveWeatherHistory: (days: import('../types').HistoricalWeatherDay[]) => number;
@@ -386,6 +387,7 @@ function createSafeFileName(value: string): string {
 ======================================= */
 
 export default function PlantDetail({
+    compostSection,
     onOpenObservation,
     onAddPlan,
     plant,
@@ -421,6 +423,7 @@ export default function PlantDetail({
     onSplitPlantStory,
     onStartLineageTrial,
 }: PlantDetailProps) {
+    const compostSectionRef = useRef<HTMLDivElement>(null);
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isVariationOpen, setIsVariationOpen] = useState(false);
     const [isSplitOpen, setIsSplitOpen] = useState(false);
@@ -1814,7 +1817,15 @@ export default function PlantDetail({
                                 ? '🌱 Reopen this story'
                                 : '🍂 Complete story'}
                         </button>
+                        {compostSection && <button type="button" className="secondary-button" onClick={() => {
+                            const panel = compostSectionRef.current?.querySelector('details');
+                            if (!panel) return;
+                            panel.open = true;
+                            panel.querySelector('summary')?.focus({ preventScroll: true });
+                            panel.scrollIntoView({ block: 'start' });
+                        }}>🍂 Compost applications</button>}
                     </section>
+                    {compostSection && <div ref={compostSectionRef}>{compostSection}</div>}
 
                     {/* ONE BEGINNING CARD */}
 

@@ -1,4 +1,5 @@
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
+import { gardenMapHash } from '../components/navigation/appNavigation'
 import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
 
 import sprigWave from '../images/sprig/sprig-wave.png'
@@ -789,6 +790,14 @@ export default function Gate({
             </span>
 
             Harvest
+          </button>
+
+          <button type="button" className="quick-action" onClick={() => {
+            window.location.hash = gardenMapHash
+            onNavigate('growing-places')
+          }}>
+            <span aria-hidden="true">🗺️</span>
+            Map your garden
           </button>
         </section>
 

@@ -3,6 +3,7 @@ import type {
 } from '../../types/navigation'
 
 import {
+  gardenMapHash,
   sprigNavigation,
 } from './appNavigation'
 import { useModalDialog } from '../../hooks/useModalDialog'
@@ -291,6 +292,12 @@ export default function SatchelMenu({
                             /* =======================================
                                CALENDAR DESTINATIONS
                             ======================================= */
+
+                            if (item.openMap) {
+                              window.location.hash = gardenMapHash
+                              handleNavigate('growing-places')
+                              return
+                            }
 
                             if (
                               item.page ===

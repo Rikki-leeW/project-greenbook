@@ -3,6 +3,7 @@ import { readSprigTrialLink } from './utils/sprigTrialAi';
 import {
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
 } from 'react';
 
@@ -38,6 +39,7 @@ import GardenPlaces, {
   type GrowingSetupSection,
 } from './pages/GrowingPlaces';
 
+import Compost, { CompostApplicationForm, CompostHistory } from './pages/Compost';
 import GrowingPlaceDetail from './pages/GrowingPlaceDetail';
 import BackupRestore from './pages/BackupRestore';
 import PlantComparison from './pages/PlantComparison';
@@ -143,6 +145,7 @@ interface SprigKnowledgeRecordDestination {
 
 
 interface SprigJourneyState {
+  compostBatchId: string | null;
   activePage:
     AppPage;
 
@@ -703,6 +706,7 @@ function App() {
         if (readSprigTrialLink()) return 'ask-sprig';
         const destination = new URLSearchParams(window.location.search).get('tourPage');
         switch (destination) {
+          case 'compost':
           case 'calendar':
           case 'growing-places':
           case 'weather':
@@ -718,6 +722,10 @@ function App() {
         }
       },
     );
+
+
+  const [compostBatchId, setCompostBatchId] = useState<string | null>(null);
+  const compostSavePending = useRef(false);
 
 
   /* =======================================
@@ -749,6 +757,8 @@ function App() {
     ) {
       case 'gate':
         return 'Today in the Garden';
+      case 'compost':
+        return 'Compost';
       case 'how-to-use':
         return 'How to use Garden of Mine';
 
@@ -827,6 +837,11 @@ function App() {
 
   function getCurrentJourneyLabel():
     string {
+    if (activePage === 'compost' && compostBatchId) {
+      const batch = gardenData.compost?.batches.find(item => item.id === compostBatchId);
+      const setup = gardenData.compost?.setups.find(item => item.id === batch?.setupId);
+      if (batch && setup) return setup.name + ' · ' + batch.started;
+    }
     if (activePage === 'weather') {
       const reading = gardenData.weatherReadings?.find(item => item.id === selectedWeatherReadingId);
       return reading ? `${reading.sourceName} · ${reading.date}` : 'Garden Weather';
@@ -1275,6 +1290,7 @@ function App() {
     SprigJourneyState {
     return {
       activePage,
+      compostBatchId,
 
       selectedPlantId,
 
@@ -1440,7 +1456,7 @@ function App() {
       SprigJourneyState,
   ) {
     closeTransientNavigationState();
-
+    setCompostBatchId(destination.compostBatchId);
 
     setSelectedPlantId(
       destination
@@ -1603,6 +1619,39 @@ function App() {
      MAIN NAVIGATION
   ======================================= */
 
+  function openCompostBatch(id: string) {
+    if (activePage !== 'compost') handleNavigate('compost');
+    else if (compostBatchId !== id) rememberCurrentJourneyState();
+    setCompostBatchId(id);
+  }
+
+  async function saveCompost(nextGarden: GardenData) {
+    if (compostSavePending.current) return false;
+    compostSavePending.current = true;
+    try {
+      if (!await saveGardenData(nextGarden)) return false;
+      setGardenData(nextGarden);
+      return true;
+    } finally {
+      compostSavePending.current = false;
+    }
+  }
+
+  function compostApplications(target: { plantId?: string; bedId?: string }) {
+    return <details className="compost-panel">
+      <summary>Compost applications</summary>
+      <CompostHistory garden={gardenData} openBatch={openCompostBatch} {...target} />
+      <details><summary>Log compost application</summary>
+        <CompostApplicationForm garden={gardenData} save={saveCompost} {...target} />
+      </details>
+    </details>;
+  }
+
+  function navigateToCompostOverview() {
+    handleNavigate('compost');
+    setCompostBatchId(null);
+  }
+
   function handleNavigate(
     page:
       AppPage,
@@ -1615,6 +1664,7 @@ function App() {
   ) {
     const hasOpenRecord =
       Boolean(
+        (activePage === 'compost' && compostBatchId) ||
         selectedPlantId ||
         selectedEventId ||
         selectedHarvestId ||
@@ -6159,6 +6209,17 @@ function App() {
     );
   }
 
+  if (activePage === 'compost') {
+    return <Compost key={compostBatchId ?? 'overview'} garden={gardenData} save={saveCompost}
+      batchId={compostBatchId} openBatch={openCompostBatch}
+      onNavigate={page => page === 'compost' ? navigateToCompostOverview() : handleNavigate(page)}
+      openPlant={handleOpenPlantRecord} openBed={handleOpenGrowingPlaceRecord}
+      openIngredient={handleOpenIngredientRecord} openReminder={handleOpenCalendarPlanRecord}
+      journeyBackLabel={journeyBackLabel}
+      onBack={() => handleJourneyBack('compost')}
+      onHome={navigateToCompostOverview} />;
+  }
+
   if (activePage === 'how-to-use') {
     return <GettingStarted onNavigate={handleNavigate} />;
   }
@@ -6463,6 +6524,7 @@ function App() {
     return (
       <>
         <GrowingPlaceDetail
+          compostSection={compostApplications({ bedId: selectedGrowingPlace.id })}
           onSaveLayout={handleUpdateGrowingPlace}
           weatherReadings={(gardenData.weatherReadings ?? []).filter(reading => reading.growingPlaceId === selectedGrowingPlace.id)}
           onOpenWeatherReading={handleOpenWeatherReading}
@@ -6671,6 +6733,7 @@ function App() {
     return (
       <>
             <PlantDetail
+          compostSection={compostApplications({ plantId: selectedPlant.id })}
           onOpenObservation={id => handleOpenKnowledgeRelationship('garden-note', id)}
           onAddPlan={handleAddGardenPlan}
           onSaveWeatherHistory={handleSaveWeatherHistory}
@@ -8156,6 +8219,7 @@ if (
     return (
       <>
         <Calendar
+          onOpenCompostBatch={openCompostBatch}
           onAddPlans={handleAddGardenPlans}
           onOpenWeatherReading={handleOpenWeatherReading}
           onSaveWeatherReadings={handleSaveWeatherReadings}

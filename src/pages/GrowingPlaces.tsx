@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -7,6 +8,7 @@ import type {
   CSSProperties,
 } from 'react';
 import GrowingPlaceMap from '../components/knowledge/GrowingPlaceMap'
+import { gardenMapHash } from '../components/navigation/appNavigation'
 import MultiPageTemplate from '../components/templates/MultiPageTemplate'
 import type {
   GardenProduct,
@@ -846,7 +848,18 @@ export default function GrowingPlaces({
   onOpenLibrary,
   onNavigate,
 }: GrowingPlacesProps) {
-  const [placeView, setPlaceView] = useState<'list' | 'map'>('list');
+  const [placeView, setPlaceView] = useState<'list' | 'map'>(() => window.location.hash === gardenMapHash ? 'map' : 'list');
+  useEffect(() => {
+    function openMap() {
+      if (window.location.hash !== gardenMapHash) return;
+      if (section !== 'places') onSectionChange('places');
+      setPlaceView('map');
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    openMap();
+    window.addEventListener('hashchange', openMap);
+    return () => window.removeEventListener('hashchange', openMap);
+  }, [section, onSectionChange]);
 
   /* =======================================
      SEARCH / SORT

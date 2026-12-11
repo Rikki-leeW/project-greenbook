@@ -4,6 +4,7 @@ import { BackToTop } from '../components/layout/GardenPage'
 import type {
   CSSProperties,
 } from 'react'
+import type { ReactNode } from 'react'
 import DetailPageTemplate from '../components/templates/DetailPageTemplate'
 import WeatherRangeView from '../components/weather/WeatherRangeView'
 import { localWeatherDate } from '../utils/weatherReadings'
@@ -23,6 +24,7 @@ import type {
 
 
 interface GrowingPlaceDetailProps {
+  compostSection?: ReactNode;
   onSaveLayout: (place: GrowingPlace, newStories?: PlantStory[]) => void
   weatherReadings: GardenWeatherReading[]
   onOpenWeatherReading: (id: string) => void
@@ -309,6 +311,7 @@ function DetailRow({
 ======================================= */
 
 export default function GrowingPlaceDetail({
+  compostSection,
   onSaveLayout,
   growingPlace,
   weatherReadings,
@@ -606,6 +609,7 @@ export default function GrowingPlaceDetail({
 
 
         <GrowingPlaceLayout key={growingPlace.id} place={growingPlace} plants={plantsHere} onSave={onSaveLayout} onOpenPlant={onOpenPlant} />
+        {compostSection}
         <PlaceMoveHistory place={growingPlace} />
         <WeatherRangeView label="View weather assigned to this Growing Place" readings={weatherReadings}
           start={shiftWeatherDate(localWeatherDate(), -30)} end={localWeatherDate()}

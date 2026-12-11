@@ -180,7 +180,13 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
     <div className="field-heading"><div><p className="section-label">Inside {place.name}</p><h3>Planting layout</h3></div></div>
     <div className="field-actions">
       {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" aria-pressed={editing} onClick={() => { setEditing(!editing); setAction(undefined); setGrouping(false); setGroupIds([]) }}>{editing ? 'Done editing' : 'Edit layout'}</button>}
-      {!editing && !boundaryDraft && !spreadDraft && <button type="button" className="field-button" onClick={() => setBoundaryDraft(place.layoutBoundary ?? { shape: 'rectangle' })}>Edit boundary</button>}
+      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" onClick={() => {
+        setEditing(false)
+        setAction(undefined)
+        setGrouping(false)
+        setGroupIds([])
+        setBoundaryDraft(place.layoutBoundary ?? { shape: 'rectangle' })
+      }}>Edit boundary</button>}
       <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
       {editing && !spreadDraft && <button type="button" className="field-button" disabled={!undo} onClick={() => {
         if (!undo) return

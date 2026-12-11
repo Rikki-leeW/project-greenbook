@@ -15,6 +15,8 @@ export type SprigLibraryView =
   | 'products'
 
 
+export const gardenMapHash = '#sprig-garden-map'
+
 export type SprigCalendarView =
   | 'sowing-guide'
   | 'calculator'
@@ -48,6 +50,7 @@ export interface SprigNavigationItem {
    * Calendar remains the real destination.
    */
   calendarView?: SprigCalendarView
+  openMap?: boolean
 
   note?: string
 }
@@ -105,7 +108,8 @@ export const sprigNavigation:
     {
       id: 'search',
       title: 'Search',
-      items: [{
+      items: [
+        {
         id: 'search-sprig',
         label: 'Search Garden of Mine',
         icon: '🔎',
@@ -117,11 +121,21 @@ export const sprigNavigation:
 
 
     {
+      id: 'start-here',
+      title: 'Start here',
+      items: [
+        { id: 'garden-map', label: 'Map', icon: '🗺️', status: 'live', page: 'growing-places', openMap: true, note: 'Lay out beds, orchards and patches, and add several plants or a whole block at once' },
+        { id: 'today-in-the-garden', label: 'Today in the Garden', icon: '🌿', status: 'live', page: 'gate', note: 'Your garden overview and quick actions' },
+        { id: 'help', label: 'How to use Garden of Mine', icon: '🌿', status: 'live', page: 'how-to-use', note: 'Take a first tour with Sprig' },
+      ],
+    },
+
+    {
       id:
         'garden-of-mine',
 
       title:
-        'Garden of Mine',
+        'Plants and growing spaces',
 
       items: [
         {
@@ -146,7 +160,7 @@ export const sprigNavigation:
             'growing',
 
           label:
-            'Growing',
+            'Growing Places & Setups',
 
           icon:
             '🪴',
@@ -158,7 +172,7 @@ export const sprigNavigation:
             'growing-places',
 
           note:
-            'Where the garden grows and what it grows in',
+            'Manage beds, pots and growing setups',
         },
 
         {
@@ -208,53 +222,14 @@ export const sprigNavigation:
 
 
     {
-      id: 'sprig',
-      title: 'Sprig',
-      items: [
-        {
-          id: 'ask-sprig',
-          label: 'Ask Sprig',
-          icon: '🌿',
-          status: 'live',
-          page: 'ask-sprig',
-          note: 'Look back through your garden or ask for help with plants, pests and disease',
-        },
-        {
-          id: 'sprig-smart',
-          label: 'What Sprig Has Noticed',
-          icon: '🌱',
-          status: 'live',
-          page: 'sprig-smart',
-          note: 'Patterns, comparisons and useful things Sprig is beginning to notice from your own garden records',
-        },
-        {
-          id: 'investigations',
-          label: 'Sprig Investigations',
-          icon: '🔎',
-          status: 'live',
-          page: 'investigations',
-          note: 'Gather evidence and follow a garden question over time',
-        },
-        {
-          id: 'garden-imports',
-          label: 'Garden Imports',
-          icon: '📥',
-          status: 'live',
-          page: 'garden-imports',
-          note: 'Review pasted conversations and phone photos before saving them to your garden',
-        },
-      ],
-    },
-
-
-    {
       id:
         'garden-record',
 
       title:
-        'Garden Record',
+        'Garden records',
 
       items: [
+        { id: 'compost', label: 'Compost', icon: '🍂', status: 'live', page: 'compost' },
         {
           id:
             'garden-journal',
@@ -318,6 +293,13 @@ export const sprigNavigation:
           note: 'Record weather and local growing conditions',
         },
 
+      ],
+    },
+
+    {
+      id: 'planning-tools',
+      title: 'Planning tools',
+      items: [
         {
           id:
             'calendar-planning',
@@ -369,6 +351,46 @@ export const sprigNavigation:
 
           note:
             'Do the garden maths: work forwards or backwards from sowing, planting and harvest dates',
+        },
+      ],
+    },
+
+
+    {
+      id: 'sprig',
+      title: 'Sprig',
+      items: [
+        {
+          id: 'ask-sprig',
+          label: 'Ask Sprig',
+          icon: '🌿',
+          status: 'live',
+          page: 'ask-sprig',
+          note: 'Look back through your garden or ask for help with plants, pests and disease',
+        },
+        {
+          id: 'sprig-smart',
+          label: 'What Sprig Has Noticed',
+          icon: '🌱',
+          status: 'live',
+          page: 'sprig-smart',
+          note: 'Patterns, comparisons and useful things Sprig is beginning to notice from your own garden records',
+        },
+        {
+          id: 'investigations',
+          label: 'Sprig Investigations',
+          icon: '🔎',
+          status: 'live',
+          page: 'investigations',
+          note: 'Gather evidence and follow a garden question over time',
+        },
+        {
+          id: 'garden-imports',
+          label: 'Garden Imports',
+          icon: '📥',
+          status: 'live',
+          page: 'garden-imports',
+          note: 'Review pasted conversations and phone photos before saving them to your garden',
         },
       ],
     },
@@ -573,21 +595,9 @@ export const sprigNavigation:
       items: [
         { id: 'backup-restore', label: 'Backup & Restore', icon: '💾', status: 'live', page: 'backup', note: 'Keep a safe portable copy of your whole Sprig garden' },
         { id: 'settings', label: 'Settings', icon: '⚙️', status: 'coming-later' },
-        { id: 'help', label: 'How to use Garden of Mine', icon: '🌿', status: 'live', page: 'how-to-use', note: 'Take a first tour with Sprig' },
       ],
     },
 
 
-    {
-      id: 'today',
-      title: 'Today',
-      items: [{
-        id: 'today-in-the-garden',
-        label: 'Today in the Garden',
-        icon: '🌿',
-        status: 'live',
-        page: 'gate',
-        note: 'Home and garden overview',
-      }],
-    }
+
   ]

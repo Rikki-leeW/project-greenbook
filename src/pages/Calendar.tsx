@@ -55,6 +55,7 @@ import FormTemplate from '../components/templates/FormTemplate'
   import type { GardenWeatherReading, HistoricalWeatherDay } from '../types'
 
   interface CalendarProps {
+    onOpenCompostBatch?: (id: string) => void
     onAddPlans: (plans: GardenPlan[]) => void
     gardenData: GardenData
     onOpenWeatherReading: (id: string) => void
@@ -862,6 +863,7 @@ import FormTemplate from '../components/templates/FormTemplate'
     onUpdatePlan,
     onRecordPlan,
     onNavigate,
+    onOpenCompostBatch,
     onOpenPlant,
     onOpenJournalEntry,
     onOpenHarvest,
@@ -4790,6 +4792,11 @@ import FormTemplate from '../components/templates/FormTemplate'
               {/* =================================
                   STATUS + REALITY
               ================================= */}
+
+              {editingPlan && gardenData.compost?.batches.some(batch => editingPlan.id === 'compost-' + batch.id) &&
+                <button className="secondary-button" type="button" onClick={() => onOpenCompostBatch?.(editingPlan.id.slice('compost-'.length))}>
+                  Open compost batch
+                </button>}
 
               {editingPlan && (
                 <div className="sprig-calendar-empty-card">

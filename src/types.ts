@@ -1365,6 +1365,7 @@ export interface HistoricalWeatherDay {
 }
 
 export interface GardenData {
+  compost?: import('./types/compost').CompostRecords;
   sprigInsightHistory?: Record<string, {
     insight: import('./utils/sprigInsights').SprigInsight;
     status: 'acknowledged' | 'put-aside';

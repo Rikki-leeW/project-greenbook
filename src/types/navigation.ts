@@ -7,6 +7,7 @@ export type AppPage =
   | 'journal'
   | 'harvest'
   | 'calendar'
+  | 'compost'
   | 'search'
   | 'garden-notes'
   | 'garden-almanac'
