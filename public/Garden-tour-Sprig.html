@@ -197,7 +197,7 @@ function playback(){
   }
   pause.hidden=motion.matches || nextTip.hidden;
   pause.textContent='Pause';
-  if(!motion.matches)timer=setInterval(advance,3250);
+  if(!motion.matches)timer=setInterval(advance,6500);
 }
 function render(){
   stop();caption.hidden=true;nextTip.hidden=true;beat=0;sceneFrame=0;content.replaceChildren();explanation.replaceChildren();updateLink();
