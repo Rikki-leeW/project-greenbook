@@ -720,7 +720,7 @@ export default function Gate({
       className="gate-page sprig-today-page"
       headerClassName="sprig-today-header"
       eyebrow="Garden of Mine"
-      title={`${getGreeting()}, Rikki.`}
+      title={getGreeting()}
       showBackToTop={false}
       headerActions={
         <button
