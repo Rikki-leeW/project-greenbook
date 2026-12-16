@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GardenData } from '../types'
 import {
-  commitGardenSync, createGardenLinkCode, fetchLinkedGarden, gardenHasLocalData,
+  commitGardenSync, createGardenLinkCode, describeGardenSyncSnapshot, fetchLinkedGarden, gardenHasLocalData,
   gardenSyncEnabled, gardenSyncFingerprint, matchesGardenSyncBaseline, sendLinkedGarden,
 } from '../services/gardenSync'
 import { sprigDatabase, type SprigGardenLink } from '../services/sprigDatabase'
@@ -74,11 +74,11 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     const displayed = latest.current
     if (!snapshot || !current) throw new Error('The saved garden is still loading. Try again in a moment.')
     const displayedFingerprint = await gardenSyncFingerprint(displayed)
-    const fingerprint = await gardenSyncFingerprint(current)
+    const { fingerprint, partCount } = await describeGardenSyncSnapshot(current)
     if (displayed !== latest.current || displayedFingerprint !== fingerprint) {
       throw new Error('This tab and the saved garden differ. Reopen the app before syncing.')
     }
-    return { current, displayed, updatedAt: snapshot.updatedAt, fingerprint }
+    return { current, displayed, updatedAt: snapshot.updatedAt, fingerprint, partCount }
   }
 
   async function reconcile() {
@@ -159,21 +159,35 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     setStatus(preparing)
     if (await sprigDatabase.gardenLinks.get('link')) throw new Error('This app already has a linked garden.')
     if (!navigator.onLine) throw new Error('Connect to the internet to link this garden. Your records are still here.')
-    const { current, displayed, updatedAt, fingerprint } = await savedGarden()
+    const { current, displayed, updatedAt, fingerprint, partCount } = await savedGarden()
     const code = mode === 'start' ? pendingCode() : enteredCode.trim()
     let revision: string
     let incoming: GardenData | undefined
     let nextFingerprint = fingerprint
     if (mode === 'start') {
-      setStatus('Sending your garden…')
-      const created = await sendLinkedGarden(code, '"0"', current, fingerprint, enteredCode.trim(),
-        count => setStatus(`Sending your garden… ${count} part${count === 1 ? '' : 's'} sent.`))
-      if (created) revision = created
-      else {
-        const recovered = await fetchLinkedGarden(code)
-        if (!recovered) throw new Error('Couldn’t finish linking the garden. Please try again.')
-        revision = recovered.revision
-        nextFingerprint = await gardenSyncFingerprint(recovered.garden)
+      const sentLabel = (count: number) => `${count} of ${partCount} ${partCount === 1 ? 'part' : 'parts'} sent.`
+      let sent = 0
+      setStatus(`Sending your garden… ${sentLabel(sent)}`)
+      try {
+        const created = await sendLinkedGarden(code, '"0"', current, fingerprint, enteredCode.trim(), count => {
+          sent = count
+          setStatus(`${count === partCount ? 'Finishing sync…' : 'Sending your garden…'} ${sentLabel(count)}`)
+        }, ({ stage, part }) => {
+          setStatus(`${stage === 'finish' ? 'Retrying the final sync step…' : `Retrying part ${part}…`} ${sentLabel(sent)}`)
+        })
+        if (created) revision = created
+        else {
+          const recovered = await fetchLinkedGarden(code)
+          if (!recovered) throw new Error('Couldn’t finish linking the garden. Please try again.')
+          revision = recovered.revision
+          nextFingerprint = await gardenSyncFingerprint(recovered.garden)
+        }
+      } catch (error) {
+        if (!sent) throw error
+        const detail = error instanceof Error && !(error instanceof TypeError)
+          ? error.message : 'Garden sync is unavailable. Your local copy is still here.'
+        const stage = sent === partCount ? 'Sync didn’t finish.' : 'Upload stopped.'
+        throw new Error(`${stage} ${sentLabel(sent)} ${detail}`, { cause: error })
       }
     } else {
       const remote = await fetchLinkedGarden(code)

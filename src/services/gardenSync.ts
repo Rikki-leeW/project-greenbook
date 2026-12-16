@@ -47,13 +47,16 @@ async function fingerprintBytes(bytes: Uint8Array<ArrayBuffer>) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
 }
 
-export async function gardenSyncFingerprint(garden: GardenData) {
+export async function describeGardenSyncSnapshot(garden: GardenData) {
   const parts: string[] = []
   for (const bytes of gardenParts(garden)) {
     if (parts.length >= gardenPartLimit) throw new Error('This garden exceeds the 256 MB sync limit. Your garden is still saved on this device.')
     parts.push(await fingerprintBytes(bytes))
   }
-  return 'v2:' + await fingerprintBytes(encode.encode(parts.join('')))
+  return { fingerprint: 'v2:' + await fingerprintBytes(encode.encode(parts.join(''))), partCount: parts.length }
+}
+export async function gardenSyncFingerprint(garden: GardenData) {
+  return (await describeGardenSyncSnapshot(garden)).fingerprint
 }
 
 export async function matchesGardenSyncBaseline(garden: GardenData, fingerprint: string, baseline: string) {
@@ -122,9 +125,33 @@ export async function fetchLinkedGarden(code: string, revision?: string) {
   }
 }
 
+type UploadRetry = { stage: 'part' | 'finish'; part: number; nextAttempt: number }
+
+function retryableUploadStatus(status: number) {
+  return status === 408 || status === 429 || [500, 502, 503, 504, 520, 521, 522, 523, 524].includes(status)
+}
+
+async function sendUploadRequest(
+  url: URL, init: RequestInit, onRetry: (nextAttempt: number) => void,
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) })
+      if (!retryableUploadStatus(response.status) || attempt === 3) return response
+      await response.body?.cancel().catch(() => {})
+    } catch (error) {
+      const retryable = error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError')
+      if (!retryable || attempt === 3) throw error
+    }
+    onRetry(attempt + 1)
+    await new Promise(resolve => setTimeout(resolve, 1_000 * 2 ** (attempt - 1)))
+  }
+}
+
 export async function sendLinkedGarden(
   code: string, revision: string, garden: GardenData, fingerprint: string, pilotCode?: string,
   onProgress?: (partsSent: number) => void,
+  onRetry?: (retry: UploadRetry) => void,
 ) {
   const { authorization, key } = await credentials(code)
   const uploadHash = await fingerprintBytes(encode.encode(revision + fingerprint))
@@ -149,16 +176,16 @@ export async function sendLinkedGarden(
     const encrypted = await crypto.subtle.encrypt({
       name: 'AES-GCM', iv, additionalData: partContext(target, index),
     }, key, bytes)
-    const part = await fetch(gardenUrl({ upload, part: String(index) }), {
-      method: 'PUT', headers, body: new Blob([iv, encrypted]), redirect: 'error', signal: AbortSignal.timeout(60_000),
-    })
+    const part = await sendUploadRequest(gardenUrl({ upload, part: String(index) }), {
+      method: 'PUT', headers, body: new Blob([iv, encrypted]), redirect: 'error',
+    }, nextAttempt => onRetry?.({ stage: 'part', part: index + 1, nextAttempt }))
     if (!accepted(part)) return null
     index++
     onProgress?.(index)
   }
-  const committed = await fetch(gardenUrl({ upload, count: String(index) }), {
-    method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(60_000),
-  })
+  const committed = await sendUploadRequest(gardenUrl({ upload, count: String(index) }), {
+    method: 'POST', headers, redirect: 'error',
+  }, nextAttempt => onRetry?.({ stage: 'finish', part: index, nextAttempt }))
   return accepted(committed) ? responseRevision(committed) : null
 }
 
