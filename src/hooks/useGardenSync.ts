@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GardenData } from '../types'
+import { downloadGardenBackup } from '../services/backup'
 import {
   commitGardenSync, createGardenLinkCode, describeGardenSyncSnapshot, fetchLinkedGarden, gardenHasLocalData,
   gardenSyncEnabled, gardenSyncFingerprint, matchesGardenSyncBaseline, sendLinkedGarden,
@@ -10,6 +11,17 @@ import { waitForPendingGardenSaves } from '../services/storage'
 const setupMessageKey = 'sprig-sync-setup-message'
 const setupCodeKey = 'sprig-sync-pending-code'
 const preparing = 'Preparing your garden…'
+
+type JoinConflict = {
+  code: string
+  revision: string
+  incoming: GardenData
+  incomingFingerprint: string
+  local: GardenData
+  localUpdatedAt: string
+  localFingerprint: string
+  backupRequested: boolean
+}
 const interrupted = 'Linking stopped when the app reopened. Your garden is still here. Try starting the link again.'
 
 function rememberSetup(message: string) {
@@ -45,6 +57,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
   const [link, setLink] = useState<SprigGardenLink>()
   const [status, setStatus] = useState(previousSetup)
   const [busy, setBusy] = useState(false)
+  const [joinConflict, setJoinConflict] = useState<JoinConflict>()
   useLayoutEffect(() => { latest.current = garden }, [garden])
 
   async function run(task: () => Promise<void>, interactive = false, setup = false) {
@@ -196,7 +209,13 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       nextFingerprint = await gardenSyncFingerprint(remote.garden)
       if (nextFingerprint !== fingerprint) {
         if (gardenHasLocalData(current)) {
-          throw new Error('This app already has a different garden. Both copies were kept. Use a fresh browser profile to join.')
+          setJoinConflict({
+            code, revision, incoming: remote.garden, incomingFingerprint: nextFingerprint,
+            local: current, localUpdatedAt: updatedAt, localFingerprint: fingerprint, backupRequested: false,
+          })
+          rememberSetup('')
+          setStatus('')
+          return
         }
         incoming = remote.garden
       }
@@ -215,9 +234,65 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     setStatus('Garden linked on this device.')
   }, true, true)
 
+  function keepBrowserGarden() {
+    if (active.current) return
+    setJoinConflict(undefined)
+    rememberSetup('')
+    setStatus('Kept this browser’s garden. Nothing was replaced.')
+  }
+
+  function backupBrowserGarden() {
+    if (active.current || !joinConflict) return
+    try {
+      downloadGardenBackup(joinConflict.local)
+      setJoinConflict({ ...joinConflict, backupRequested: true })
+      setStatus('Check that your backup finished downloading before replacing this garden.')
+    } catch {
+      setStatus('The backup could not be downloaded. No garden was replaced.')
+    }
+  }
+
+  function replaceBrowserGarden() {
+    if (active.current || !joinConflict?.backupRequested) return
+    if (!window.confirm('Replace this browser’s garden with the linked garden? This replaces the garden on this browser only. Check that your backup saved before continuing.')) return
+    const conflict = joinConflict
+    void run(async () => {
+      setStatus('Checking both gardens before replacing…')
+      if (await sprigDatabase.gardenLinks.get('link')) {
+        setJoinConflict(undefined)
+        throw new Error('This browser was already linked in another tab. No garden was replaced.')
+      }
+      const { displayed, updatedAt, fingerprint } = await savedGarden()
+      if (updatedAt !== conflict.localUpdatedAt || fingerprint !== conflict.localFingerprint) {
+        setJoinConflict(undefined)
+        throw new Error('This browser’s garden changed. Join again to review it. No garden was replaced.')
+      }
+      if (await fetchLinkedGarden(conflict.code, conflict.revision)) {
+        setJoinConflict(undefined)
+        throw new Error('The linked garden changed while you were reviewing it. Join again to get its latest copy. No garden was replaced.')
+      }
+      const next: SprigGardenLink = {
+        id: 'link', code: conflict.code, revision: conflict.revision,
+        fingerprint: conflict.incomingFingerprint, syncedAt: new Date().toISOString(),
+      }
+      if (latest.current !== displayed || !await commitGardenSync(updatedAt, undefined, next, conflict.incoming)) {
+        setJoinConflict(undefined)
+        throw new Error('This browser’s garden changed during linking. Join again to review it. No garden was replaced.')
+      }
+      latest.current = conflict.incoming
+      applyGarden(conflict.incoming)
+      setLink(next)
+      setJoinConflict(undefined)
+      rememberSetup('')
+      setStatus('Linked garden loaded in this browser.')
+    }, true, true)
+  }
+
   return {
     enabled: gardenSyncEnabled,
     link, status, busy, connect,
+    joinConflict: joinConflict ? { backupRequested: joinConflict.backupRequested } : undefined,
+    keepBrowserGarden, backupBrowserGarden, replaceBrowserGarden,
     syncNow: () => run(reconcile, true),
     disconnect: () => run(async () => {
       await sprigDatabase.gardenLinks.delete('link')

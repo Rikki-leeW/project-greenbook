@@ -50,7 +50,15 @@ export default function GardenSyncPanel({
         }}>Copy garden link code</button></div>
         <p role="status">{copyNotice}</p>
       </div>}
-    </> : <>
+    </> : sync.joinConflict ? <div className="garden-imports-fields" role="region" aria-labelledby="garden-sync-conflict-title">
+      <h3 id="garden-sync-conflict-title">This browser already has a different garden</h3>
+      <p>Nothing has been replaced. You can keep this browser’s garden, or back it up and replace it with the linked garden. Replacing it here won’t change the garden on your other device.</p>
+      <div className="garden-imports-actions">
+        <button type="button" className="secondary-button" disabled={sync.busy} onClick={sync.keepBrowserGarden}>Keep this browser’s garden</button>
+        <button type="button" className="secondary-button" disabled={sync.busy} onClick={sync.backupBrowserGarden}>Download a backup</button>
+        {sync.joinConflict.backupRequested && <button type="button" className="secondary-button" disabled={sync.busy} onClick={sync.replaceBrowserGarden}>Replace this browser’s garden</button>}
+      </div>
+    </div> : <>
       <form className="garden-imports-fields" onSubmit={event => {
         event.preventDefault()
         const code = String(new FormData(event.currentTarget).get('pilotCode') ?? '')
@@ -67,7 +75,7 @@ export default function GardenSyncPanel({
         void sync.connect('join', code)
       }}>
         <h3>Join from your other device</h3>
-        <p>Use a device with an empty copy of the pilot or a matching garden.</p>
+        <p>If this browser already has a different garden, you’ll get a choice before anything is replaced.</p>
         <label>Garden link code
           <input name="linkCode" autoComplete="off" autoCapitalize="none" spellCheck={false} required
             pattern="gom1-[0-9a-fA-F]{64}" title="Use the full garden link code beginning with gom1-."
