@@ -1,5 +1,5 @@
 import type { GardenData } from '../types'
-import { createGardenBackup, parseGardenBackup } from './backup'
+import { parseGardenBackup, type SprigGardenBackup } from './backup'
 import { sprigDatabase, writeGardenToDatabase, type SprigGardenLink } from './sprigDatabase'
 import { normalizeGardenData } from './storage'
 
@@ -7,6 +7,23 @@ export const gardenSyncEnabled = Boolean(import.meta.env.VITE_GARDEN_SYNC_ENDPOI
 const endpoint = import.meta.env.VITE_GARDEN_SYNC_ENDPOINT
 const maxBytes = 48 * 1024 * 1024
 const encode = new TextEncoder()
+
+function checkGardenSize(garden: GardenData) {
+  // Every string takes at least its UTF-16 length in a JSON upload. Reject
+  // oversized gardens before making several copies of embedded photos.
+  const pending: unknown[] = [garden]
+  let minimumBytes = 0
+  while (pending.length) {
+    const value = pending.pop()
+    if (typeof value === 'string') minimumBytes += value.length + 2
+    else if (value && typeof value === 'object') {
+      for (const child of Object.values(value)) pending.push(child)
+    }
+    if (minimumBytes + 28 > maxBytes) throw new Error(
+      'This garden exceeds the 48 MB sync pilot limit. Your garden is still saved on this device.',
+    )
+  }
+}
 
 function hex(bytes: Uint8Array) {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
@@ -27,6 +44,7 @@ async function credentials(code: string) {
 }
 
 export function gardenSyncContent(garden: GardenData) {
+  checkGardenSize(garden)
   return JSON.stringify(normalizeGardenData(garden), (_, value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value
     return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
@@ -68,9 +86,12 @@ export async function fetchLinkedGarden(code: string, revision?: string) {
   }
 }
 
-export async function sendLinkedGarden(code: string, revision: string, garden: GardenData, pilotCode?: string) {
+export async function sendLinkedGarden(code: string, revision: string, content: string, pilotCode?: string) {
   const { authorization, key } = await credentials(code)
-  const plain = encode.encode(JSON.stringify(createGardenBackup(garden)))
+  const metadata: Omit<SprigGardenBackup, 'gardenData'> = {
+    backupFormat: 'sprig-garden-backup', backupVersion: 1, createdAt: new Date().toISOString(),
+  }
+  const plain = encode.encode(JSON.stringify(metadata).slice(0, -1) + ',"gardenData":' + content + '}')
   const iv = crypto.getRandomValues(new Uint8Array(12))
   if (plain.byteLength + 28 > maxBytes) throw new Error('This garden exceeds the 48 MB sync pilot limit. Its local copy is still here.')
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain)

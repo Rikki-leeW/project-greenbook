@@ -54,7 +54,7 @@ export default function GardenSyncPanel({
         <h3>Start on the device with your garden</h3>
         <p>Enter the pilot code here. This creates a garden link code for your other device.</p>
         <label>Pilot code<input type="password" name="pilotCode" autoComplete="off" required /></label>
-        <div><button className="secondary-button" disabled={sync.busy}>Start a linked garden</button></div>
+        <div><button type="submit" className="secondary-button" disabled={sync.busy}>Start a linked garden</button></div>
       </form>
       <form className="garden-imports-fields" onSubmit={event => {
         event.preventDefault()
@@ -71,6 +71,6 @@ export default function GardenSyncPanel({
         <div><button className="secondary-button" disabled={sync.busy}>Join a linked garden</button></div>
       </form>
     </>}
-    <p role="status">{sync.busy ? 'Checking garden sync…' : sync.status}</p>
+    <p role="status">{sync.status || (sync.busy ? 'Checking garden sync…' : '')}</p>
   </section>
 }
