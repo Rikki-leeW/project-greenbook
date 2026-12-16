@@ -2,6 +2,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ReactNode,
 } from 'react'
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
 import {
@@ -21,6 +22,8 @@ import type {
 
 interface BackupRestoreProps {
   gardenData: GardenData
+  syncPanel: ReactNode
+  isGardenLinked: boolean
 
   onRestoreGarden: (
     gardenData: GardenData,
@@ -71,6 +74,8 @@ function formatBackupDate(
 
 export default function BackupRestore({
   gardenData,
+  syncPanel,
+  isGardenLinked,
   onRestoreGarden,
   onNavigate,
 }: BackupRestoreProps) {
@@ -200,6 +205,10 @@ export default function BackupRestore({
   ======================================= */
 
   function handleRestoreGarden() {
+    if (isGardenLinked) {
+      setBackupError('Unlink this device before restoring a backup into it.')
+      return
+    }
     if (
       !selectedBackup
     ) {
@@ -269,6 +278,7 @@ export default function BackupRestore({
       </>
       }
     >
+      {syncPanel}
 
 
         <section className="library-grid">

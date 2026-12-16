@@ -40,6 +40,13 @@ export interface SprigGardenSnapshot {
     string
 }
 
+export interface SprigGardenLink {
+  id: 'link'
+  code: string
+  revision: string
+  fingerprint: string
+  syncedAt: string
+}
 
 /* =======================================
    STORAGE INFORMATION
@@ -65,6 +72,7 @@ export interface SprigStorageInformation {
 ======================================= */
 
 class SprigDatabase extends Dexie {
+  gardenLinks!: Table<SprigGardenLink, string>
 
   gardenSnapshots!:
     Table<
@@ -98,6 +106,7 @@ class SprigDatabase extends Dexie {
       gardenSnapshots:
         'id, updatedAt',
     })
+    this.version(2).stores({ gardenLinks: 'id' })
   }
 }
 

@@ -1,0 +1,20 @@
+name = "garden-of-mine-sync"
+main = "worker.mjs"
+compatibility_date = "2026-12-04"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../dist"
+run_worker_first = ["/garden"]
+
+[vars]
+GARDEN_SYNC_ORIGINS = "https://garden-of-mine-sync.jonoandrikki.workers.dev,https://rikki-leew.github.io,http://localhost:5173,http://127.0.0.1:5198"
+
+[[durable_objects.bindings]]
+name = "GARDENS"
+class_name = "LinkedGarden"
+
+[[migrations]]
+tag = "garden-sync-v1"
+new_sqlite_classes = ["LinkedGarden"]

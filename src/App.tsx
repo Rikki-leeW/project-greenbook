@@ -42,6 +42,8 @@ import GardenPlaces, {
 import Compost, { CompostApplicationForm, CompostHistory } from './pages/Compost';
 import GrowingPlaceDetail from './pages/GrowingPlaceDetail';
 import BackupRestore from './pages/BackupRestore';
+import GardenSyncPanel from './components/navigation/GardenSyncPanel';
+import useGardenSync from './hooks/useGardenSync';
 import PlantComparison from './pages/PlantComparison';
 import Comparisons from './pages/Comparisons';
 import Calendar from './pages/Calendar';
@@ -234,6 +236,8 @@ function App() {
     >(
       null,
     );
+
+  const gardenSync = useGardenSync(gardenData, isGardenDatabaseReady && !gardenDatabaseError, setGardenData);
 
   const [automaticWeatherError, setAutomaticWeatherError] = useState(false);
   const automaticWeatherLocation = gardenData.weatherLocation;
@@ -8767,6 +8771,8 @@ if (
   ) {
     return (
       <BackupRestore
+        syncPanel={<GardenSyncPanel sync={gardenSync} />}
+        isGardenLinked={Boolean(gardenSync.link)}
         gardenData={
           gardenData
         }

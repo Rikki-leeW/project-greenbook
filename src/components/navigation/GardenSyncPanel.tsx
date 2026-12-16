@@ -1,0 +1,76 @@
+import { useState } from 'react'
+import type useGardenSync from '../../hooks/useGardenSync'
+
+export default function GardenSyncPanel({
+  sync,
+}: {
+  sync: ReturnType<typeof useGardenSync>
+}) {
+  const [showCode, setShowCode] = useState(false)
+  const [copyNotice, setCopyNotice] = useState('')
+  const link = sync.link
+  if (!sync.enabled) return <section className="garden-imports-paper" aria-labelledby="garden-sync-title">
+    <h2 id="garden-sync-title">Link phone and computer</h2>
+    <p>Linking is available in the sync pilot. To try it with this garden, save a backup here and open that backup in the pilot app first.</p>
+    <a className="secondary-button" href="https://garden-of-mine-sync.jonoandrikki.workers.dev/" target="_blank" rel="noreferrer">Open the sync pilot</a>
+  </section>
+
+  return <section className="garden-imports-paper" aria-labelledby="garden-sync-title">
+    <h2 id="garden-sync-title">Link phone and computer</h2>
+    <p>Sync pilot for garden records and photos. Keep using this app offline and reconnect to sync.</p>
+    {link ? <>
+      <p>Linked on this device. Last sync {new Date(link.syncedAt).toLocaleString('en-AU')}.</p>
+      <div className="garden-imports-actions">
+        <button type="button" className="secondary-button" disabled={sync.busy}
+          onClick={() => void sync.syncNow()}>Sync now</button>
+        <button type="button" className="secondary-button" aria-expanded={showCode}
+          onClick={() => { setCopyNotice(''); setShowCode(value => !value) }}>{showCode ? 'Hide link code' : 'Show link code'}</button>
+        <button type="button" className="text-button" disabled={sync.busy} onClick={() => {
+          setShowCode(false)
+          void sync.disconnect()
+        }}>Unlink this device</button>
+      </div>
+      {showCode && <div className="garden-imports-fields">
+        <label>Garden link code
+          <input readOnly value={link.code} onFocus={event => event.currentTarget.select()} />
+          <small>Paste this in the sync pilot on your other device. Keep the code private.</small>
+        </label>
+        <div><button type="button" className="secondary-button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(link.code)
+            setCopyNotice('Code copied on this device.')
+          } catch {
+            setCopyNotice('Select the code above and copy it.')
+          }
+        }}>Copy garden link code</button></div>
+        <p role="status">{copyNotice}</p>
+      </div>}
+    </> : <>
+      <form className="garden-imports-fields" onSubmit={event => {
+        event.preventDefault()
+        const code = String(new FormData(event.currentTarget).get('pilotCode') ?? '')
+        void sync.connect('start', code)
+      }}>
+        <h3>Start on the device with your garden</h3>
+        <p>Enter the pilot code here. This creates a garden link code for your other device.</p>
+        <label>Pilot code<input type="password" name="pilotCode" autoComplete="off" required /></label>
+        <div><button className="secondary-button" disabled={sync.busy}>Start a linked garden</button></div>
+      </form>
+      <form className="garden-imports-fields" onSubmit={event => {
+        event.preventDefault()
+        const code = String(new FormData(event.currentTarget).get('linkCode') ?? '').trim().toLowerCase()
+        void sync.connect('join', code)
+      }}>
+        <h3>Join from your other device</h3>
+        <p>Use a device with an empty copy of the pilot or a matching garden.</p>
+        <label>Garden link code
+          <input name="linkCode" autoComplete="off" autoCapitalize="none" spellCheck={false} required
+            pattern="gom1-[0-9a-fA-F]{64}" title="Use the full garden link code beginning with gom1-."
+            placeholder="gom1-…" />
+        </label>
+        <div><button className="secondary-button" disabled={sync.busy}>Join a linked garden</button></div>
+      </form>
+    </>}
+    <p role="status">{sync.busy ? 'Checking garden sync…' : sync.status}</p>
+  </section>
+}
