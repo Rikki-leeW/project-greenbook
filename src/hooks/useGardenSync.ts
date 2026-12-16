@@ -17,7 +17,15 @@ function rememberSetup(message: string) {
 }
 
 function previousSetup() {
-  try { return gardenSyncEnabled ? localStorage.getItem(setupMessageKey) ?? '' : '' }
+  if (!gardenSyncEnabled) return ''
+  try {
+    const message = localStorage.getItem(setupMessageKey) ?? ''
+    if (message.startsWith('This garden exceeds the 48 MB sync pilot limit.')) {
+      localStorage.removeItem(setupMessageKey)
+      return ''
+    }
+    return message
+  }
   catch { return '' }
 }
 

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type useGardenSync from '../../hooks/useGardenSync'
+import { gardenPartLimit } from '../../services/gardenSyncParts'
+import { waitForPendingGardenSaves } from '../../services/storage'
 
 export default function GardenSyncPanel({
   sync,
@@ -8,6 +10,8 @@ export default function GardenSyncPanel({
 }) {
   const [showCode, setShowCode] = useState(false)
   const [copyNotice, setCopyNotice] = useState('')
+  const [updating, setUpdating] = useState(false)
+  const [updateNotice, setUpdateNotice] = useState('')
   const link = sync.link
   if (!sync.enabled) return <section className="garden-imports-paper" aria-labelledby="garden-sync-title">
     <h2 id="garden-sync-title">Link phone and computer</h2>
@@ -18,6 +22,7 @@ export default function GardenSyncPanel({
   return <section className="garden-imports-paper" aria-labelledby="garden-sync-title">
     <h2 id="garden-sync-title">Link phone and computer</h2>
     <p>Sync pilot for garden records and photos. Keep using this app offline and reconnect to sync.</p>
+    <p>Sync limit: {gardenPartLimit} MB</p>
     {link ? <>
       <p>Linked on this device. Last sync {new Date(link.syncedAt).toLocaleString('en-AU')}.</p>
       <div className="garden-imports-actions">
@@ -72,5 +77,20 @@ export default function GardenSyncPanel({
       </form>
     </>}
     <p role="status">{sync.status || (sync.busy ? 'Checking garden sync…' : '')}</p>
+    <button type="button" className="text-button" disabled={sync.busy || updating} onClick={async () => {
+      if (!navigator.onLine) { setUpdateNotice('Connect to the internet to check for an app update.'); return }
+      setUpdating(true)
+      setUpdateNotice('')
+      try {
+        await waitForPendingGardenSaves()
+        await (await navigator.serviceWorker?.getRegistration())?.update()
+      } catch {
+        // A fresh page request can still succeed when the worker update stalls.
+      }
+      const url = new URL(window.location.href)
+      url.searchParams.set('sync-update', String(Date.now()))
+      window.location.replace(url.href)
+    }}>{updating ? 'Opening the latest app…' : 'Check for app update'}</button>
+    {updateNotice && <p role="status">{updateNotice}</p>}
   </section>
 }

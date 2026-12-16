@@ -19,12 +19,13 @@ const prefix = 'garden-sync-shell:' + base;
 const cacheKey = prefix + ${JSON.stringify(entry.fileName)};
 const assets = ${JSON.stringify(assets)};
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheKey).then(cache => cache.addAll(assets)));
+  const requests = assets.map(asset => new Request(asset, { cache: 'reload' }));
+  event.waitUntil(caches.open(cacheKey).then(cache => cache.addAll(requests)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys =>
     Promise.all(keys.filter(key => key.startsWith(prefix) && key !== cacheKey).map(key => caches.delete(key)))
-  ));
+  ).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
@@ -37,7 +38,7 @@ self.addEventListener('fetch', event => {
       const asset = await cache.match(url.pathname);
       if (asset) return asset;
     }
-    try { return await fetch(event.request); }
+    try { return await fetch(event.request, navigation ? { cache: 'no-store' } : undefined); }
     catch (error) {
       const saved = await cache.match(navigation ? base : url.pathname);
       if (saved) return saved;
