@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GardenData } from '../types'
 import {
-  commitGardenSync, createGardenLinkCode, fetchLinkedGarden, gardenHasLocalData, gardenSyncContent,
-  gardenSyncEnabled, gardenSyncFingerprint, sendLinkedGarden,
+  commitGardenSync, createGardenLinkCode, fetchLinkedGarden, gardenHasLocalData,
+  gardenSyncEnabled, gardenSyncFingerprint, matchesGardenSyncBaseline, sendLinkedGarden,
 } from '../services/gardenSync'
-import { readGardenFromDatabase, sprigDatabase, type SprigGardenLink } from '../services/sprigDatabase'
+import { sprigDatabase, type SprigGardenLink } from '../services/sprigDatabase'
 import { waitForPendingGardenSaves } from '../services/storage'
 
 const setupMessageKey = 'sprig-sync-setup-message'
+const setupCodeKey = 'sprig-sync-pending-code'
 const preparing = 'Preparing your garden…'
 const interrupted = 'Linking stopped when the app reopened. Your garden is still here. Try starting the link again.'
 
@@ -18,6 +19,16 @@ function rememberSetup(message: string) {
 function previousSetup() {
   try { return gardenSyncEnabled ? localStorage.getItem(setupMessageKey) ?? '' : '' }
   catch { return '' }
+}
+
+function pendingCode() {
+  const fresh = createGardenLinkCode()
+  try {
+    const candidate = localStorage.getItem(setupCodeKey)
+    if (candidate && /^gom1-[0-9a-f]{64}$/.test(candidate)) return candidate
+    localStorage.setItem(setupCodeKey, fresh)
+  } catch { /* Linking can continue in this session. */ }
+  return fresh
 }
 
 export default function useGardenSync(garden: GardenData, ready: boolean, applyGarden: (garden: GardenData) => void) {
@@ -50,16 +61,16 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
 
   async function savedGarden() {
     await waitForPendingGardenSaves()
-    const current = await readGardenFromDatabase()
+    const snapshot = await sprigDatabase.gardenSnapshots.get('current')
+    const current = snapshot?.gardenData
     const displayed = latest.current
-    if (!current) throw new Error('The saved garden is still loading. Try again in a moment.')
-    const displayedFingerprint = await gardenSyncFingerprint(gardenSyncContent(displayed))
-    const content = gardenSyncContent(current)
-    const fingerprint = await gardenSyncFingerprint(content)
+    if (!snapshot || !current) throw new Error('The saved garden is still loading. Try again in a moment.')
+    const displayedFingerprint = await gardenSyncFingerprint(displayed)
+    const fingerprint = await gardenSyncFingerprint(current)
     if (displayed !== latest.current || displayedFingerprint !== fingerprint) {
       throw new Error('This tab and the saved garden differ. Reopen the app before syncing.')
     }
-    return { current, displayed, content, fingerprint }
+    return { current, displayed, updatedAt: snapshot.updatedAt, fingerprint }
   }
 
   async function reconcile() {
@@ -73,22 +84,23 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     if (document.hidden || document.querySelector('.form-backdrop, [aria-modal="true"]') ||
       document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return
 
-    const { displayed, content, fingerprint } = await savedGarden()
+    const { current, displayed, updatedAt, fingerprint } = await savedGarden()
     const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision)
+    const unchanged = await matchesGardenSyncBaseline(current, fingerprint, currentLink.fingerprint)
     let revision = currentLink.revision
     let incoming: GardenData | undefined
     let nextFingerprint = fingerprint
     if (remote) {
-      const remoteFingerprint = await gardenSyncFingerprint(gardenSyncContent(remote.garden))
-      if (fingerprint !== currentLink.fingerprint && fingerprint !== remoteFingerprint) {
+      const remoteFingerprint = await gardenSyncFingerprint(remote.garden)
+      if (!unchanged && fingerprint !== remoteFingerprint) {
         setStatus('Both devices changed this garden. Sync paused and both copies are preserved. Export a backup on each device.')
         return
       }
       revision = remote.revision
       nextFingerprint = remoteFingerprint
       if (fingerprint !== remoteFingerprint) incoming = remote.garden
-    } else if (fingerprint !== currentLink.fingerprint) {
-      const updated = await sendLinkedGarden(currentLink.code, revision, content)
+    } else if (!unchanged) {
+      const updated = await sendLinkedGarden(currentLink.code, revision, current, fingerprint)
       if (!updated) {
         setStatus('A newer copy is available. Sync will check both gardens again.')
         return
@@ -103,7 +115,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       document.querySelector('.form-backdrop, [aria-modal="true"]') ||
       document.activeElement?.matches('input, textarea, select, [contenteditable="true"]'))) return
     const next = { ...currentLink, revision, fingerprint: nextFingerprint, syncedAt: new Date().toISOString() }
-    if (await commitGardenSync(content, currentLink, next, incoming)) {
+    if (await commitGardenSync(updatedAt, currentLink, next, incoming)) {
       if (incoming && latest.current === displayed) {
         latest.current = incoming
         applyGarden(incoming)
@@ -139,21 +151,27 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     setStatus(preparing)
     if (await sprigDatabase.gardenLinks.get('link')) throw new Error('This app already has a linked garden.')
     if (!navigator.onLine) throw new Error('Connect to the internet to link this garden. Your records are still here.')
-    const { current, displayed, content, fingerprint } = await savedGarden()
-    const code = mode === 'start' ? createGardenLinkCode() : enteredCode.trim()
+    const { current, displayed, updatedAt, fingerprint } = await savedGarden()
+    const code = mode === 'start' ? pendingCode() : enteredCode.trim()
     let revision: string
     let incoming: GardenData | undefined
     let nextFingerprint = fingerprint
     if (mode === 'start') {
       setStatus('Sending your garden…')
-      const created = await sendLinkedGarden(code, '"0"', content, enteredCode.trim())
-      if (!created) throw new Error('Couldn’t create a new garden. Please try again.')
-      revision = created
+      const created = await sendLinkedGarden(code, '"0"', current, fingerprint, enteredCode.trim(),
+        count => setStatus(`Sending your garden… ${count} part${count === 1 ? '' : 's'} sent.`))
+      if (created) revision = created
+      else {
+        const recovered = await fetchLinkedGarden(code)
+        if (!recovered) throw new Error('Couldn’t finish linking the garden. Please try again.')
+        revision = recovered.revision
+        nextFingerprint = await gardenSyncFingerprint(recovered.garden)
+      }
     } else {
       const remote = await fetchLinkedGarden(code)
       if (!remote) throw new Error('Couldn’t read the linked garden.')
       revision = remote.revision
-      nextFingerprint = await gardenSyncFingerprint(gardenSyncContent(remote.garden))
+      nextFingerprint = await gardenSyncFingerprint(remote.garden)
       if (nextFingerprint !== fingerprint) {
         if (gardenHasLocalData(current)) {
           throw new Error('This app already has a different garden. Both copies were kept. Use a fresh browser profile to join.')
@@ -162,7 +180,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       }
     }
     const next: SprigGardenLink = { id: 'link', code, revision, fingerprint: nextFingerprint, syncedAt: new Date().toISOString() }
-    if (latest.current !== displayed || !await commitGardenSync(content, undefined, next, incoming)) {
+    if (latest.current !== displayed || !await commitGardenSync(updatedAt, undefined, next, incoming)) {
       throw new Error('The garden changed while linking. Please try again.')
     }
     if (incoming) {
@@ -170,6 +188,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       applyGarden(incoming)
     }
     setLink(next)
+    try { localStorage.removeItem(setupCodeKey) } catch { /* Nothing to clear on restricted storage. */ }
     rememberSetup('')
     setStatus('Garden linked on this device.')
   }, true, true)

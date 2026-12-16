@@ -358,6 +358,10 @@ export function parseGardenBackup(
   }
 
 
+  return validateGardenBackup(parsedValue)
+}
+
+export function validateGardenBackup(parsedValue: unknown): SprigGardenBackup {
   if (
     !isRecord(
       parsedValue,

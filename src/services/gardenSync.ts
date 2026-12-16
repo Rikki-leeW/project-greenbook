@@ -1,14 +1,15 @@
 import type { GardenData } from '../types'
-import { parseGardenBackup, type SprigGardenBackup } from './backup'
+import { parseGardenBackup } from './backup'
 import { sprigDatabase, writeGardenToDatabase, type SprigGardenLink } from './sprigDatabase'
 import { normalizeGardenData } from './storage'
+import { canonicalGardenJson, gardenPartLimit, gardenParts, gardenPartsReader } from './gardenSyncParts'
 
 export const gardenSyncEnabled = Boolean(import.meta.env.VITE_GARDEN_SYNC_ENDPOINT)
 const endpoint = import.meta.env.VITE_GARDEN_SYNC_ENDPOINT
-const maxBytes = 48 * 1024 * 1024
+const legacyLimit = 48 * 1024 * 1024
 const encode = new TextEncoder()
 
-function checkGardenSize(garden: GardenData) {
+function aboveLegacyLimit(garden: GardenData) {
   // Every string takes at least its UTF-16 length in a JSON upload. Reject
   // oversized gardens before making several copies of embedded photos.
   const pending: unknown[] = [garden]
@@ -19,10 +20,9 @@ function checkGardenSize(garden: GardenData) {
     else if (value && typeof value === 'object') {
       for (const child of Object.values(value)) pending.push(child)
     }
-    if (minimumBytes + 28 > maxBytes) throw new Error(
-      'This garden exceeds the 48 MB sync pilot limit. Your garden is still saved on this device.',
-    )
+    if (minimumBytes + 28 > legacyLimit) return true
   }
+  return false
 }
 
 function hex(bytes: Uint8Array) {
@@ -43,17 +43,23 @@ async function credentials(code: string) {
   }
 }
 
-export function gardenSyncContent(garden: GardenData) {
-  checkGardenSize(garden)
-  return JSON.stringify(normalizeGardenData(garden), (_, value: unknown) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
-    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
-  })
+async function fingerprintBytes(bytes: Uint8Array<ArrayBuffer>) {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
 }
 
-export async function gardenSyncFingerprint(content: string) {
-  const digest = await crypto.subtle.digest('SHA-256', encode.encode(content))
-  return hex(new Uint8Array(digest))
+export async function gardenSyncFingerprint(garden: GardenData) {
+  const parts: string[] = []
+  for (const bytes of gardenParts(garden)) {
+    if (parts.length >= gardenPartLimit) throw new Error('This garden exceeds the 256 MB sync limit. Your garden is still saved on this device.')
+    parts.push(await fingerprintBytes(bytes))
+  }
+  return 'v2:' + await fingerprintBytes(encode.encode(parts.join('')))
+}
+
+export async function matchesGardenSyncBaseline(garden: GardenData, fingerprint: string, baseline: string) {
+  if (fingerprint === baseline) return true
+  if (baseline.startsWith('v2:') || aboveLegacyLimit(garden)) return false
+  return await fingerprintBytes(encode.encode(canonicalGardenJson(normalizeGardenData(garden)))) === baseline
 }
 
 export function gardenHasLocalData(garden: GardenData) {
@@ -67,53 +73,99 @@ function responseRevision(response: Response) {
   return revision
 }
 
+function gardenUrl(query: Record<string, string>) {
+  const url = new URL('garden', endpoint)
+  url.search = new URLSearchParams({ format: '2', ...query }).toString()
+  return url
+}
+
+function partContext(revision: string, index: number) {
+  return encode.encode(`garden-sync-v2:${revision}:${index}`)
+}
+
 export async function fetchLinkedGarden(code: string, revision?: string) {
   const { authorization, key } = await credentials(code)
   const headers = new Headers({ Authorization: authorization })
   if (revision) headers.set('If-None-Match', revision)
-  const response = await fetch(new URL('garden', endpoint), {
+  const response = await fetch(gardenUrl({}), {
     headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(60_000),
   })
   if (response.status === 304) return null
   if (response.status === 404) throw new Error('This garden code could not be found.')
   if (!response.ok) throw new Error('Couldn’t reach your linked garden. Your local copy is still here.')
+  const revisionTag = responseRevision(response)
+  const count = response.headers.get('X-Garden-Chunks')
+  if (count !== null) {
+    const parts = Number(count)
+    if (!Number.isInteger(parts) || parts < 1 || parts > gardenPartLimit) throw new Error('Unexpected garden download size.')
+    const reader = gardenPartsReader()
+    for (let index = 0; index < parts; index++) {
+      const part = await fetch(gardenUrl({ part: String(index) }), {
+        headers: { Authorization: authorization, 'If-Match': revisionTag },
+        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(60_000),
+      })
+      if (!part.ok) throw new Error('The garden changed or the download stopped. Try syncing again.')
+      const packet = await part.arrayBuffer()
+      const plain = await crypto.subtle.decrypt({
+        name: 'AES-GCM', iv: packet.slice(0, 12), additionalData: partContext(revisionTag, index),
+      }, key, packet.slice(12))
+      reader.append(plain)
+    }
+    return { garden: reader.finish(), revision: revisionTag }
+  }
   const packet = await response.arrayBuffer()
-  if (packet.byteLength < 29 || packet.byteLength > maxBytes) throw new Error('The linked garden file could not be read.')
+  if (packet.byteLength < 29 || packet.byteLength > legacyLimit) throw new Error('The linked garden file could not be read.')
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: packet.slice(0, 12) }, key, packet.slice(12))
   return {
     garden: parseGardenBackup(new TextDecoder().decode(plain)).gardenData,
-    revision: responseRevision(response),
+    revision: revisionTag,
   }
 }
 
-export async function sendLinkedGarden(code: string, revision: string, content: string, pilotCode?: string) {
+export async function sendLinkedGarden(
+  code: string, revision: string, garden: GardenData, fingerprint: string, pilotCode?: string,
+  onProgress?: (partsSent: number) => void,
+) {
   const { authorization, key } = await credentials(code)
-  const metadata: Omit<SprigGardenBackup, 'gardenData'> = {
-    backupFormat: 'sprig-garden-backup', backupVersion: 1, createdAt: new Date().toISOString(),
-  }
-  const plain = encode.encode(JSON.stringify(metadata).slice(0, -1) + ',"gardenData":' + content + '}')
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-  if (plain.byteLength + 28 > maxBytes) throw new Error('This garden exceeds the 48 MB sync pilot limit. Its local copy is still here.')
-  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain)
+  const uploadHash = await fingerprintBytes(encode.encode(revision + fingerprint))
+  const upload = uploadHash.slice(0, 36)
+  const target = '"' + (Number(revision.slice(1, -1)) + 1) + '"'
   const headers = new Headers({
     Authorization: authorization,
     'Content-Type': 'application/octet-stream',
     'If-Match': revision,
   })
   if (pilotCode) headers.set('X-Pilot-Code', pilotCode)
-  const response = await fetch(new URL('garden', endpoint), {
-    method: 'PUT', headers, body: new Blob([iv, encrypted]), redirect: 'error', signal: AbortSignal.timeout(60_000),
+  function accepted(response: Response) {
+    if (response.status === 412) return false
+    if (response.status === 403 && pilotCode) throw new Error('This pilot code could not start a linked garden.')
+    if (response.status === 409) throw new Error('An earlier sync is still pending. Try again after it finishes.')
+    if (!response.ok) throw new Error('Couldn’t send the garden. Your changes are still saved here.')
+    return true
+  }
+  let index = 0
+  for (const bytes of gardenParts(garden)) {
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const encrypted = await crypto.subtle.encrypt({
+      name: 'AES-GCM', iv, additionalData: partContext(target, index),
+    }, key, bytes)
+    const part = await fetch(gardenUrl({ upload, part: String(index) }), {
+      method: 'PUT', headers, body: new Blob([iv, encrypted]), redirect: 'error', signal: AbortSignal.timeout(60_000),
+    })
+    if (!accepted(part)) return null
+    index++
+    onProgress?.(index)
+  }
+  const committed = await fetch(gardenUrl({ upload, count: String(index) }), {
+    method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(60_000),
   })
-  if (response.status === 412) return null
-  if (response.status === 403 && pilotCode) throw new Error('This pilot code could not start a linked garden.')
-  if (!response.ok) throw new Error('Couldn’t send the garden. Your changes are still saved here.')
-  return responseRevision(response)
+  return accepted(committed) ? responseRevision(committed) : null
 }
 
 // Store a pulled garden and its sync baseline together so a restart cannot
 // mistake an interrupted download for a new local edit.
 export async function commitGardenSync(
-  expectedGarden: string,
+  expectedUpdatedAt: string,
   previousLink: SprigGardenLink | undefined,
   link: SprigGardenLink,
   garden?: GardenData,
@@ -122,7 +174,7 @@ export async function commitGardenSync(
     const storedLink = await sprigDatabase.gardenLinks.get('link')
     const current = await sprigDatabase.gardenSnapshots.get('current')
     if (storedLink?.code !== previousLink?.code || storedLink?.revision !== previousLink?.revision ||
-      !current || (garden && gardenSyncContent(current.gardenData) !== expectedGarden)) return false
+      !current || (garden && current.updatedAt !== expectedUpdatedAt)) return false
     if (garden) await writeGardenToDatabase(garden)
     await sprigDatabase.gardenLinks.put(link)
     return true
