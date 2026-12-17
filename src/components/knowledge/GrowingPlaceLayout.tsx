@@ -66,6 +66,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   const [amount, setAmount] = useState(1)
   const [direction, setDirection] = useState<'across' | 'down'>('across')
   const [undo, setUndo] = useState<Marker[]>()
+  const [lastRemovedMarker, setLastRemovedMarker] = useState('')
   const [notice, setNotice] = useState('')
   const markers = place.layoutMarkers ?? []
   const strokes = place.layoutStrokes ?? []
@@ -76,6 +77,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   const markerName = (marker: Marker) => plants.find(plant => plant.id === marker.plantId)?.displayName || marker.label
   const save = (next: Marker[], stories: PlantStory[] = []) => {
     setUndo(markers)
+    setLastRemovedMarker('')
     onSave({ ...place, layoutMarkers: next }, stories)
     setNotice(stories.length ? 'Layout and Plant Stories saved.' : 'Layout saved.')
   }
@@ -84,6 +86,23 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
     return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
   }
   const bounded = (value: number) => Math.max(0, Math.min(100, value))
+  function undoMarkerChange() {
+    if (!undo) return
+    onSave({ ...place, layoutMarkers: undo })
+    setUndo(undefined)
+    setLastRemovedMarker('')
+    setAction(undefined)
+    setNotice('Previous layout restored. Plant Stories are kept.')
+  }
+  function removeSelectedMarker() {
+    if (!selected) return
+    const name = markerName(selected)
+    save(markers.filter(marker => marker.id !== selected.id))
+    setSelectedId('')
+    setAction(undefined)
+    setLastRemovedMarker(name)
+    setNotice(name + ' removed from the map only. Plant Stories are kept.')
+  }
   function placeExistingStory(id: string, point: Point) {
     const plant = plants.find(p => p.id === id)
     if (!plant) return
@@ -285,13 +304,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       }}>Undo last boundary change</button>}
       <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={!!boundaryDraft || !!spreadDraft || !!action || !!chosenStory || !!hoveredDrop} />
       <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
-      {(editing || !!undo) && !spreadDraft && !boundaryDraft && !chosenStory && <button type="button" className="field-button" disabled={!undo} onClick={() => {
-        if (!undo) return
-        onSave({ ...place, layoutMarkers: undo })
-        setUndo(undefined)
-        setAction(undefined)
-        setNotice('Previous layout restored. Plant Stories are kept.')
-      }}>Undo marker changes</button>}
+      {(editing || !!undo) && !spreadDraft && !boundaryDraft && !chosenStory && <button type="button" className="field-button" disabled={!undo} onClick={undoMarkerChange}>Undo marker changes</button>}
     </div>
     {boundaryDraft && <div className="field-boundary-tools">
       <div className="field-actions" aria-label="Boundary drawing tools">
@@ -454,6 +467,17 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
     {chosenPlant && <div className="field-actions"><strong>Placing {storyName(chosenPlant)}:</strong>
       <span>Tap its spot, or use arrows and Enter.</span>
       <button type="button" className="field-button" onClick={() => { setChosenStory(''); setKeyboardPosition(undefined); setNotice('Placement cancelled.') }}>Cancel placement</button>
+    </div>}
+    {!grouping && !boundaryDraft && !spreadDraft && !chosenStory && !action && !hoveredDrop && (!!markers.length || (lastRemovedMarker && undo)) && <div
+      className="field-actions field-story-selection-bar" aria-label="Marker controls above the map">
+      {selected ? <>
+        <strong>On the map: {markerName(selected)}</strong>
+        <button type="button" className="field-button" onClick={removeSelectedMarker}>Remove marker</button>
+        {selected.plantId && <small>Keeps the Plant Story.</small>}
+      </> : lastRemovedMarker && undo ? <>
+        <span>{lastRemovedMarker} removed from the map.</span>
+        <button type="button" className="field-button" onClick={undoMarkerChange}>Undo removal</button>
+      </> : <><span>Select a marker on the map.</span><button type="button" className="field-button" disabled>Remove marker</button></>}
     </div>}
     {draggedPlant && hoveredDrop && <div className="field-story-ghost" aria-hidden="true" style={{ left:hoveredDrop.x, top:hoveredDrop.y }}>
       {storyName(draggedPlant)}
@@ -649,7 +673,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
           <button key={name} type="button" className="field-button" onClick={() => save(markers.map(marker => marker.id === selected.id
             ? { ...marker, x: clamp(marker.x + dx), y: clamp(marker.y + dy) }
             : marker))}>{name}</button>)}
-        <button type="button" className="field-button" onClick={() => { save(markers.filter(marker => marker.id !== selected.id)); setAction(undefined) }}>Remove marker</button>
+        <button type="button" className="field-button" onClick={removeSelectedMarker}>Remove marker</button>
       </>}
     </div>}
     <p role="status">{notice}</p>
