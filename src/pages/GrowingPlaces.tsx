@@ -850,10 +850,13 @@ export default function GrowingPlaces({
   onOpenLibrary,
   onNavigate,
 }: GrowingPlacesProps) {
-  const [placeView, setPlaceView] = useState<'list' | 'map'>(() => window.location.hash === gardenMapHash ? 'map' : 'list');
+  const [placeView, setPlaceView] = useState<'list' | 'map'>(() => window.location.hash.split('?')[0] === gardenMapHash ? 'map' : 'list');
+  const [mapPlaceId, setMapPlaceId] = useState('');
   useEffect(() => {
     function openMap() {
-      if (window.location.hash !== gardenMapHash) return;
+      const [hash, query] = window.location.hash.split('?');
+      if (hash !== gardenMapHash) return;
+      setMapPlaceId(new URLSearchParams(query).get('place') ?? '');
       if (section !== 'places') onSectionChange('places');
       setPlaceView('map');
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -2788,7 +2791,7 @@ return (
         <button type="button" className="field-button" aria-pressed={placeView === 'map'} onClick={() => setPlaceView('map')}>Map</button>
       </div>}
       {section === 'places' && placeView === 'map'
-        ? <GrowingPlaceMap places={gardenPlaces} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
+        ? <GrowingPlaceMap key={mapPlaceId} initialPlaceId={mapPlaceId} places={gardenPlaces} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
         : <div className="growing-browser-layout">
         <aside className="collection-search-panel growing-browser-tools">
           <div className="collection-search-heading growing-browser-tools-heading">

@@ -30,6 +30,7 @@ type Profile = {
   light: 'sun' | 'part' | 'shade'
   space: 'compact' | 'large' | 'spreads'
   water: 'regular' | 'lower'
+  toleratesBrightShade?: boolean
   family?: string
   needsShelter?: boolean
   tree?: boolean
@@ -42,7 +43,14 @@ const profiles: Record<string, Profile> = {
   cucumber: { method: 'direct', light: 'sun', space: 'large', water: 'regular', family: 'cucurbit', needsShelter: true },
   pumpkin: { method: 'direct', light: 'sun', space: 'spreads', water: 'regular', family: 'cucurbit' },
   zucchini: { method: 'direct', light: 'sun', space: 'spreads', water: 'regular', family: 'cucurbit' },
-  lettuce: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  lettuce: { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
+  silverbeet: { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
+  chives: { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
+  'sweet corn': { method: 'direct', light: 'sun', space: 'large', water: 'regular' },
+  okra: { method: 'direct', light: 'sun', space: 'large', water: 'regular' },
+  'climbing beans': { method: 'direct', light: 'sun', space: 'large', water: 'regular', family: 'legume' },
+  eggplant: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'nightshade' },
+  chilli: { method: 'trays', light: 'sun', space: 'compact', water: 'regular', family: 'nightshade' },
   spinach: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
   parsley: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
   basil: { method: 'trays', light: 'sun', space: 'compact', water: 'regular', needsShelter: true },
@@ -119,6 +127,10 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   const reject = (reason: string) => { unsuitable = true; checks.push(reason); score -= 20 }
   const light = spot.sunlight && sunLevels[spot.sunlight]
   if (light === undefined) checks.push(spot.sunlight === 'mixed' ? 'Choose a patch with the right light and check it through the day.' : 'Check direct light before planting.')
+  else if (light === 1 && profile.toleratesBrightShade) {
+    reasons.push('Worth trying in the brightest part of this mostly shaded place if it gets a few hours of direct light.')
+    checks.push('Check direct sun before planting. Expect slower growth in heavier shade.')
+  }
   else if (light === 0 || (profile.light === 'sun' && light < 3) || (profile.light === 'part' && light < 2) || (profile.light === 'shade' && light === 3)) {
     if (spot.large) { checks.push('Only use a part of this place with suitable light.'); score -= 7 }
     else reject('The recorded light is a poor match.')

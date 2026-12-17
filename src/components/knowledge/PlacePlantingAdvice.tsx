@@ -2,13 +2,13 @@ import type { GrowingPlace } from '../../types'
 import PlaceConditions from './PlaceConditions'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import {
-  growingSources, plantingCategory, plantingCompanion, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
+  growingSources, plantingCategory, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
 } from '../../utils/placePlanting'
 
 export type PlantingChoice = NonNullable<ReturnType<typeof recommendPlanting>>
 
 export default function PlacePlantingAdvice({
-  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, canShowMore, offset, forecast, following, onFollow, onExplore,
+  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, seasonalLabel, forecast, following, onFollow, onExplore,
 }: {
   spot: PlantingPlace
   choices: PlantingChoice[]
@@ -18,14 +18,13 @@ export default function PlacePlantingAdvice({
   onPlan: (choice: PlantingChoice) => void
   onChoose: (choice: PlantingChoice) => void
   onMore: () => void
-  canShowMore: boolean
-  offset: number
+  totalChoices: number
+  seasonalLabel?: string
   forecast?: LocalWeatherForecast | null
   following: boolean
   onFollow: () => void
   onExplore: () => void
 }) {
-  const companion = choices[0] && plantingCompanion(spot.occupied[0]?.plantName ?? choices[0].entry.name, spot)
   const forecastDays = forecast?.days ?? []
   const cold = forecastDays.some(day => day.min !== undefined && day.min <= 2)
   const heat = forecastDays.some(day => day.max !== undefined && day.max >= 35)
@@ -48,9 +47,10 @@ export default function PlacePlantingAdvice({
     {forecastDays.length > 0 && <p><strong>Regional forecast:</strong> {cold ? 'A cold night is possible. Delay planting out frost-sensitive seedlings or provide suitable protection. ' : ''}
       {heat ? 'Hot days are possible. Check water and shade and consider delaying transplanting. ' : ''}
       {!cold && !heat ? 'Check the forecast again before planting out. ' : ''}Conditions in this spot may differ.</p>}
-    <h4>{offset ? 'More options' : 'Sprig’s shortlist'}</h4>
+    <h4>{seasonalLabel ? `Planting suggestions · ${seasonalLabel}` : 'Planting suggestions for this place'}</h4>
+    <p role="status">Showing {choices.length} of {totalChoices} suggestions for {spot.place.name}.</p>
     {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
-      'No strong match with these choices. Try another plant type, or check an area with different conditions.'}</p>}
+      'No matches for the current light, season and filters. Check which part of the bed gets direct sun, or change the month to see what could fit later.'}</p>}
     {choices.map(choice => <article key={choice.entry.name} className="field-history">
       <h4>{choice.entry.name} <small>· {plantingCategory(choice.entry)}</small></h4>
       <p>{choice.reasons[0] || 'A possibility if this spot meets the growing needs below.'} {choice.timing}</p>
@@ -68,9 +68,10 @@ export default function PlacePlantingAdvice({
         </button>
       </div>
     </article>)}
-    {companion && <p><strong>One pairing or spacing check:</strong> {companion.text}</p>}
     <div className="field-actions">
-      {(canShowMore || offset > 0) && <button type="button" className="field-button" onClick={onMore}>{canShowMore ? 'Show alternatives' : 'Back to first choices'}</button>}
+      {choices.length < totalChoices && <button type="button" className="field-button" onClick={onMore}>
+        Show {Math.min(6, totalChoices - choices.length)} more suggestions
+      </button>}
       <button type="button" className="field-button" onClick={onExplore}>Explore with Ask Sprig</button>
     </div>
     <details><summary>Sources and assumptions</summary>

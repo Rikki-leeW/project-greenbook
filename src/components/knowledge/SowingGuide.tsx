@@ -66,6 +66,7 @@ interface Props {
   initialPlaceId?: string
   initialStoryId?: string
   initialFollowing?: boolean
+  initialOnlyNow?: boolean
   initialTopic?: string
   garden: GardenData
   forecast?: LocalWeatherForecast | null
@@ -78,7 +79,7 @@ interface Props {
   onExplore: (question: string) => void
 }
 
-export default function SowingGuide({ initialQuery = '', initialPlaceId = '', initialStoryId = '', initialFollowing = false, initialTopic, garden, forecast, onCheckForecast, forecastStatus, onSavePlans, onSavePlace, onOpenPlant, onPlantingTrial, onExplore }: Props) {
+export default function SowingGuide({ initialQuery = '', initialPlaceId = '', initialStoryId = '', initialFollowing = false, initialOnlyNow = false, initialTopic, garden, forecast, onCheckForecast, forecastStatus, onSavePlans, onSavePlace, onOpenPlant, onPlantingTrial, onExplore }: Props) {
   const [climate, setClimate] = useState(() => {
     const saved = localStorage.getItem('sprig-sowing-climate')
     return climates.find(zone => zone === saved) ?? ''
@@ -86,11 +87,11 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const [month, setMonth] = useState(months[new Date().getMonth()])
   const [selectedTypes, setSelectedTypes] = useState<string[]>([])
   const [query, setQuery] = useState(initialQuery)
-  const [onlyNow, setOnlyNow] = useState(false)
+  const [onlyNow, setOnlyNow] = useState(initialOnlyNow)
   const [limit, setLimit] = useState(18)
   const [placeId, setPlaceId] = useState(initialPlaceId)
   const [answers, setAnswers] = useState<PlaceAnswers>({})
-  const [offset, setOffset] = useState(0)
+  const [moreChoices, setMoreChoices] = useState(0)
   const [following, setFollowing] = useState(initialFollowing)
   const [comparePlaces, setComparePlaces] = useState(false)
   const [useLocality, setUseLocality] = useState(true)
@@ -118,7 +119,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const spot = place && describePlantingPlace(place, garden, answers)
   function showFollowing(next: boolean) {
     setFollowing(next)
-    setOffset(0)
+    setMoreChoices(0)
     setPlan(undefined)
     if (next) {
       setQuery(''); setSelectedTypes([]); setChosen(undefined); setOnlyNow(false)
@@ -137,11 +138,14 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     .map(story => growingFamily(story.plantName)).find(Boolean)
   const choices = ranked.filter(item => !item.unsuitable && (!following || !priorFamily ||
     (item.profile.family ?? growingFamily(item.entry.name)) !== priorFamily))
-  if (following) choices.sort((a, b) => Number(b.inWindow) - Number(a.inWindow) || b.score - a.score)
+  choices.sort((a, b) => Number(b.inWindow) - Number(a.inWindow) || b.score - a.score)
   const ranks = new Map(ranked.map(item => [item.entry.name, item.score]))
   if (spot) matches.sort((a, b) => (ranks.get(b.name) ?? -100) - (ranks.get(a.name) ?? -100))
   const cropForAdvice = chosen?.name || (query.trim() && (guide.some(entry =>
     [entry.name, ...entry.aliases].some(name => key(name) === key(query))) || initialTopic) ? query.trim() : '')
+  const monthLabel = monthNames.format(new Date(2026, months.indexOf(month), 1))
+  const seasonalFilter = onlyNow && zoneIndex >= 0
+  const choiceCount = Math.min(choices.length, 3 + moreChoices)
   const chosenKey = key(chosen?.name ?? '')
   const chartDetails = chosen ? seedStarting[chosenKey] ?? chosen.aliases.map(alias => seedStarting[key(alias)]).find(Boolean) : undefined
   const guidance = growingTips[chosenKey]
@@ -218,16 +222,17 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     <header className="field-heading"><div><p className="section-label">Plant encyclopedia</p><h2>When to Sow</h2><p>Find a crop, check its growing window, and make a plan.</p></div><FieldIllustration tile={11} /></header>
     <div className="field-controls">
       <label>Growing Place (optional)<select value={place?.id ?? ''} onChange={event => {
-        setPlaceId(event.target.value); setAnswers({}); setOffset(0); setFollowing(false); setPlan(undefined)
+        setPlaceId(event.target.value); setAnswers({}); setMoreChoices(0); setFollowing(false); setPlan(undefined)
       }}><option value="">Regional view</option>{garden.growingPlaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label>Find a plant<input type="search" value={query} placeholder="Try cauliflower or pak choi" onChange={event => { setQuery(event.target.value); setLimit(18); setOffset(0); setChosen(undefined) }} /></label>
+      <label>Find a plant<input type="search" value={query} placeholder="Try cauliflower or pak choi" onChange={event => { setQuery(event.target.value); setLimit(18); setMoreChoices(0); setChosen(undefined) }} /></label>
       <label>Australian growing climate<select value={climate} disabled={!regionSupported} onChange={event => {
         const next = climates.find(zone => zone === event.target.value) ?? ''
         setClimate(next)
+        setMoreChoices(0)
         if (next) localStorage.setItem('sprig-sowing-climate', next)
         else { localStorage.removeItem('sprig-sowing-climate'); setOnlyNow(false) }
       }}><option value="">Choose your climate</option>{climates.map(zone => <option key={zone}>{zone}</option>)}</select></label>
-      <label>Month<select aria-label="Month" value={month} onChange={event => { setMonth(event.target.value); setOffset(0) }}>{months.map(label => <option key={label}>{label}</option>)}</select></label>
+      <label>Month<select aria-label="Month" value={month} onChange={event => { setMonth(event.target.value); setMoreChoices(0) }}>{months.map(label => <option key={label}>{label}</option>)}</select></label>
       <details className="field-type-picker">
         <summary>Plant type · {selectedTypes.length ? selectedTypes.join(', ') : 'All plants'}</summary>
         <fieldset>
@@ -237,19 +242,19 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
               const checked = event.target.checked
               setSelectedTypes(types => checked ? [...types, label] : types.filter(type => type !== label))
               setLimit(18)
-              setOffset(0)
+              setMoreChoices(0)
             }} /> {label}
           </label>)}
           {selectedTypes.length > 0 && <button type="button" className="field-button" onClick={() => {
             setSelectedTypes([])
             setLimit(18)
-            setOffset(0)
+            setMoreChoices(0)
           }}>Clear plant types</button>}
         </fieldset>
       </details>
-      <label className="field-check"><input type="checkbox" disabled={zoneIndex < 0} checked={zoneIndex >= 0 && onlyNow} onChange={event => { setOnlyNow(event.target.checked); setOffset(0) }} /> In season this month</label>
+      <label className="field-check"><input type="checkbox" disabled={zoneIndex < 0} checked={zoneIndex >= 0 && onlyNow} onChange={event => { setOnlyNow(event.target.checked); setMoreChoices(0) }} /> Show plants to sow in {monthLabel}</label>
     </div>
-    {(cropForAdvice || (!query.trim() && spot) || initialTopic) && <PlantingCompanions
+    {(cropForAdvice || (!initialOnlyNow && !query.trim() && spot) || initialTopic) && <PlantingCompanions
       initialTopic={initialTopic || (cropForAdvice ? 'pair' : undefined)} key={placeId}
       plant={cropForAdvice || undefined} plantStoryId={originStory?.id ?? previous?.id}
       spot={query.trim() && !cropForAdvice ? undefined : spot} onTrial={onPlantingTrial} onNext={() => showFollowing(true)} />}
@@ -264,19 +269,24 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     {!regionSupported && <p>Australian dates are hidden for this locality. Use local frost and seasonal guidance to confirm when to plant.</p>}
     {spot && <>
       {(query || selectedTypes.length > 0) && <button type="button" className="field-button" onClick={() => {
-        setQuery(''); setSelectedTypes([]); setChosen(undefined); setOffset(0); setComparePlaces(false)
+        setQuery(''); setSelectedTypes([]); setChosen(undefined); setMoreChoices(0); setComparePlaces(false)
       }}>Show other plants for this place</button>}
-      <PlacePlantingAdvice spot={spot} choices={choices.slice(offset, offset + 3)} answers={answers}
-        onAnswers={update => { setAnswers(update); setOffset(0) }}
+      <PlacePlantingAdvice spot={spot} choices={choices.slice(0, choiceCount)} answers={answers}
+        onAnswers={update => { setAnswers(update); setMoreChoices(0) }}
         onSavePlace={async updated => {
           if (!await onSavePlace(updated)) return false
           setAnswers(current => ({ room: current.room }))
           return true
         }}
-        onChoose={choice => { setChosen(choice.entry); setComparePlaces(false); setPlan(undefined) }}
+        onChoose={choice => {
+          setChosen(choice.entry)
+          setComparePlaces(false)
+          setPlan(undefined)
+          requestAnimationFrame(() => document.getElementById('sprig-chosen-crop')?.focus())
+        }}
         onPlan={choice => begin(choice.entry.name, ['plant', 'nursery'].includes(choice.profile.method) ? 'plant' : 'sow', undefined, choice)}
-        canShowMore={offset + 3 < choices.length} offset={offset}
-        onMore={() => setOffset(offset + 3 < choices.length ? offset + 3 : 0)}
+        totalChoices={choices.length} seasonalLabel={seasonalFilter ? `${monthLabel} · ${climate}` : undefined}
+        onMore={() => setMoreChoices(count => count + 6)}
         forecast={useLocality && month === months[new Date().getMonth()] ? forecast : undefined}
         following={following} onFollow={() => showFollowing(!following)}
         onExplore={() => onExplore(`Help me choose what to plant in a ${spot.place.kind.replaceAll('-', ' ')}. ${spot.sunlight ? `Light: ${spot.sunlight}. ` : ''}${spot.space ? `Space: ${spot.space}. ` : ''}Explain options and when to plant, flag any missing facts, and distinguish general advice from more uncertain ideas.`)}
@@ -285,7 +295,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         If the space will sit empty, compare a locally suitable cover crop with planting another crop right away. Allow time for the cover crop to finish before the next planting.</p>}
     </>}
     {!selectedTypes.length && monthlyPicks}
-    {chosen && <article className="field-crop" id="sprig-chosen-crop">
+    {chosen && <article className="field-crop" id="sprig-chosen-crop" tabIndex={-1}>
       <div className="field-heading">
         <div><p className="section-label">{chosen.category}</p><h3>{chosen.name}</h3></div>
         <FieldIllustration tile={plantIllustrationTile(chosenKey) === 11 ? (chosen.category === 'Flowers' ? 9 : chosen.category === 'Herbs' ? 8 : 11) : plantIllustrationTile(chosenKey)} />
@@ -308,7 +318,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
             return result ? [{ place: candidate, result }] : []
           }).sort((a, b) => b.result.score - a.result.score).slice(0, 4)
           return rankedPlaces.length ? <ul>{rankedPlaces.map(candidate => <li key={candidate.place.id}>
-            <button type="button" className="field-button" onClick={() => { setPlaceId(candidate.place.id); setAnswers({}); setOffset(0); setFollowing(false); setComparePlaces(false); setPlan(undefined) }}>{candidate.place.name}</button>
+            <button type="button" className="field-button" onClick={() => { setPlaceId(candidate.place.id); setAnswers({}); setMoreChoices(0); setFollowing(false); setComparePlaces(false); setPlan(undefined) }}>{candidate.place.name}</button>
             {' '}{candidate.result.unsuitable ? 'Poor fit. ' : ''}{[...candidate.result.reasons, ...candidate.result.checks].slice(0, 2).join(' ') || 'Check the growing conditions here.'}
           </li>)}</ul> : <p>There isn’t enough plant guidance to rank places for this entry yet.</p>
         })()}
@@ -384,7 +394,10 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       <div className="field-actions"><button className="field-button" type="submit">Save to Calendar</button><button className="field-button" type="button" onClick={() => setPlan(undefined)}>Cancel</button></div>
     </form>}
     {notice && <p role="status">{notice}</p>}
-    <p className="field-results" id="sprig-sowing-results">{matches.length} {matches.length === 1 ? 'plant' : 'plants'}</p>
+    <h3 className="field-results" id="sprig-sowing-results">{seasonalFilter ? `Plants to sow in ${monthLabel} · ${climate}` : 'Plant encyclopedia'}</h3>
+    <p role="status">Showing {Math.min(limit, matches.length)} of {matches.length} {seasonalFilter ? 'plants with a sowing window this month' : 'plants matching your filters'}.</p>
+    <p>{spot ? 'This list is for browsing the encyclopedia. The suggestions above use this place’s recorded conditions.' :
+      'Choose a plant to see its sowing window and growing guide.'}</p>
     <div className="field-index">{matches.slice(0, limit).map(entry => {
       const name = key(entry.name)
       const inSeason = windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month)
@@ -393,7 +406,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         requestAnimationFrame(() => document.getElementById('sprig-chosen-crop')?.scrollIntoView({ block: 'start' }))
       }}>
         <FieldIllustration tile={plantIllustrationTile(name) === 11 ? (entry.category === 'Flowers' ? 9 : entry.category === 'Herbs' ? 8 : 11) : plantIllustrationTile(name)} />
-      <span><strong>{entry.name}</strong><small>{inSeason ? 'In season' : entry.category}</small></span>
+      <span><strong>{entry.name}</strong><small>{inSeason ? `Sow in ${monthLabel} · ${entry.category}` : entry.category}</small></span>
       </button>
     })}</div>
     {limit < matches.length && <button type="button" className="field-button" onClick={() => setLimit(limit + 36)}>Show more plants</button>}

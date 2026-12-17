@@ -19,17 +19,18 @@ const icon = (kind: GrowingPlace['kind']) => kind === 'grow-bag' ? 13 : kind ===
 
 interface Props {
   places: GrowingPlace[]
+  initialPlaceId?: string
   onUpdate: (place: GrowingPlace) => void
   onOpen: (id: string) => void
   onPlantingAdvice: (id: string) => void
 }
 
-export default function GrowingPlaceMap({ places, onUpdate, onOpen, onPlantingAdvice }: Props) {
+export default function GrowingPlaceMap({ places, initialPlaceId = '', onUpdate, onOpen, onPlantingAdvice }: Props) {
   const [editing, setEditing] = useState(false)
   const [showLabels, setShowLabels] = useState(false)
   const [outlining, setOutlining] = useState(false)
   const [firstCorner, setFirstCorner] = useState<Position>()
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useState(initialPlaceId)
   const [undo, setUndo] = useState<{ id: string; position?: Position; footprint?: GrowingPlace['mapFootprint'] }[]>([])
   const [preview, setPreview] = useState<{ id: string; position: Position }>()
   const [moving, setMoving] = useState(false)

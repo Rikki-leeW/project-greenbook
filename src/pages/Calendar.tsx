@@ -1,3 +1,4 @@
+import { gardenMapHash } from '../components/navigation/appNavigation'
 import PlantingSoilCare from '../components/knowledge/PlantingSoilCare'
 import { PlantingHistory } from '../components/knowledge/PlantingHistory'
 import { describePlantingPlace } from '../utils/placePlanting'
@@ -3913,12 +3914,14 @@ import FormTemplate from '../components/templates/FormTemplate'
       onNavigate={onNavigate}
       pageId="sprig-calendar-top"
       className="garden-category-page sprig-calendar-page"
-      journeyBackLabel="Today"
-      onJourneyBack={() =>
-        onNavigate(
-          'gate',
-        )
-      }
+      journeyBackLabel={guideParams.get('from') === 'map' ? 'Back to Garden Map' : 'Today'}
+      onJourneyBack={() => {
+        if (guideParams.get('from') === 'map') {
+          const place = guideParams.get('place')
+          window.location.hash = place ? gardenMapHash + '?' + new URLSearchParams({ place }) : gardenMapHash
+          onNavigate('growing-places')
+        } else onNavigate('gate')
+      }}
       navigationAriaLabel="Calendar navigation"
       eyebrow="Your garden through time"
       title="Calendar"
@@ -3966,7 +3969,7 @@ import FormTemplate from '../components/templates/FormTemplate'
           }} />}
         {fieldView === 'sow' && <SowingGuide key={guideRequest} initialQuery={guideParams.get('plant') ?? ''}
           initialPlaceId={guideParams.get('place') ?? ''} initialStoryId={guideParams.get('story') ?? ''}
-          initialFollowing={guideParams.get('next') === 'yes'} initialTopic={guideParams.get('topic') ?? undefined}
+          initialOnlyNow={guideParams.get('from') === 'map'} initialFollowing={guideParams.get('next') === 'yes'} initialTopic={guideParams.get('topic') ?? undefined}
           garden={gardenData} forecast={outlook.forecast}
           onCheckForecast={outlook.available ? outlook.request : undefined}
           forecastStatus={outlook.loading ? 'Checking…' : outlook.failed ? 'Forecast unavailable.' : undefined}
