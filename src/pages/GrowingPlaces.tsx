@@ -8,10 +8,13 @@ import type {
   CSSProperties,
 } from 'react';
 import GrowingPlaceMap from '../components/knowledge/GrowingPlaceMap'
+import type { GardenMapFeature } from '../data/gardenMap'
 import { gardenMapHash } from '../components/navigation/appNavigation'
 import MultiPageTemplate from '../components/templates/MultiPageTemplate'
 import type {
+  GardenPlan,
   GardenProduct,
+  PlantStory,
   GrowingPlace,
   GrowingSetup,
   Ingredient,
@@ -56,6 +59,11 @@ type GrowingSort =
 
 interface GrowingPlacesProps {
   gardenPlaces: GrowingPlace[];
+  gardenMapFeatures?: GardenMapFeature[];
+  mapPlants: PlantStory[];
+  mapPlans: GardenPlan[];
+  onSaveMapFeatures: (features: GardenMapFeature[]) => void;
+  onCreateMapPlace: (place: GrowingPlace) => void;
   onUpdatePlace: (place: GrowingPlace) => void;
 
   growingSetups: GrowingSetup[];
@@ -828,6 +836,11 @@ const rowTitleStyle:
 
 export default function GrowingPlaces({
   gardenPlaces,
+  gardenMapFeatures,
+  mapPlants,
+  mapPlans,
+  onSaveMapFeatures,
+  onCreateMapPlace,
   onUpdatePlace,
   growingSetups,
   ingredients,
@@ -2791,7 +2804,7 @@ return (
         <button type="button" className="field-button" aria-pressed={placeView === 'map'} onClick={() => setPlaceView('map')}>Map</button>
       </div>}
       {section === 'places' && placeView === 'map'
-        ? <GrowingPlaceMap key={mapPlaceId} initialPlaceId={mapPlaceId} places={gardenPlaces} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
+        ? <GrowingPlaceMap key={mapPlaceId} initialPlaceId={mapPlaceId} places={gardenPlaces} plants={mapPlants} plans={mapPlans} mapFeatures={gardenMapFeatures} onSaveFeatures={onSaveMapFeatures} onCreatePlace={onCreateMapPlace} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
         : <div className="growing-browser-layout">
         <aside className="collection-search-panel growing-browser-tools">
           <div className="collection-search-heading growing-browser-tools-heading">

@@ -1,6 +1,7 @@
 import type { GardenData, GardenWeatherLocation, GrowingPlace } from '../types'
 import { windowMonths } from '../data/sowingWindows'
 import { canonicalCropKey, cropFamilyFor, cropKey, sameCrop } from '../data/cropIdentity'
+import { mapContainerKinds, mapSurfaceKinds } from '../data/gardenMap'
 
 export const growingSources = {
   containers: 'https://www.rhs.org.uk/vegetables/containers',
@@ -116,7 +117,6 @@ export type PlaceAnswers = {
 }
 export type PlantingPlace = ReturnType<typeof describePlantingPlace>
 
-const containerKinds = new Set(['pot', 'grow-bag', 'planter-box', 'windowsill'])
 const largeKinds = new Set(['garden-area', 'orchard', 'food-forest', 'grass-area'])
 const sunLevels: Partial<Record<NonNullable<GuideSun>, number>> = {
   'full-sun': 3, 'mostly-sun': 3, 'part-sun': 2, 'dappled-light': 2, 'mostly-shade': 1, 'deep-shade': 0,
@@ -125,7 +125,11 @@ const plantIsAt = (plant: GardenData['plantStories'][number], place: GrowingPlac
   plant.currentGrowingPlaceId === place.id || (!plant.currentGrowingPlaceId && plant.currentGrowingSpaceId === place.id)
 
 export function describePlantingPlace(place: GrowingPlace, garden: GardenData, answers: PlaceAnswers = {}) {
-  const container = containerKinds.has(place.kind)
+  const containerSurface = mapSurfaceKinds.has(place.kind)
+  const container = mapContainerKinds.has(place.kind) || containerSurface
+  const parent = mapContainerKinds.has(place.kind) && place.mapParentPlaceId && place.mapParentPlaceId !== place.id
+    ? garden.growingPlaces?.find(item => item.id === place.mapParentPlaceId && mapSurfaceKinds.has(item.kind))
+    : undefined
   const large = largeKinds.has(place.kind) || /orchard|paddock|\brow\b|block/i.test(place.customKindLabel ?? '')
   const current = garden.plantStories.filter(story => plantIsAt(story, place))
   const occupied = current.filter(story => ['growing', 'harvesting'].includes(story.status) && story.currentQuantity !== 0)
@@ -134,13 +138,21 @@ export function describePlantingPlace(place: GrowingPlace, garden: GardenData, a
     story.previousGrowingPlaceIds?.includes(place.id)
   ))
   const setup = garden.growingSetups?.find(item => item.id === place.growingSetupId)
-  const directSun = (answers.directSun ?? place.plantingConditions?.directSun) || undefined
+  const ownSun = (answers.directSun ?? place.plantingConditions?.directSun) || undefined
   const recordedLight = answers.sunlight ?? place.sunlight
-  const directSunHours = directSun === 'none' ? undefined :
-    (answers.directSunHours ?? place.plantingConditions?.directSunHours)
+  const ownHours = ownSun === 'none' ? undefined : (answers.directSunHours ?? place.plantingConditions?.directSunHours)
+  const ownLightSpecified = ownSun || recordedLight || typeof ownHours === 'number' || answers.directSun !== undefined || answers.directSunHours !== undefined
+  const parentSun = parent?.plantingConditions?.directSun
+  const parentHours = parent?.plantingConditions?.directSunHours
+  const parentLight = parent?.sunlight
+  const inheritedLight = Boolean(!ownLightSpecified && (parentSun && parentSun !== 'varies' || typeof parentHours === 'number' || parentLight && parentLight !== 'mixed'))
+  const directSun = inheritedLight ? parentSun : ownSun
+  const directSunHours = inheritedLight ? (parentSun === 'none' ? undefined : parentHours) : ownHours
   const sunlight = directSun === 'none' ? 'deep-shade' :
     typeof directSunHours === 'number' ? directSunHours >= 6 ? 'full-sun' : directSunHours >= 3 ? 'part-sun' : 'mostly-shade' :
-    directSun === 'dappled' ? 'dappled-light' : recordedLight
+    directSun === 'dappled' ? 'dappled-light' : inheritedLight ? parentLight : recordedLight
+  const ownShelter = answers.shelter ?? place.shelter
+  const inheritedShelter = Boolean(!ownShelter && parent?.shelter && parent.shelter !== 'not-sure')
   const space = answers.space ?? place.plantingConditions?.space
   const question = !sunlight ? 'sunlight' : occupied.length && !answers.room ? 'room' : container && !space ? 'space' : undefined
   const localHarvests = (garden.harvests ?? []).filter(harvest => harvest.growingPlaceId === place.id)
@@ -148,9 +160,9 @@ export function describePlantingPlace(place: GrowingPlace, garden: GardenData, a
     harvest.cropDescription,
     ...garden.plantStories.filter(story => harvest.plantStoryIds.includes(story.id)).map(story => story.plantName),
   ]).filter((name): name is string => Boolean(name)).map(plantKey))
-  return { place, container, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, harvestNames,
+  return { place, container, containerSurface, parent, ownSun, ownHours, ownShelter, inheritedLight, inheritedShelter, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, harvestNames,
     drainage: answers.drainage ?? place.plantingConditions?.drainage,
-    shelter: answers.shelter ?? place.shelter, water: place.plantingConditions?.water }
+    shelter: inheritedShelter ? parent?.shelter : ownShelter, water: place.plantingConditions?.water }
 }
 
 export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zoneIndex: number, month: string, following = false) {
@@ -226,8 +238,10 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   const inWindow = window.includes(month)
   // A seed chart cannot establish a nursery transplant window.
   if (profile.method !== 'nursery') score += inWindow ? 5 : window.length ? -5 : 0
-  const action = profile.method === 'direct' ? 'Sow directly' : profile.method === 'trays' ? 'Start in trays' :
-    profile.method === 'nursery' ? 'Plant a nursery plant' : 'Plant in place'
+  const target = spot.containerSurface ? 'a suitable container here' : spot.container ? 'this container' : undefined
+  const action = profile.method === 'direct' ? (target ? 'Sow in ' + target : 'Sow directly') :
+    profile.method === 'trays' ? 'Start in trays' : profile.method === 'nursery' ?
+      (target ? 'Transplant into ' + target : 'Plant a nursery plant') : (target ? 'Plant in ' + target : 'Plant in place')
   const timing = profile.method === 'nursery' ? 'Check the nursery label and local conditions for planting out.' :
     !window.length ? 'Local dates are unavailable. Check local guidance or the seed packet.' :
     inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`

@@ -14,6 +14,7 @@ function load(file) {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
   new Function('require', 'module', 'exports', code)(name => {
+    if (name.endsWith('.css')) return {}
     if (!name.startsWith('.')) return require(name)
     const base = path.resolve(path.dirname(file), name)
     const match = ['', '.ts', '.tsx'].map(ext => base + ext).find(candidate => fs.existsSync(candidate))
@@ -91,3 +92,51 @@ assert.match(renderCompanion('Broccoli'), /Alyssum near brassicas/)
 assert.match(renderCompanion('Snow peas'), /Companions for peas/)
 assert.doesNotMatch(renderCompanion('Snow peas'), /Alyssum near brassicas/)
 console.log('Crop identity checks passed: varieties across search, companions and rotation; ambiguous names; and no stale broccoli advice.')
+
+const { outlineForPlace, usefulDrawing, safeMapFeatures, propertyAreaId } = load('src/data/gardenMap.ts')
+const { fitCamera } = load('src/data/gardenMap.ts')
+const GardenMap = load('src/components/knowledge/GrowingPlaceMap.tsx').default
+assert.equal(usefulDrawing([{x:1,y:1},{x:2,y:2},{x:3,y:3}], 'area'), false)
+assert.equal(usefulDrawing([{x:1,y:1},{x:1,y:1}], 'line'), false)
+const shape = [{x:14,y:18},{x:31,y:17},{x:31,y:37},{x:20,y:29}]
+const boundary = outlineForPlace(shape)
+assert.equal(boundary.mapPosition.x, 22.5)
+assert.equal(boundary.mapPosition.y, 27)
+assert.equal(boundary.mapFootprint.outline.length, 4)
+assert.equal(boundary.mapFootprint.width, 17)
+const camera = fitCamera(420,620,420,930)
+assert.ok(Math.abs(camera.scale - 2/3) < 0.000001 && Math.abs(camera.x - 70) < 0.000001)
+const deck = {id:'deck',name:'Pool deck',kind:'deck',mapAreaId:'lower',sunlight:'part-sun',shelter:'well-sheltered',plantingConditions:{directSun:'morning',directSunHours:4}}
+const pot = {id:'pot',name:'Blue pot',kind:'pot',mapParentPlaceId:'deck'}
+const layoutGarden = {growingPlaces:[deck,pot],plantStories:[],harvests:[]}
+assert.equal(propertyAreaId(pot,layoutGarden.growingPlaces),'lower')
+const deckConditions = describePlantingPlace(deck,layoutGarden)
+const potConditions = describePlantingPlace(pot,layoutGarden)
+assert.equal(deckConditions.containerSurface,true)
+assert.equal(potConditions.sunlight,'part-sun')
+assert.equal(potConditions.directSun,'morning')
+assert.equal(potConditions.shelter,'well-sheltered')
+assert.equal(potConditions.ownSun,undefined)
+assert.equal(potConditions.ownShelter,undefined)
+assert.equal(describePlantingPlace({...pot,sunlight:'full-sun',shelter:'very-exposed'},layoutGarden).sunlight,'full-sun')
+assert.equal(describePlantingPlace(pot,layoutGarden,{sunlight:'deep-shade'}).sunlight,'deep-shade')
+assert.equal(describePlantingPlace({...pot,mapParentPlaceId:'missing'},layoutGarden).sunlight,undefined)
+const { recommendPlanting } = load('src/utils/placePlanting.ts')
+const lettuceEntry = entries.find(e => e.name.toLowerCase() === 'lettuce')
+assert.match(recommendPlanting(lettuceEntry,deckConditions,zone,december).action,/container here/)
+const mapFeatures = [
+  {id:'lower',name:'Lower garden',kind:'area',points:shape},
+  {id:'yard',name:'Sheep yards',kind:'animal-run',points:shape},
+  {id:'trough',name:'Paddock trough',kind:'trough',points:[shape[0]]},
+]
+assert.equal(safeMapFeatures([...mapFeatures,{id:'bad',name:'bad',kind:'unknown',points:[]}]).length,3)
+const mapMarkup = renderToStaticMarkup(React.createElement(GardenMap,{
+  places:[deck,pot], plants:[], plans:[], mapFeatures, onSaveFeatures(){}, onCreatePlace(){},
+  onUpdate(){}, onOpen(){}, onPlantingAdvice(){},
+}))
+assert.match(mapMarkup,/Open full-screen map/)
+assert.match(mapMarkup,/Lower garden/)
+assert.match(mapMarkup,/Sheep yards/)
+assert.match(mapMarkup,/Paddock trough/)
+assert.match(mapMarkup,/Blue pot/)
+console.log('Garden map checks passed: outline sizes, full-screen fit, area and farm landmarks, container guidance, inherited conditions and local overrides.')

@@ -36,10 +36,10 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
       const completed = await onSave({
         ...place,
         sunlight: spot.recordedLight,
-        shelter: spot.shelter,
+        shelter: spot.ownShelter,
         plantingConditions: {
-          ...saved, space: spot.space, drainage: spot.drainage, directSun: spot.directSun,
-          directSunHours: typeof spot.directSunHours === 'number' ? spot.directSunHours : undefined,
+          ...saved, space: spot.space, drainage: spot.drainage, directSun: spot.ownSun,
+          directSunHours: typeof spot.ownHours === 'number' ? spot.ownHours : undefined,
           reviewedMoveId: showAll && reviewMove ? lastMove.id : saved?.reviewedMoveId,
         },
         updatedAt: new Date().toISOString(),
@@ -69,13 +69,13 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
           </select>
         </label>}
         {showAll && <label>When does it get direct sun?
-          <select value={spot.directSun ?? ''} onChange={event => update({ directSun: event.target.value as PlaceAnswers['directSun'], ...(event.target.value === 'none' ? { directSunHours: '' } : {}) })}>
+          <select value={spot.ownSun ?? ''} onChange={event => update({ directSun: event.target.value as PlaceAnswers['directSun'], ...(event.target.value === 'none' ? { directSunHours: '' } : {}) })}>
             <option value="">Not recorded</option>
             {Object.entries(directSunLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>}
-        {showAll && spot.directSun !== 'none' && <label>Hours of direct sun (optional)
-          <select value={spot.directSunHours ?? ''} onChange={event => update({
+        {showAll && spot.ownSun !== 'none' && <label>Hours of direct sun (optional)
+          <select value={spot.ownHours ?? ''} onChange={event => update({
             directSunHours: event.target.value ? Number(event.target.value) : '',
           })}>
             <option value="">Not sure</option>
@@ -101,7 +101,7 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
             </select>
           </label>
           <label>How sheltered is it?
-            <select value={spot.shelter ?? ''} onChange={event => update({ shelter: (event.target.value || undefined) as PlaceAnswers['shelter'] })}>
+            <select value={spot.ownShelter ?? ''} onChange={event => update({ shelter: (event.target.value || undefined) as PlaceAnswers['shelter'] })}>
               <option value="">{place.shelter ? 'Use saved shelter' : 'I’m not sure yet'}</option>
               <option value="very-exposed">Very exposed</option><option value="some-shelter">Some shelter</option>
               <option value="well-sheltered">Well sheltered</option><option value="fully-protected">Fully protected</option>

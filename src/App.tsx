@@ -7486,6 +7486,11 @@ if (
     return (
       <>
         <GardenPlaces
+          gardenMapFeatures={gardenData.gardenMapFeatures}
+          mapPlants={gardenData.plantStories}
+          mapPlans={gardenData.plans ?? []}
+          onSaveMapFeatures={gardenMapFeatures => handleGardenKnowledgeDataChange({ ...gardenData, gardenMapFeatures })}
+          onCreateMapPlace={handleAddGrowingPlace}
           onPlantingAdvice={id => openPlantingAdvice(id, false, undefined, true)}
           onUpdatePlace={handleUpdateGrowingPlace}
           gardenPlaces={

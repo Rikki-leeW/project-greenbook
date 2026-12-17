@@ -61,7 +61,11 @@ export default function PlacePlantingAdvice({
     {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
       assessedCount === 0 && notAssessedCount > 0
         ? 'No place-specific assessment is available for the plants in this filter. Check the regional catalogue below.'
-        : 'No assessed matches for the current light, season and filters. Check which part of the bed gets direct sun, or change the month to see what could fit later.'}</p>}
+        : 'No assessed matches for the current light, season and filters. Check which part of this place gets direct sun, or change the month to see what could fit later.'}</p>}
+    {spot.containerSurface && <p>These suggestions are for containers on this surface. Open a specific pot to use its size, drainage and conditions.</p>}
+    {spot.parent && (spot.inheritedLight || spot.inheritedShelter) && <p>
+      Using {spot.inheritedLight && spot.inheritedShelter ? 'light and shelter' : spot.inheritedLight ? 'light' : 'shelter'} recorded for {spot.parent.name}. Update this container if its conditions differ.
+    </p>}
     {notAssessedCount > 0 && <p>
       Sprig assessed {assessedCount} {assessedCount === 1 ? 'plant' : 'plants'} for this spot.
       {' '}{notAssessedCount} {notAssessedCount === 1 ? 'other plant is' : 'other plants are'} in the filtered catalogue below,

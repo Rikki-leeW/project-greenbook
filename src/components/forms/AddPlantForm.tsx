@@ -1308,9 +1308,7 @@ export default function AddPlantForm({
     })
     .map(setup => ({
       value: setup.id,
-      label: setup.name.trim().toLowerCase() === 'hydroponics'
-        ? 'Snaplock Bag'
-        : setup.name,
+      label: setup.name,
     }))
 
   function saveStartingSetupName() {
@@ -3431,8 +3429,15 @@ const beganFromSeed =
                 {isStartingSetupPickerOpen && (
                   <div className="starting-setup-help">
                     <p className="form-whisper">
-                      This records the reusable setup, such as a snaplock bag, seed snail, propagation tray, pot or jar of water. It is separate from what the Plant Story began from.
+                      Record how you started the plant, independently of where it will grow. A snaplock bag or seed tray does not need a mapped place.
                     </p>
+                    {startMethod === 'seed' && <button type="button" className="sprig-picker-custom-trigger" onClick={() => {
+                      const id = createStartingSetup('Snaplock Bag')
+                      if (id) {
+                        setSeedSowingLocation('elsewhere')
+                        setStartingSetupIds(current => uniqueIds([...current, id]))
+                      }
+                    }}>Use a snaplock bag</button>}
 
                     {(onUpdateRecipe || onDeleteRecipe) && (
                       <button
