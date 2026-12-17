@@ -4,6 +4,7 @@ import { windowMonths } from '../data/sowingWindows'
 export const growingSources = {
   containers: 'https://www.rhs.org.uk/vegetables/containers',
   spacing: 'https://www.rhs.org.uk/advice/beginners-guide/vegetable-basics/seed-sowing-techniques/planning-a-vegetable-garden',
+  peas: 'https://agroecology.ucsc.edu/documents/for-the-gardener/peas.pdf',
   companion: 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/companion-planting-in-home-gardens',
   prevention: 'https://hort.extension.wisc.edu/articles/floating-row-cover/',
   pest: 'https://extension.wsu.edu/pnw-gardeners-handbook/chapter-21-plant-health-care-and-integrated-pest-management/',
@@ -164,7 +165,24 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, recordedHarvest, source }
 }
 
+export function isGardenPea(name: string) {
+  return /^(?:(?:snow|sugar snap|snap|garden|shelling) )?peas?$/.test(plantKey(name))
+}
+
+export const peaSuccessors = [
+  { crops: 'Lettuce or spinach', timing: 'Use the space for a short leafy crop while conditions are still cool.' },
+  { crops: 'Radish or turnip', timing: 'Sow a quick root crop if the local sowing window is open.' },
+  { crops: 'Beetroot', timing: 'Sow after the trellis comes down if the next sowing window suits.' },
+]
+
+export const peaCompanions = [
+  { crop: 'Leaf lettuce', placement: 'Grow along the bright edge of the trellis and harvest before the peas fill out.' },
+  { crop: 'Baby spinach', placement: 'Use a short row beside the trellis while there is enough light.' },
+  { crop: 'Radishes', placement: 'Sow a quick row outside the pea stems so you can pull the roots without disturbing them.' },
+]
+
 export function growingFamily(name: string) {
+  if (isGardenPea(name)) return 'legume'
   const key = plantKey(name)
   if (/\bsweet potato(?:es)?\b/.test(key)) return 'morning glory'
   if (/\b(potato(?:es)?|sebago|dutch cream)\b/.test(key)) return 'nightshade'
@@ -188,6 +206,12 @@ export function cropCare(name: string) {
     inspect: 'Check where spotting began and whether it is moving up the plant. Several tomato leaf diseases start on lower leaves. Compare the spots and their spread before choosing a treatment.',
     soil: 'If potatoes or other nightshades grew in this patch, consider putting the tomato in a different patch or a pot with fresh mix.',
     source: 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-tomatoes',
+  }
+  if (isGardenPea(name)) return {
+    competition: 'Train climbing peas up their own trellis and leave room to pick pods. Harvest short crops along the bright edge before the pea canopy closes.',
+    prevention: 'Keep the vines on a support with airflow, and water at soil level. Remove declining vines after the last picking.',
+    soil: 'Try lettuce, spinach or radishes after the peas finish if they suit your sowing window. Peas can fix nitrogen with root bacteria. Harvest removes some of that nitrogen, and any benefit from healthy residues comes as they break down.',
+    source: growingSources.peas,
   }
   if (growingFamily(name) === 'cucurbit') return {
     competition: 'Give squash and pumpkin runners a clear direction away from short crops. Trellis suitable cucumbers to keep paths and neighbouring rows open.',
@@ -224,6 +248,13 @@ export function plantingCompanion(name: string, spot?: PlantingPlace) {
       roomy && !spot.container ? 'Try basil at the sunny bed edge. Give both plants their mature spacing and leave airflow around the tomato.' :
         'Use a separate pot unless you have verified room for both plants at mature size. Give both sun and regular water.',
     extra: 'Shared growing conditions make this a practical pairing. A yield or pest benefit depends on conditions and is worth testing.',
+  }
+  if (isGardenPea(name)) return {
+    title: 'Companions for peas',
+    evidence: 'Planting options',
+    text: cramped ? 'Give the peas their own container and use a separate pot for these short crops.' :
+      'Give climbing peas a trellis and use the bright edge for short crops while both are in season.',
+    extra: 'Peas can fix nitrogen with root bacteria. How much remains for the next crop depends on the harvest and what plant material breaks down in the soil.',
   }
   if (cropCare(name)?.source.endsWith('/growing-potatoes')) return {
     title: 'Bush beans in a separate row',

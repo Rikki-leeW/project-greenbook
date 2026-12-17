@@ -5,7 +5,7 @@ import { climates, months, seedStarting, seedStartingSource, sowingRows, sowingS
 import { describePlantingPlace, growingFamily, plantingCategory, recommendPlanting, supportedSowingRegion, type PlaceAnswers } from '../../utils/placePlanting'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import PlacePlantingAdvice, { type PlantingChoice } from './PlacePlantingAdvice'
-import { PlantingHistory } from './PlantingSoilCare'
+import { PlantingHistory } from './PlantingHistory'
 import PlantingCompanions, { type PlantingTrialDraft } from './PlantingCompanions'
 import { localDay, plantIllustrationTile, shiftDay } from './fieldGuideUtils'
 import './field-guide.css'
@@ -23,7 +23,8 @@ const alternateNames: Record<string, string> = {
 for (const [name, category, ...windows] of sowingRows) {
   const match = key(alternateNames[name] ?? name)
   const existing = entries.get(match)
-  entries.set(match, { name: existing?.name ?? name, category, aliases: [...(existing?.aliases ?? []), name], windows })
+  const aliases = name === 'Peas' ? ['Snow pea', 'Snow peas', 'Sugar snap pea', 'Sugar snap peas', 'Garden pea', 'Garden peas'] : []
+  entries.set(match, { name: existing?.name ?? name, category, aliases: [...(existing?.aliases ?? []), name, ...aliases], windows })
 }
 for (const name of ['Buckwheat', 'Crimson clover', 'Field peas', 'Forage oats', 'Vetch', 'LabLab', 'Phacelia']) {
   if (!entries.has(key(name))) entries.set(key(name), { name, category: 'Cover crops', aliases: [] })
@@ -139,6 +140,8 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   if (following) choices.sort((a, b) => Number(b.inWindow) - Number(a.inWindow) || b.score - a.score)
   const ranks = new Map(ranked.map(item => [item.entry.name, item.score]))
   if (spot) matches.sort((a, b) => (ranks.get(b.name) ?? -100) - (ranks.get(a.name) ?? -100))
+  const cropForAdvice = chosen?.name || (query.trim() && (guide.some(entry =>
+    [entry.name, ...entry.aliases].some(name => key(name) === key(query))) || initialTopic) ? query.trim() : '')
   const chosenKey = key(chosen?.name ?? '')
   const chartDetails = chosen ? seedStarting[chosenKey] ?? chosen.aliases.map(alias => seedStarting[key(alias)]).find(Boolean) : undefined
   const guidance = growingTips[chosenKey]
@@ -246,6 +249,10 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       </details>
       <label className="field-check"><input type="checkbox" disabled={zoneIndex < 0} checked={zoneIndex >= 0 && onlyNow} onChange={event => { setOnlyNow(event.target.checked); setOffset(0) }} /> In season this month</label>
     </div>
+    {(cropForAdvice || (!query.trim() && spot) || initialTopic) && <PlantingCompanions
+      initialTopic={initialTopic || (cropForAdvice ? 'pair' : undefined)} key={placeId}
+      plant={cropForAdvice || undefined} plantStoryId={originStory?.id ?? previous?.id}
+      spot={query.trim() && !cropForAdvice ? undefined : spot} onTrial={onPlantingTrial} onNext={() => showFollowing(true)} />}
     {garden.weatherLocation && <p>{useLocality ? `Locality from Garden Weather: ${garden.weatherLocation.label}.` : 'Climate-only view.'}
       {' '}<button type="button" className="field-button" onClick={() => setUseLocality(!useLocality)}>{useLocality ? 'Use climate only' : 'Use saved locality'}</button>
       {useLocality && spot && month === months[new Date().getMonth()] && onCheckForecast && !forecast && <>
@@ -277,10 +284,6 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       {following && <p>{priorFamily && `The shortlist skips known ${priorFamily} choices so you can consider a different family. `}
         If the space will sit empty, compare a locally suitable cover crop with planting another crop right away. Allow time for the cover crop to finish before the next planting.</p>}
     </>}
-    {(chosen || spot || initialTopic) && <PlantingCompanions initialTopic={initialTopic} key={chosen?.name ?? placeId} plant={chosen?.name || (initialTopic ? initialQuery || undefined : undefined)} plantStoryId={originStory?.id ?? previous?.id} spot={spot} onTrial={onPlantingTrial}
-      onNext={() => {
-        showFollowing(true)
-      }} />}
     {!selectedTypes.length && monthlyPicks}
     {chosen && <article className="field-crop" id="sprig-chosen-crop">
       <div className="field-heading">

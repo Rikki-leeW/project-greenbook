@@ -1,7 +1,7 @@
-import { PlantingHistory, soilCareSource } from './PlantingSoilCare'
+import { PlantingHistory, soilCareSource } from './PlantingHistory'
 import { useState } from 'react'
 import type { KnowledgeRelationship } from '../../types'
-import { cropCare, growingFamily, growingSources, plantingCompanion, type PlantingPlace } from '../../utils/placePlanting'
+import { cropCare, growingFamily, peaCompanions, peaSuccessors, isGardenPea, growingSources, plantingCompanion, type PlantingPlace } from '../../utils/placePlanting'
 
 export interface PlantingTrialDraft {
   title: string
@@ -30,7 +30,7 @@ export default function PlantingCompanions({ plant, plantStoryId, spot, initialT
   const linkedPlantId = spot?.occupied.find(story => story.plantName === subject)?.id ?? plantStoryId
   const caterpillars = problem === 'caterpillars' || (problem === 'unknown' && brassica && !activeProblem)
   return <details id="sprig-companion-care" className="field-crop" open={Boolean(initialTopic)}>
-    <summary>Companions, competition and what follows</summary>
+    <summary>{subject ? `Planting advice for ${subject}` : 'Companion planting and crop care'}</summary>
     {!plant && recordedCrops.length > 1 && <div className="field-controls"><label>Which crop?
       <select value={subject} onChange={event => {
         setSelectedCrop(event.target.value)
@@ -48,7 +48,14 @@ export default function PlantingCompanions({ plant, plantStoryId, spot, initialT
     </div>
     {topic === 'pair' && <>
       <h4>{idea.title}</h4><p><strong>{idea.evidence}.</strong> {idea.text}</p><p>{idea.extra}</p>
-      <p><strong>Folklore:</strong> A traditional claim that one companion repels all pests isn’t reliable enough to base a planting on. Test a specific outcome under comparable conditions.</p>
+      {isGardenPea(subject) && <>
+        <h5>Grow alongside</h5>
+        <ul>{peaCompanions.map(({ crop, placement }) => <li key={crop}><strong>{crop}.</strong> {placement}</li>)}</ul>
+        <h5>Plant after the peas finish</h5>
+        <ul>{peaSuccessors.map(({ crops, timing }) => <li key={crops}><strong>{crops}.</strong> {timing}</li>)}</ul>
+        <p><a href="https://ag.purdue.edu/department/hla/extension/extension-publications-library/ext-pubs/ho-124-w.html"
+          target="_blank" rel="noreferrer">Succession planting examples</a></p>
+      </>}
       {idea.evidence === 'Context-dependent' && <button type="button" className="field-button" onClick={() => onTrial({
         title: idea.title,
         question: `Does ${idea.title.toLowerCase()} make a measurable difference to growth or pest damage under otherwise similar conditions?`,
@@ -82,6 +89,6 @@ export default function PlantingCompanions({ plant, plantStoryId, spot, initialT
     </>}
     <p><a href={topic === 'pests' ? (problem === 'slugs' ? 'https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/slugs' :
       problem === 'unknown' && care ? care.source : !activeProblem && caterpillars ? growingSources.prevention : growingSources.pest) :
-      topic === 'soil' ? soilCareSource : topic === 'compete' ? care?.source ?? growingSources.spacing : growingSources.companion} target="_blank" rel="noreferrer">Growing guidance and evidence</a></p>
+      topic === 'soil' ? soilCareSource : topic === 'compete' ? care?.source ?? growingSources.spacing : isGardenPea(subject) ? growingSources.peas : growingSources.companion} target="_blank" rel="noreferrer">Growing guidance and evidence</a></p>
   </details>
 }

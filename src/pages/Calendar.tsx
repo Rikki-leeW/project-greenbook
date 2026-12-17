@@ -1,4 +1,5 @@
-import PlantingSoilCare, { PlantingHistory } from '../components/knowledge/PlantingSoilCare'
+import PlantingSoilCare from '../components/knowledge/PlantingSoilCare'
+import { PlantingHistory } from '../components/knowledge/PlantingHistory'
 import { describePlantingPlace } from '../utils/placePlanting'
 import SowingGuide from '../components/knowledge/SowingGuide'
 import type { PlantingTrialDraft } from '../components/knowledge/PlantingCompanions'
@@ -3954,7 +3955,7 @@ import FormTemplate from '../components/templates/FormTemplate'
             })
           }}>Calculator</button>
         </div>
-        {fieldView === 'care' && <PlantingSoilCare key={guideRequest} places={gardenData.growingPlaces}
+        {fieldView === 'care' && <PlantingSoilCare key={guideRequest} garden={gardenData} onTrial={onPlantingTrial}
           initialPlaceId={guideParams.get('place') ?? ''} onOpenGuide={(placeId, topic, next) => {
             const params = new URLSearchParams()
             if (placeId) params.set('place', placeId)
