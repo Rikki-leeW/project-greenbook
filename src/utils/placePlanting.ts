@@ -1,7 +1,8 @@
 import type { GardenData, GardenWeatherLocation, GrowingPlace } from '../types'
 import { windowMonths } from '../data/sowingWindows'
-import { canonicalCropKey, cropFamilyFor, cropKey, sameCrop } from '../data/cropIdentity'
+import { canonicalCropKey, cropFamilyFor, cropKey } from '../data/cropIdentity'
 import { mapContainerKinds, mapSurfaceKinds } from '../data/gardenMap'
+import { plantingEvidenceAt, plantingEvidenceFor } from './placePlantingEvidence'
 
 export const growingSources = {
   containers: 'https://www.rhs.org.uk/vegetables/containers',
@@ -155,12 +156,10 @@ export function describePlantingPlace(place: GrowingPlace, garden: GardenData, a
   const inheritedShelter = Boolean(!ownShelter && parent?.shelter && parent.shelter !== 'not-sure')
   const space = answers.space ?? place.plantingConditions?.space
   const question = !sunlight ? 'sunlight' : occupied.length && !answers.room ? 'room' : container && !space ? 'space' : undefined
-  const localHarvests = (garden.harvests ?? []).filter(harvest => harvest.growingPlaceId === place.id)
-  const harvestNames = new Set(localHarvests.flatMap(harvest => [
-    harvest.cropDescription,
-    ...garden.plantStories.filter(story => harvest.plantStoryIds.includes(story.id)).map(story => story.plantName),
-  ]).filter((name): name is string => Boolean(name)).map(plantKey))
-  return { place, container, containerSurface, parent, ownSun, ownHours, ownShelter, inheritedLight, inheritedShelter, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, harvestNames,
+  const localEvidence = plantingEvidenceAt(place, garden)
+  const lightFromAnswers = answers.sunlight !== undefined || answers.directSun !== undefined || answers.directSunHours !== undefined
+  const drainageFromAnswers = answers.drainage !== undefined
+  return { place, container, containerSurface, parent, ownSun, ownHours, ownShelter, inheritedLight, inheritedShelter, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, localEvidence, lightFromAnswers, drainageFromAnswers,
     drainage: answers.drainage ?? place.plantingConditions?.drainage,
     shelter: inheritedShelter ? parent?.shelter : ownShelter, water: place.plantingConditions?.water }
 }
@@ -191,9 +190,10 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
     else reject('The recorded light is a poor match.')
   } else {
     score += (profile.light === 'part' && light === 2) || (profile.light === 'shade' && light === 1) ? 8 : 5
+    const lightAt = spot.lightFromAnswers ? 'The light you entered' : spot.inheritedLight ? 'Light recorded for the parent surface' : 'The recorded light'
     reasons.push(spot.directSun === 'morning' && profile.light === 'part'
       ? 'Morning sun and afternoon shade can suit this crop.'
-      : `The recorded ${spot.sunlight?.replaceAll('-', ' ')} suits it.`)
+      : `${lightAt} (${typeof spot.directSunHours === 'number' ? 'about ' + spot.directSunHours + ' h direct sun' : spot.sunlight?.replaceAll('-', ' ')}) suits this crop.`)
   }
   if (spot.space === 'compact' && profile.space !== 'compact') reject('It needs more mature root or canopy space.')
   else if (spot.container && profile.space === 'spreads') reject('A spreading plant needs ground space beyond this container.')
@@ -219,7 +219,7 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
     if (spot.container) checks.push('Use a dwarfing rootstock and confirm the pot size with the nursery.')
   }
   if (spot.drainage === 'stays-wet') reject('Improve drainage or choose another position before planting.')
-  else if (spot.drainage === 'free-draining') { reasons.push('The saved drainage suits it.'); score += 2 }
+  else if (spot.drainage === 'free-draining') { reasons.push(spot.drainageFromAnswers ? 'The drainage you entered suits this crop.' : 'The saved drainage suits this crop.'); score += 2 }
   else if (spot.container) checks.push('Check the container has drainage holes.')
   if (spot.water === 'limited' && profile.water === 'regular') { score -= 5; checks.push('It needs regular water, especially while establishing.') }
   else if (spot.water === 'limited' && profile.water === 'lower') { score += 5; reasons.push('Lower water needs once established suit this spot.') }
@@ -245,11 +245,13 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   const timing = profile.method === 'nursery' ? 'Check the nursery label and local conditions for planting out.' :
     !window.length ? 'Local dates are unavailable. Check local guidance or the seed packet.' :
     inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`
-  const recordedHarvest = [entry.name, ...entry.aliases].some(name => [...spot.harvestNames].some(harvest => sameCrop(name, harvest)))
-  if (recordedHarvest) score += 2
+  const evidence = plantingEvidenceFor([entry.name, ...entry.aliases], spot.localEvidence)
+  score += evidence.rankingBonus
+  const fit = unsuitable ? 'Poor fit here' : !reasons.length ? 'Possible, but check this spot' :
+    checks.length ? 'Could suit with a few checks' : 'Fits the conditions recorded'
   const source = heatSeason && profile.benefitsFromAfternoonShadeInHeat ? growingSources.lettuceHeat : plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
     plantKey(entry.name) === 'impatiens' ? growingSources.impatiens : undefined
-  return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, recordedHarvest, source }
+  return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, fit, evidence, source }
 }
 
 export function assessPlantingCandidates(

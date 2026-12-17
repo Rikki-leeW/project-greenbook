@@ -28,11 +28,6 @@ export default function PlacePlantingAdvice({
   onFollow: () => void
   onExplore: () => void
 }) {
-  const notesFor = (choice: PlantingChoice) => [...choice.reasons, ...choice.checks]
-  const commonNotes = choices.length > 1 ? notesFor(choices[0]).filter(note =>
-    choices.every(choice => notesFor(choice).includes(note))) : []
-  const sharedTiming = choices.length > 1 && choices.every(choice => choice.timing === choices[0].timing)
-    ? choices[0].timing : undefined
   const forecastDays = forecast?.days ?? []
   const cold = forecastDays.some(day => day.min !== undefined && day.min <= 2)
   const heat = forecastDays.some(day => day.max !== undefined && day.max >= 35)
@@ -71,18 +66,19 @@ export default function PlacePlantingAdvice({
       {' '}{notAssessedCount} {notAssessedCount === 1 ? 'other plant is' : 'other plants are'} in the filtered catalogue below,
       but Sprig doesn’t have enough growing information to assess {notAssessedCount === 1 ? 'it' : 'them'} for this spot.
     </p>}
-    {choices.length > 0 && <p>These are possibilities for this place. {sharedTiming} {commonNotes.join(' ')}</p>}
-    {choices.map(choice => {
-      const notes = notesFor(choice).filter(note => !commonNotes.includes(note))
-      const timing = choice.timing !== sharedTiming ? choice.timing : ''
-      return <article key={choice.entry.name} className="field-history">
+    {choices.length > 0 && <p>These suggestions use the conditions you’ve entered and published growing guidance. They are not a prediction of how the crop will do.</p>}
+    {choices.map(choice => <article key={choice.entry.name} className="field-history">
       <h4>{choice.entry.name} <small>· {plantingCategory(choice.entry)}</small></h4>
-      {timing && <p>{timing}</p>}
-      {choice.recordedHarvest && <p><strong>Garden history:</strong> A harvest of this crop was recorded at this place.</p>}
-      {notes.slice(0, 2).map(note => <p key={note}>{note}</p>)}
-      {notes.length > 2 && <details>
+      <p><strong>Place fit:</strong> {choice.fit}.</p>
+      <p><strong>When:</strong> {choice.timing}</p>
+      <p><strong>Why here:</strong> {choice.reasons[0] ?? 'There isn’t enough recorded about this spot to confirm a good fit yet.'}</p>
+      {choice.checks[0] && <p><strong>Check first:</strong> {choice.checks[0]}</p>}
+      <p><strong>Your garden records:</strong> {choice.evidence.summary}</p>
+      {(choice.reasons.length > 1 || choice.checks.length > 1 || choice.evidence.details.length > 0) && <details>
         <summary>More about {choice.entry.name}</summary>
-        <p>{notes.slice(2).join(' ')}</p>
+        {choice.reasons.slice(1).map((reason, index) => <p key={index}>{reason}</p>)}
+        {choice.checks.slice(1).map((check, index) => <p key={index}><strong>Check:</strong> {check}</p>)}
+        {choice.evidence.details.length > 0 && <p><strong>What the records tell us:</strong> {choice.evidence.details.join(' ')}</p>}
       </details>}
       {choice.source && <a href={choice.source} target="_blank" rel="noreferrer">{choice.entry.name} growing guidance</a>}
       <div className="field-actions">
@@ -92,7 +88,7 @@ export default function PlacePlantingAdvice({
         </button>
       </div>
     </article>
-    })}
+    )}
     <div className="field-actions">
       {choices.length < totalChoices && <button type="button" className="field-button" onClick={onMore}>
         Show {Math.min(6, totalChoices - choices.length)} more suggestions

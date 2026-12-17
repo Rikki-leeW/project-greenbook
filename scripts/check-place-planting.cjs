@@ -141,3 +141,49 @@ assert.match(mapMarkup,/Paddock trough/)
 assert.doesNotMatch(mapMarkup,/Blue pot/)
 assert.match(mapMarkup,/Show pots on surfaces/)
 console.log('Garden map checks passed: outline sizes, full-screen fit, area and farm landmarks, container guidance, inherited conditions and local overrides.')
+
+const { plantingEvidenceAt, plantingEvidenceFor } = load('src/utils/placePlantingEvidence.ts')
+const { recommendPlanting: rankedPlant } = load('src/utils/placePlanting.ts')
+const potato = sowingRows.map(([name,category,...windows]) => ({name, aliases:[name],category,windows})).find(c => sameCrop(c.name,'Potato'))
+const old = {id:'old',plantName:'Sebago',status:'finished',currentGrowingPlaceId:'new-spot',
+  growingHistory:[{growingPlaceId:bed.id,startedDate:'2026-03-01',endedDate:'2026-06-30'}, {growingPlaceId:'new-spot',startedDate:'2026-06-30'}]}
+const failure = {id:'loss',plantName:'Dutch Cream',status:'failed',currentGrowingPlaceId:bed.id}
+const unrecorded = {id:'no-outcome',plantName:'Lettuce',currentGrowingPlaceId:bed.id,status:'growing'}
+const elsewhere = {id:'else',plantName:'Potato',currentGrowingPlaceId:'elsewhere',status:'growing'}
+const cropEvidenceGarden = { plantStories:[old,failure,unrecorded,elsewhere], harvests:[
+  {id:'backdated',date:'2026-06-20',plantStoryIds:['old'],measurementAmount:1.4,measurementUnit:'kilogram',quality:'good'},
+  {id:'moved',date:'2026-07-02',plantStoryIds:['old'],measurementAmount:4,quality:'good'},
+  {id:'moving-day',date:'2026-06-30',plantStoryIds:['old'],measurementAmount:4,quality:'good'},
+  {id:'explicit-elsewhere',date:'2026-06-20',plantStoryIds:['old'],growingPlaceId:'elsewhere',count:12},
+  {id:'explicit-unlinked',date:'2026-06-21',cropDescription:'Potatoes',plantStoryIds:[],growingPlaceId:bed.id,count:2},
+  {id:'no-yield',date:'2026-06-21',cropDescription:'Potatoes',plantStoryIds:[],growingPlaceId:bed.id,count:0},
+  {id:'wrong-crop',date:'2026-06-21',cropDescription:'Sweet potato',plantStoryIds:[],growingPlaceId:bed.id,count:4},
+  {id:'ambiguous-mix',date:'2026-06-21',plantStoryIds:['old','unrecorded'],growingPlaceId:bed.id,count:9},
+  {id:'explicit-loss',date:'2026-06-21',plantStoryIds:['old'],growingPlaceId:bed.id,quality:'poor'},
+]}
+const local = plantingEvidenceAt(bed,cropEvidenceGarden)
+const potatoEvidence = plantingEvidenceFor(['Potato'],local)
+assert.equal(potatoEvidence.harvestCount,3)
+assert.equal(potatoEvidence.quantifiedCount,2)
+assert.equal(potatoEvidence.empty,1)
+assert.equal(potatoEvidence.ratedWell,1)
+assert.equal(potatoEvidence.ratedPoorly,1)
+assert.equal(potatoEvidence.failed,1)
+assert.equal(potatoEvidence.rankingBonus,0)
+assert.match(potatoEvidence.summary,/marked failed here/)
+assert.match(potatoEvidence.details.join(' '),/Latest measured harvest: 2 gathered/)
+const resultsUnknown=plantingEvidenceFor(['Lettuce'],local)
+assert.match(resultsUnknown.summary,/outcome here hasn’t been recorded/)
+assert.equal(resultsUnknown.harvestCount,0)
+assert.equal(plantingEvidenceFor(['Sweet potato'],local).harvestCount,1)
+assert.equal(plantingEvidenceFor(['Tomato'],local).recorded,false)
+const clash = rankedPlant(potato,describePlantingPlace({...bed,sunlight:'deep-shade'},cropEvidenceGarden),zone,december)
+assert.equal(clash.unsuitable,true,'past produce never overrides a known poor fit')
+const noteChoice=rankedPlant(lettuceEntry,describePlantingPlace({...bed,plantingConditions:{directSun:'morning',directSunHours:5}},cropEvidenceGarden),zone,december)
+const evidenceMarkup=renderToStaticMarkup(React.createElement(PlacePlantingAdvice,{...fixture, spot:describePlantingPlace(bed,cropEvidenceGarden),choices:[noteChoice],totalChoices:1,assessedCount:1,notAssessedCount:0}))
+assert.match(evidenceMarkup,/Place fit:/)
+assert.match(evidenceMarkup,/Why here:/)
+assert.match(evidenceMarkup,/When:/)
+assert.match(evidenceMarkup,/Your garden records:/)
+assert.match(evidenceMarkup,/outcome here hasn’t been recorded/)
+console.log('Growing evidence checks passed: explicit and historical location, moved crops, ambiguous records, zero yield, failed stories, measured harvests and distinct reasons.')

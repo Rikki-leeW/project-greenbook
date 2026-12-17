@@ -321,7 +321,8 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
           }).sort((a, b) => b.result.score - a.result.score).slice(0, 4)
           return rankedPlaces.length ? <ul>{rankedPlaces.map(candidate => <li key={candidate.place.id}>
             <button type="button" className="field-button" onClick={() => { setPlaceId(candidate.place.id); setAnswers({}); setMoreChoices(0); setFollowing(false); setComparePlaces(false); setPlan(undefined) }}>{candidate.place.name}</button>
-            {' '}{candidate.result.unsuitable ? 'Poor fit. ' : ''}{[...candidate.result.reasons, ...candidate.result.checks].slice(0, 2).join(' ') || 'Check the growing conditions here.'}
+            <p><strong>{candidate.result.fit}.</strong> {candidate.result.unsuitable ? candidate.result.checks[0] : candidate.result.reasons[0] ?? candidate.result.checks[0]}</p>
+            <p>{candidate.result.timing} {candidate.result.evidence.summary}</p>
           </li>)}</ul> : <p>There isn’t enough plant guidance to rank places for this entry yet.</p>
         })()}
       </div>}
