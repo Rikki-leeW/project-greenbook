@@ -45,6 +45,51 @@ export function* gardenParts(garden: GardenData) {
   if (used) yield part.slice(0, used)
 }
 
+// Keep field boundaries and large embedded photos independent so a text
+// edit doesn't shift an image's bytes. The reader still sees the same lines.
+export function* gardenIncrementalParts(garden: GardenData, isolatePhotos = true) {
+  let part = new Uint8Array(gardenPartBytes)
+  let used = 0
+  let field: string | undefined
+  const images = /"data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=_-]{8192,}"/gi
+  function* flush() {
+    if (used) yield part.slice(0, used)
+    used = 0
+  }
+  function* append(text: string) {
+    const bytes = encoder.encode(text)
+    for (let offset = 0; offset < bytes.length;) {
+      const length = Math.min(bytes.length - offset, part.length - used)
+      part.set(bytes.subarray(offset, offset + length), used)
+      offset += length
+      used += length
+      if (used === part.length) {
+        yield part
+        part = new Uint8Array(gardenPartBytes)
+        used = 0
+      }
+    }
+  }
+  for (const line of gardenLines(garden)) {
+    const next = /^\["(?:array|field)","([^"]+)"/.exec(line)?.[1]
+    if (next !== undefined && next !== field) {
+      yield* flush()
+      field = next
+    }
+    let offset = 0
+    if (isolatePhotos) for (const image of line.matchAll(images)) {
+      const index = image.index
+      yield* append(line.slice(offset, index))
+      yield* flush()
+      yield* append(image[0])
+      yield* flush()
+      offset = index + image[0].length
+    }
+    yield* append(line.slice(offset) + '\n')
+  }
+  yield* flush()
+}
+
 export function gardenPartsReader() {
   const decoder = new TextDecoder('utf-8', { fatal: true })
   const fields = Object.create(null) as Record<string, unknown>

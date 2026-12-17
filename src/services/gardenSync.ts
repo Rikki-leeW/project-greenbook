@@ -3,7 +3,7 @@ import type { GardenData } from '../types'
 import { parseGardenBackup } from './backup'
 import { sprigDatabase, writeGardenToDatabase, type SprigGardenLink } from './sprigDatabase'
 import { normalizeGardenData } from './storage'
-import { canonicalGardenJson, gardenPartLimit, gardenParts, gardenPartsReader } from './gardenSyncParts'
+import { canonicalGardenJson, gardenIncrementalParts, gardenPartLimit, gardenParts, gardenPartsReader } from './gardenSyncParts'
 
 export const gardenSyncEnabled = Boolean(import.meta.env.VITE_GARDEN_SYNC_ENDPOINT)
 const endpoint = import.meta.env.VITE_GARDEN_SYNC_ENDPOINT
@@ -142,6 +142,8 @@ type DownloadStage = 'manifest' | 'part' | 'legacy'
 type DownloadRetry = { stage: DownloadStage; part?: number; nextAttempt: number }
 type GardenDownloadOptions = {
   signal?: AbortSignal
+  localGarden?: GardenData
+  onIncremental?: (supported: boolean) => void
   onProgress?: (received: number, total: number) => void
   onRetry?: (retry: DownloadRetry) => void
 }
@@ -172,7 +174,7 @@ async function getGardenDownload(
         throw new RetryableDownloadResponse()
       }
       const legacyBody = stage === 'manifest' && response.ok && response.headers.get('X-Garden-Chunks') === null
-      if (legacyBody) retryStage = 'legacy'
+      if (legacyBody && response.headers.get('X-Garden-Manifest') === null) retryStage = 'legacy'
       const packet = response.ok && (stage === 'part' || legacyBody) ? await response.arrayBuffer() : undefined
       checkAbort(options.signal)
       return { response, packet }
@@ -193,18 +195,149 @@ async function getGardenDownload(
   }
 }
 
+const maxIncrementalParts = 512
+const maxManifestBytes = 40 * 1024
+const maxIncrementalBytes = gardenPartLimit * 1024 * 1024
+
+async function incrementalKey(code: string, signal?: AbortSignal) {
+  const raw = await abortable(crypto.subtle.digest('SHA-256', encode.encode('garden-sync-blocks:' + code)), signal)
+  return abortable(crypto.subtle.importKey('raw', raw, { name:'HMAC', hash:'SHA-256' }, false, ['sign']), signal)
+}
+
+async function signIncremental(key: CryptoKey, bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) {
+  return hex(new Uint8Array(await abortable(crypto.subtle.sign('HMAC', key, bytes), signal)))
+}
+
+function blockContext(id: string) {
+  return encode.encode('garden-sync-v3-block:' + id)
+}
+
+function manifestContext(revision: string, ids: string[]) {
+  return encode.encode('garden-sync-v3-manifest:' + revision + ':' + ids.join(','))
+}
+
+async function parseManifest(packet: ArrayBuffer | undefined, token: CryptoKey, revision: string, signal?: AbortSignal) {
+  const invalid = () => new Error('The incremental garden could not be verified. Your local garden is unchanged.')
+  if (!packet || packet.byteLength > maxManifestBytes) throw invalid()
+  let decoded: { ids?: unknown; proof?: unknown }
+  try { decoded = JSON.parse(new TextDecoder('utf-8', { fatal:true }).decode(packet)) }
+  catch { throw invalid() }
+  const ids = decoded?.ids
+  if (!Array.isArray(ids) || !ids.length || ids.length > maxIncrementalParts ||
+    !ids.every((id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{64}$/.test(id))) throw invalid()
+  if (decoded.proof !== await signIncremental(token, manifestContext(revision, ids), signal)) throw invalid()
+  return ids
+}
+
+async function incrementalPlan(garden: GardenData, token: CryptoKey, signal?: AbortSignal) {
+  for (const isolatePhotos of [true, false]) {
+    const ids: string[] = []
+    let bytes = 0
+    let overflow = false
+    for (const block of gardenIncrementalParts(garden, isolatePhotos)) {
+      checkAbort(signal)
+      bytes += block.byteLength
+      if (ids.length >= maxIncrementalParts || bytes > maxIncrementalBytes) { overflow = true; break }
+      ids.push(await signIncremental(token, block, signal))
+    }
+    if (!overflow) return { ids, isolatePhotos }
+  }
+  return null
+}
+
+async function fetchIncrementalGarden(
+  code: string, authorization: string, key: CryptoKey, revision: string,
+  manifest: ArrayBuffer | undefined, options: GardenDownloadOptions,
+) {
+  const { signal, localGarden } = options
+  const token = await incrementalKey(code, signal)
+  const ids = await parseManifest(manifest, token, revision, signal)
+  const localPlan = localGarden ? await incrementalPlan(localGarden, token, signal) : null
+  const localPositions = new Map<string, number[]>()
+  localPlan?.ids.forEach((id, index) => {
+    const positions = localPositions.get(id)
+    if (positions) positions.push(index)
+    else localPositions.set(id, [index])
+  })
+  const localParts = localGarden && localPlan ? gardenIncrementalParts(localGarden, localPlan.isolatePhotos) : undefined
+  let localIndex = -1
+  // Plan a single forward read of the existing local garden, without holding
+  // a second in-memory copy of the photos. Reordered blocks fall back to GET.
+  let cursor = -1
+  const positions = ids.map(id => {
+    const index = localPositions.get(id)?.find(position => position > cursor)
+    if (index === undefined) return undefined
+    cursor = index
+    return index
+  })
+  const total = positions.filter(index => index === undefined).length
+  let received = 0
+  let totalBytes = 0
+  if (total) options.onProgress?.(0, total)
+  const reader = gardenPartsReader()
+  for (const [index, id] of ids.entries()) {
+    checkAbort(signal)
+    let plain: ArrayBuffer | undefined
+    const position = positions[index]
+    if (position !== undefined && localParts) {
+      while (localIndex < position) {
+        const next = localParts.next()
+        if (next.done) throw new Error('The garden changed while checking its saved blocks. Try again.')
+        localIndex++
+        if (localIndex === position) plain = next.value.buffer
+      }
+      if (!plain || await signIncremental(token, new Uint8Array(plain), signal) !== id) {
+        throw new Error('The saved garden changed during sync. Try again.')
+      }
+    } else {
+      const { response, packet } = await getGardenDownload(gardenUrl({ format:'3', block:id }), {
+        Authorization: authorization, 'If-Match': revision,
+      }, 'part', options, received + 1)
+      if (!response.ok || !packet || packet.byteLength < 29 || packet.byteLength > 1024 * 1024 + 28) {
+        throw new Error('The linked garden changed or a block could not be read. Your local garden is unchanged.')
+      }
+      plain = await abortable(crypto.subtle.decrypt({
+        name:'AES-GCM', iv:packet.slice(0, 12), additionalData:blockContext(id),
+      }, key, packet.slice(12)), signal)
+      if (await signIncremental(token, new Uint8Array(plain), signal) !== id) throw new Error('The garden block did not match its manifest.')
+      options.onProgress?.(++received, total)
+    }
+    if (!plain) throw new Error('A garden block was missing.')
+    totalBytes += plain.byteLength
+    if (totalBytes > maxIncrementalBytes) throw new Error('The linked garden exceeds the sync limit.')
+    reader.append(plain)
+  }
+  checkAbort(signal)
+  return { garden:reader.finish(), revision }
+}
+
+function incrementalDevice() {
+  try {
+    const saved = localStorage.getItem('sprig-sync-device-v3')
+    if (saved && /^[0-9a-f]{32}$/.test(saved)) return saved
+    const id = hex(crypto.getRandomValues(new Uint8Array(16)))
+    localStorage.setItem('sprig-sync-device-v3', id)
+    return id
+  } catch { return '' }
+}
+
 export async function fetchLinkedGarden(code: string, revision?: string, options: GardenDownloadOptions = {}) {
   const { signal } = options
   const { authorization, key } = await credentials(code, signal)
   checkAbort(signal)
   const headers = new Headers({ Authorization: authorization })
   if (revision) headers.set('If-None-Match', revision)
-  const { response, packet:legacy } = await getGardenDownload(gardenUrl({}), headers, 'manifest', options)
+  const { response, packet:legacy } = await getGardenDownload(gardenUrl({ incremental:'1', device:incrementalDevice() }), headers, 'manifest', options)
   checkAbort(signal)
+  options.onIncremental?.(response.headers.get('X-Garden-Incremental') === '1')
   if (response.status === 304) return null
+  if (response.status === 426) throw new Error('Update Garden of Mine on this device before syncing. Your local garden is unchanged.')
   if (response.status === 404) throw new Error('This garden code could not be found.')
   if (!response.ok) throw new Error('Could not reach your linked garden. Your local copy is still here.')
   const revisionTag = responseRevision(response)
+  if (response.headers.get('X-Garden-Manifest') === '1') {
+    return fetchIncrementalGarden(code, authorization, key, revisionTag, legacy, options)
+  }
   const count = response.headers.get('X-Garden-Chunks')
   if (count !== null) {
     const parts = Number(count)
@@ -266,9 +399,63 @@ async function sendUploadRequest(
   }
 }
 
+type UploadProgress = (partsSent: number, partCount?: number) => void
+
+export async function sendIncrementalGarden(
+  code: string, revision: string, garden: GardenData, fingerprint: string,
+  onProgress?: UploadProgress, onRetry?: (retry: UploadRetry) => void, signal?: AbortSignal,
+) {
+  const { authorization, key } = await credentials(code, signal)
+  const token = await incrementalKey(code, signal)
+  const blocks = await incrementalPlan(garden, token, signal)
+  if (!blocks) throw new Error('This garden exceeds the incremental sync limit. Your changes are still saved here.')
+  const plan = blocks.ids
+  const { response, packet } = await getGardenDownload(gardenUrl({format:'3'}), {Authorization:authorization}, 'manifest', {signal})
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error('Could not check the list of saved garden blocks.')
+  if (responseRevision(response) !== revision) return null
+  const previous = response.status === 204 ? [] : await parseManifest(packet, token, revision, signal)
+  const reusable = new Set(previous)
+  const missing = new Set(plan.filter(id => !reusable.has(id)))
+  const total = missing.size
+  const headers = { Authorization:authorization, 'If-Match':revision, 'Content-Type':'application/octet-stream' }
+  const upload = (await fingerprintBytes(encode.encode('v3:' + revision + fingerprint), signal)).slice(0,36)
+  let sent = 0
+  const accepted = (reply:Response) => {
+    if (reply.status === 412) return false
+    if (reply.status === 409) throw new Error('Another sync is pending. Try again after it finishes.')
+    if (!reply.ok) throw new Error("Couldn't send the garden changes. They are still saved here.")
+    return true
+  }
+  onProgress?.(0, total)
+  let index = 0
+  if (total) for (const bytes of gardenIncrementalParts(garden, blocks.isolatePhotos)) {
+    checkAbort(signal)
+    const id = plan[index++]
+    if (!missing.delete(id)) continue
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const encrypted = await abortable(crypto.subtle.encrypt({
+      name:'AES-GCM', iv, additionalData:blockContext(id),
+    }, key, bytes), signal)
+    const reply = await sendUploadRequest(gardenUrl({format:'3', upload, block:id}), {
+      method:'PUT', headers, body:new Blob([iv, encrypted]), redirect:'error',
+    }, nextAttempt => onRetry?.({stage:'part',part:sent + 1,nextAttempt}), signal)
+    if (!accepted(reply)) return null
+    onProgress?.(++sent,total)
+  }
+  if (missing.size) throw new Error('The garden changed while preparing the upload. Try syncing again.')
+  const target = '"' + (Number(revision.slice(1,-1)) + 1) + '"'
+  const proof = await signIncremental(token, manifestContext(target, plan), signal)
+  const reply = await sendUploadRequest(gardenUrl({format:'3', upload}), {
+    method:'POST', headers:{...headers, 'Content-Type':'application/json'},
+    body:JSON.stringify({ids:plan,proof}), redirect:'error',
+  }, nextAttempt => onRetry?.({stage:'finish',part:sent,nextAttempt}), signal)
+  return accepted(reply) ? responseRevision(reply) : null
+}
+
 export async function sendLinkedGarden(
   code: string, revision: string, garden: GardenData, fingerprint: string, pilotCode?: string,
-  onProgress?: (partsSent: number) => void,
+  onProgress?: UploadProgress,
   onRetry?: (retry: UploadRetry) => void,
   signal?: AbortSignal,
 ) {

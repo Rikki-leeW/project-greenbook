@@ -1,6 +1,13 @@
 const MAX_BYTES = 48 * 1024 * 1024
 const CHUNK_BYTES = 1024 * 1024
 const MAX_PARTS = 256
+const MAX_INCREMENTAL_PARTS = 512
+const MAX_INCREMENTAL_BYTES = MAX_PARTS * CHUNK_BYTES
+const MAX_MANIFEST = 40 * 1024
+const blockId = /^[0-9a-f]{64}$/
+const uploadId = /^[0-9a-f]{36}$/
+const deviceId = /^[0-9a-f]{32}$/
+const readyDevicePeriod = 14 * 24 * 60 * 60 * 1000
 const UPLOAD_IDLE_LIMIT = 90 * 1000
 
 export default {
@@ -14,7 +21,7 @@ export default {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, If-None-Match, X-Pilot-Code',
       'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
-      'Access-Control-Expose-Headers': 'ETag, X-Garden-Chunks',
+      'Access-Control-Expose-Headers': 'ETag, X-Garden-Chunks, X-Garden-Incremental, X-Garden-Manifest',
       'Cache-Control': 'no-store',
       Vary: 'Origin',
     }
@@ -45,6 +52,11 @@ export class LinkedGarden {
     this.sql.exec('CREATE TABLE IF NOT EXISTS segmented (id INTEGER PRIMARY KEY, parts INTEGER NOT NULL)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS uploads (id INTEGER PRIMARY KEY, token TEXT NOT NULL, revision INTEGER NOT NULL, touched INTEGER NOT NULL)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS staged (id INTEGER PRIMARY KEY, data BLOB NOT NULL)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS block_manifest (id INTEGER PRIMARY KEY, body TEXT NOT NULL)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS incremental_devices (id TEXT PRIMARY KEY, seen INTEGER NOT NULL)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, data BLOB NOT NULL)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS staged_blocks (id TEXT PRIMARY KEY, data BLOB NOT NULL)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS block_upload (id INTEGER PRIMARY KEY, token TEXT NOT NULL, revision INTEGER NOT NULL, touched INTEGER NOT NULL)')
   }
 
   revision() {
@@ -53,10 +65,28 @@ export class LinkedGarden {
 
   async fetch(request) {
     const params = new URL(request.url).searchParams
+    if (params.get('format') === '3') return this.incremental(request, params)
     if (request.method === 'GET') {
       const revision = this.revision()
       if (!revision) return new Response(null, { status: 404 })
       const headers = { ETag: '"' + revision + '"', 'Content-Type': 'application/octet-stream' }
+      const device = params.get('device') ?? ''
+      if (params.get('incremental') === '1' && deviceId.test(device)) {
+        const now = Date.now()
+        this.storage.transactionSync(() => {
+          this.sql.exec('DELETE FROM incremental_devices WHERE seen < ?', now - readyDevicePeriod)
+          const last = this.sql.exec('SELECT seen FROM incremental_devices WHERE id = ?', device).toArray()[0]?.seen
+          if (!last || now - last > 60 * 60 * 1000) {
+            this.sql.exec('INSERT OR REPLACE INTO incremental_devices VALUES (?, ?)', device, now)
+            this.sql.exec('DELETE FROM incremental_devices WHERE id NOT IN (SELECT id FROM incremental_devices ORDER BY seen DESC, id LIMIT 12)')
+          }
+        })
+        if (this.incrementalReady()) headers['X-Garden-Incremental'] = '1'
+      }
+      if (this.sql.exec('SELECT 1 FROM block_manifest WHERE id = 1').toArray().length) {
+        if (params.get('incremental') === '1') return this.incremental(request, params)
+        return new Response(null, { status: 426, headers })
+      }
       if (request.headers.get('If-None-Match') === headers.ETag) return new Response(null, { status: 304, headers })
       const segmented = this.sql.exec('SELECT parts FROM segmented WHERE id = 1').toArray()[0]
       if (segmented) {
@@ -76,6 +106,7 @@ export class LinkedGarden {
     const expected = request.headers.get('If-Match')
     if (!expected || !/^"\d+"$/.test(expected)) return new Response(null, { status: 428 })
     if (expected !== '"' + this.revision() + '"') return new Response(null, { status: 412 })
+    if (this.sql.exec('SELECT 1 FROM block_manifest WHERE id = 1').toArray().length) return new Response(null, { status: 426 })
     if (params.get('format') === '2') return this.uploadPart(request, params, expected)
     if (request.method !== 'PUT') return new Response(null, { status: 400 })
     if (request.headers.get('Content-Type') !== 'application/octet-stream' || !request.body) {
@@ -106,6 +137,116 @@ export class LinkedGarden {
       this.sql.exec('INSERT OR REPLACE INTO version VALUES (1, ?)', revision + 1)
       return new Response(null, { status: 204, headers: { ETag: '"' + (revision + 1) + '"' } })
     })
+  }
+
+  incrementalReady() {
+    return this.sql.exec('SELECT COUNT(*) AS count FROM incremental_devices WHERE seen >= ?', Date.now() - readyDevicePeriod).toArray()[0].count >= 2
+  }
+
+  async incremental(request, params) {
+    const revision = this.revision()
+    const tag = '"' + revision + '"'
+    const headers = { ETag: tag, 'X-Garden-Incremental':'1' }
+    const manifest = this.sql.exec('SELECT body FROM block_manifest WHERE id = 1').toArray()[0]
+    const id = params.get('block')
+    if (request.method === 'GET') {
+      if (!revision) return new Response(null, {status:404, headers})
+      if (!manifest) return new Response(null, {status:204, headers})
+      if (id === null) {
+        if (request.headers.get('If-None-Match') === tag) return new Response(null, {status:304, headers})
+        return new Response(manifest.body, {headers:{ ...headers, 'Content-Type':'application/json', 'X-Garden-Manifest':'1' }})
+      }
+      if (!blockId.test(id)) return new Response(null, {status:400, headers})
+      if (request.headers.get('If-Match') !== tag) return new Response(null, {status:412, headers})
+      const entry = this.sql.exec('SELECT data FROM blocks WHERE id = ?', id).toArray()[0]
+      return new Response(entry?.data ?? null, {status:entry ? 200 : 404, headers})
+    }
+    const expected = request.headers.get('If-Match')
+    if (expected !== tag || !revision) return new Response(null, {status:412, headers})
+    if (!manifest && !this.incrementalReady()) return new Response(null, {status:428, headers})
+    const upload = params.get('upload') ?? ''
+    if (!uploadId.test(upload)) return new Response(null, {status:400, headers})
+    if (id !== null && !blockId.test(id)) return new Response(null, {status:400, headers})
+    const isPut = request.method === 'PUT'
+    if ((isPut && id === null) || (!isPut && id !== null)) return new Response(null, {status:400, headers})
+    const body = await this.readLimited(request, isPut ? CHUNK_BYTES + 28 : MAX_MANIFEST)
+    if (!body) return new Response(null, {status:413, headers})
+    if (isPut && body.byteLength < 29) return new Response(null, {status:400, headers})
+    let ids, proof
+    if (!isPut) {
+      try {
+        const manifest = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(body))
+        ids = manifest.ids
+        proof = manifest.proof
+      } catch {
+        return new Response(null, {status:400, headers})
+      }
+      if (!Array.isArray(ids) || !ids.length || ids.length > MAX_INCREMENTAL_PARTS ||
+        ids.some(id => typeof id !== 'string' || !blockId.test(id)) || typeof proof !== 'string' || !blockId.test(proof)) return new Response(null, {status:400, headers})
+    }
+    return this.storage.transactionSync(() => {
+      if (this.revision() !== revision) return new Response(null, {status:412, headers})
+      const pending = this.sql.exec('SELECT token, revision, touched FROM block_upload WHERE id = 1').toArray()[0]
+      const own = pending?.revision === revision && pending.token === upload
+      if (isPut) {
+        if (this.sql.exec('SELECT 1 FROM blocks WHERE id = ?', id).toArray().length) return new Response(null, {status:204, headers})
+        if (!own) {
+          if (pending?.revision === revision && pending.touched > Date.now() - UPLOAD_IDLE_LIMIT) {
+            return new Response(null, {status:409, headers})
+          }
+          this.sql.exec('DELETE FROM staged_blocks')
+          this.sql.exec('INSERT OR REPLACE INTO block_upload VALUES (1, ?, ?, ?)', upload, revision, Date.now())
+        }
+        const metrics = this.sql.exec('SELECT COUNT(*) AS count, COALESCE(SUM(length(data)),0) AS size FROM staged_blocks WHERE id != ?', id).toArray()[0]
+        if (metrics.count >= MAX_INCREMENTAL_PARTS || metrics.size + body.byteLength > MAX_INCREMENTAL_BYTES + 28 * MAX_INCREMENTAL_PARTS) {
+          return new Response(null, {status:413, headers})
+        }
+        this.sql.exec('INSERT OR REPLACE INTO staged_blocks VALUES (?, ?)', id, body)
+        this.sql.exec('UPDATE block_upload SET touched = ? WHERE id = 1', Date.now())
+        return new Response(null, {status:204, headers})
+      }
+      let size = 0
+      const retained = new Set(ids)
+      // Verify every requested block exists before changing any committed data.
+      const sizes = new Map(this.sql.exec('SELECT id, length(data) AS size FROM blocks').toArray().map(row => [row.id,row.size]))
+      const staged = new Map(own ? this.sql.exec('SELECT id, length(data) AS size FROM staged_blocks').toArray().map(row => [row.id,row.size]) : [])
+      for (const name of ids) {
+        const bytes = sizes.get(name) ?? staged.get(name)
+        if (!bytes) return new Response(null, {status:409, headers})
+        size += bytes - 28
+      }
+      if (size > MAX_INCREMENTAL_BYTES) return new Response(null, {status:413, headers})
+      for (const name of retained) if (!sizes.has(name)) {
+        this.sql.exec('INSERT INTO blocks SELECT id, data FROM staged_blocks WHERE id = ?', name)
+      }
+      for (const name of sizes.keys()) if (!retained.has(name)) this.sql.exec('DELETE FROM blocks WHERE id = ?', name)
+      this.sql.exec('INSERT OR REPLACE INTO block_manifest VALUES (1, ?)', JSON.stringify({ ids, proof }))
+      this.sql.exec('DELETE FROM chunks')
+      this.sql.exec('DELETE FROM segmented')
+      this.sql.exec('DELETE FROM staged')
+      this.sql.exec('DELETE FROM uploads')
+      this.sql.exec('DELETE FROM staged_blocks')
+      this.sql.exec('DELETE FROM block_upload')
+      this.sql.exec('INSERT OR REPLACE INTO version VALUES (1, ?)', revision + 1)
+      return new Response(null, {status:204, headers:{...headers, ETag:'"' + (revision + 1) + '"'}})
+    })
+  }
+
+  async readLimited(request, limit) {
+    if (!request.body) return null
+    const reader = request.body.getReader()
+    const result = new Uint8Array(limit)
+    let size = 0
+    for (;;) {
+      const {value, done} = await reader.read()
+      if (done) return result.slice(0,size).buffer
+      if (size + value.byteLength > limit) {
+        await reader.cancel()
+        return null
+      }
+      result.set(value, size)
+      size += value.byteLength
+    }
   }
 
   async uploadPart(request, params, expected) {

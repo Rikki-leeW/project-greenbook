@@ -4,7 +4,7 @@ import { downloadGardenBackup } from '../services/backup'
 import { makeGardenSyncReceipt } from '../services/gardenSyncReceipt'
 import {
   commitGardenSync, createGardenLinkCode, describeGardenSyncSnapshot, fetchLinkedGarden, gardenHasLocalData,
-  gardenSyncEnabled, gardenSyncFingerprint, matchesGardenSyncBaseline, sendLinkedGarden,
+  gardenSyncEnabled, gardenSyncFingerprint, matchesGardenSyncBaseline, sendIncrementalGarden, sendLinkedGarden,
 } from '../services/gardenSync'
 import { sprigDatabase, type SprigGardenLink } from '../services/sprigDatabase'
 import { waitForPendingGardenSaves } from '../services/storage'
@@ -214,7 +214,12 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
 
     if (interactive) setStatus('Checking for a newer garden. Keep this app open.')
     const { current, displayed, updatedAt, fingerprint, partCount } = await savedGarden(signal)
-    const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision, receiveCallbacks(signal))
+    let useIncremental = false
+    const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision, {
+      ...receiveCallbacks(signal),
+      localGarden:current,
+      onIncremental:supported => { useIncremental = supported },
+    })
     signal.throwIfAborted()
     setLastChecked(new Date().toISOString())
     let sent = false
@@ -237,22 +242,31 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     } else if (!unchanged) {
       beginTransfer()
       let sentParts = 0
-      const countLabel = () => `${sentParts} of ${partCount} parts sent.`
-      setStatus(`Sending garden changes. ${countLabel()} Keep this app open.`)
+      let total = useIncremental ? undefined : partCount
+      const countLabel = () => total === undefined ? '' : ` ${sentParts} of ${total} parts sent.`
+      setStatus(`Preparing garden changes.${countLabel()} Keep this app open.`)
       let updated: string | null
+      function reportProgress(count: number, nextTotal?: number) {
+        if (signal.aborted || unlinkRequested.current) return
+        sentParts = count
+        if (nextTotal !== undefined) total = nextTotal
+        const status = sentParts === total ? (total === 0 ? 'Finishing sync.' : 'All parts sent. Finishing sync.') :
+          useIncremental ? 'Sending changed garden parts.' : 'Sending garden changes.'
+        setStatus(`${status}${countLabel()} Keep this app open.`)
+      }
+      function reportRetry({ stage, part }: {stage:'part' | 'finish'; part:number}) {
+        if (signal.aborted || unlinkRequested.current) return
+        setStatus(`${stage === 'finish' ? 'Retrying the final sync step.' : `Retrying upload part ${part}.`}${countLabel()} Keep this app open.`)
+      }
       try {
-        updated = await sendLinkedGarden(currentLink.code, revision, current, fingerprint, undefined, count => {
-          if (signal.aborted || unlinkRequested.current) return
-          sentParts = count
-          setStatus(`${count === partCount ? 'All parts sent. Finishing sync.' : 'Sending garden changes.'} ${countLabel()} Keep this app open.`)
-        }, ({ stage, part }) => {
-          if (signal.aborted || unlinkRequested.current) return
-          setStatus(`${stage === 'finish' ? 'Retrying the final sync step.' : `Retrying upload part ${part}.`} ${countLabel()} Keep this app open.`)
-        }, signal)
+        if (!useIncremental) setStatus(`Sending garden changes.${countLabel()} Keep this app open.`)
+        updated = useIncremental
+          ? await sendIncrementalGarden(currentLink.code, revision, current, fingerprint, reportProgress, reportRetry, signal)
+          : await sendLinkedGarden(currentLink.code, revision, current, fingerprint, undefined, reportProgress, reportRetry, signal)
       } catch (error) {
         signal.throwIfAborted()
         const detail = error instanceof Error && !(error instanceof TypeError) ? error.message : 'Connection interrupted.'
-        throw new Error(`Could not finish sending this garden. ${countLabel()} Your changes are still saved here. ${detail}`, { cause: error })
+        throw new Error(`Could not finish sending this garden.${countLabel()} Your changes are still saved here. ${detail}`, { cause: error })
       }
       signal.throwIfAborted()
       if (!updated) {
