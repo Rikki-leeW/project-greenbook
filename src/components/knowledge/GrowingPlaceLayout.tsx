@@ -37,7 +37,10 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   const skipStoryClick = useRef(false)
   const layout = useRef<HTMLElement>(null)
   const [boundaryDraft, setBoundaryDraft] = useState<Boundary>()
-  const [traceBoundary, setTraceBoundary] = useState(false)
+  const [boundaryTool, setBoundaryTool] = useState<'draw' | 'points' | 'shapes'>('draw')
+  const [drawingHistory, setDrawingHistory] = useState<Boundary[]>([])
+  const [previousBoundary, setPreviousBoundary] = useState<Pick<GrowingPlace, 'layoutBoundary' | 'mapFootprint'>>()
+  const traceBoundary = boundaryTool === 'draw' && !!boundaryDraft
   const [spreadDraft, setSpreadDraft] = useState<NonNullable<Marker['spread']>>()
   const [selectedId, setSelectedId] = useState('')
   const [action, setAction] = useState<'add' | 'move' | 'duplicate' | 'draw' | 'row' | 'outline'>()
@@ -226,6 +229,19 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
     setGroupIds([])
     setGrouping(false)
   }
+  function undoBoundaryDrawing() {
+    const before = drawingHistory.at(-1)
+    if (!before) return
+    setBoundaryDraft(before)
+    setDrawingHistory(history => history.slice(0, -1))
+    setNotice('Drawing undone. Saved boundary unchanged.')
+  }
+  function closeBoundaryEditor() {
+    setBoundaryDraft(undefined)
+    setDrawingHistory([])
+    setStrokePreview(undefined)
+    drawing.current = null
+  }
   function toggleAction(next: typeof action) {
     setAction(action === next ? undefined : next)
   }
@@ -255,11 +271,18 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
         setAction(undefined)
         setGrouping(false)
         setGroupIds([])
-        setTraceBoundary(false)
+        setBoundaryTool('draw')
+        setDrawingHistory([])
+        setNotice('')
         setChosenStory('')
         setKeyboardPosition(undefined)
         setBoundaryDraft(savedBoundary ?? { shape: 'rectangle' })
-      }}>Edit boundary</button>}
+      }}>Draw boundary</button>}
+      {!boundaryDraft && !spreadDraft && previousBoundary && <button type="button" className="field-button" onClick={() => {
+        onSave({ ...place, ...previousBoundary })
+        setPreviousBoundary(undefined)
+        setNotice('Previous boundary restored on both maps.')
+      }}>Undo last boundary change</button>}
       <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={!!boundaryDraft || !!spreadDraft || !!action || !!chosenStory || !!hoveredDrop} />
       <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
       {(editing || !!undo) && !spreadDraft && !boundaryDraft && !chosenStory && <button type="button" className="field-button" disabled={!undo} onClick={() => {
@@ -271,29 +294,49 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       }}>Undo marker changes</button>}
     </div>
     {boundaryDraft && <div className="field-boundary-tools">
-      <label>Boundary shape <select value={boundaryDraft.shape} onChange={event => {
+      <div className="field-actions" aria-label="Boundary drawing tools">
+        <button type="button" className="field-button" aria-pressed={traceBoundary} onClick={() => {
+          setBoundaryTool('draw'); setNotice('')
+        }}>Draw</button>
+        <button type="button" className="field-button" aria-pressed={boundaryTool === 'points'} onClick={() => {
+          setBoundaryTool('points')
+          setNotice('')
+          if (boundaryDraft.shape !== 'custom') {
+            const points = boundaryDraft.shape === 'triangle' ? [{x:50,y:5},{x:95,y:94},{x:5,y:94}] :
+              boundaryDraft.shape === 'circle' ? Array.from({length:12},(_,i)=>({x:50+46*Math.cos(i*Math.PI/6), y:50+46*Math.sin(i*Math.PI/6)})) :
+              [{x:4,y:4},{x:96,y:4},{x:96,y:96},{x:4,y:96}]
+            setBoundaryDraft({shape:'custom',points})
+          }
+        }}>Edit points</button>
+        <button type="button" className="field-button" aria-pressed={boundaryTool === 'shapes'} onClick={() => {
+          setBoundaryTool('shapes'); setNotice('')
+        }}>Shapes</button>
+      </div>
+      {boundaryTool === 'shapes' && <label>Boundary shape <select value={boundaryDraft.shape} onChange={event => {
         const shape = event.target.value as Boundary['shape']
-        setBoundaryDraft(shape === 'custom'
-          ? (savedBoundary?.shape === 'custom' ? savedBoundary : { shape, points: [] })
-          : { shape })
+        if (shape !== 'custom') setBoundaryDraft({ shape })
       }}>
+        {boundaryDraft.shape === 'custom' && <option value="custom" disabled>Current drawing</option>}
         <option value="rectangle">Rectangle</option><option value="square">Square</option>
         <option value="circle">Circle</option><option value="triangle">Triangle</option>
-        <option value="custom">Custom outline</option>
-      </select></label>
-      {traceBoundary ? <p>Press and drag around the edge, then release. Save boundary when the shape is right.</p>
-        : boundaryDraft.shape === 'custom' && <p>Tap around the edge to add at least three points. Drag a point to adjust it.</p>}
-      <p>Saving this boundary updates its outline on the garden map. Plants, rows and sketches stay where they are.</p>
+      </select></label>}
+      {traceBoundary && <p>Draw around the edge in one stroke. Lift to finish, or draw again to replace the draft.</p>}
+      {boundaryTool === 'points' && <p>Tap to add a point or drag an existing one to adjust the edge.</p>}
       <div className="field-actions">
-        <button type="button" className="field-button" disabled={JSON.stringify(boundaryDraft) === JSON.stringify(savedBoundary) || (boundaryDraft.shape === 'custom' && !usefulDrawing(boundaryDraft.points, 'area'))} onClick={() => {
+        <button type="button" className="field-button" disabled={JSON.stringify(boundaryDraft) === JSON.stringify(savedBoundary ?? { shape:'rectangle' }) ||
+          (boundaryDraft.shape === 'custom' && !usefulDrawing(boundaryDraft.points, 'area'))} onClick={() => {
           onSave({ ...place, ...layoutBoundaryPatch(place, boundaryDraft) })
-          setBoundaryDraft(undefined)
-          setNotice('Boundary saved.')
+          setPreviousBoundary({ mapFootprint:place.mapFootprint, layoutBoundary:place.layoutBoundary })
+          closeBoundaryEditor()
+          setNotice('Boundary saved on both maps.')
         }}>Save boundary</button>
-        <button type="button" className="field-button" aria-pressed={traceBoundary} onClick={() => setTraceBoundary(!traceBoundary)}>{traceBoundary ? 'Switch to edit points' : 'Trace freehand'}</button>
-        {boundaryDraft.shape === 'custom' && <button type="button" className="field-button" disabled={!boundaryDraft.points.length}
-          onClick={() => setBoundaryDraft({ shape: 'custom', points: boundaryDraft.points.slice(0, -1) })}>Remove last point</button>}
-        <button type="button" className="field-button" onClick={() => setBoundaryDraft(undefined)}>Cancel</button>
+        <button type="button" className="field-button" disabled={!drawingHistory.length} onClick={undoBoundaryDrawing}>Undo drawing</button>
+        {boundaryTool === 'points' && boundaryDraft.shape === 'custom' && <button type="button" className="field-button" disabled={!boundaryDraft.points.length}
+          onClick={() => setBoundaryDraft({ shape:'custom', points:boundaryDraft.points.slice(0,-1) })}>Remove last point</button>}
+        <button type="button" className="field-button" onClick={() => {
+          closeBoundaryEditor()
+          setNotice('Drawing cancelled. Saved boundary unchanged.')
+        }}>Cancel</button>
       </div>
     </div>}
     {spreadDraft && selected && <div className="field-boundary-tools">
@@ -462,8 +505,16 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
         const active = drawing.current
         if (active?.pointer !== event.pointerId) return
         if (boundaryDraft && traceBoundary) {
-          const points = active.stroke.points
-          if (usefulDrawing(points,'area')) { setBoundaryDraft({ shape:'custom', points }); setTraceBoundary(false) }
+          const point = position(event.clientX,event.clientY,0)
+          const last = active.stroke.points.at(-1)!
+          const points = Math.hypot(last.x-point.x,last.y-point.y) >= .5 ? [...active.stroke.points,point] : active.stroke.points
+          if (usefulDrawing(points,'area')) {
+            setDrawingHistory(history => [...history.slice(-9),boundaryDraft])
+            setBoundaryDraft({ shape:'custom', points })
+            setNotice('Drawing ready. Save, redraw, or undo the whole stroke.')
+          } else {
+            setNotice('Draw around the area to make a boundary. The previous outline is unchanged.')
+          }
         } else if (active.stroke.points.length > 1) {
           onSave({ ...place, layoutStrokes: [...strokes, active.stroke] })
           setNotice('Drawing saved.')
@@ -494,7 +545,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       if (action === 'row') reuseRow(point)
     }}>
       {(boundaryDraft ?? savedBoundary) && <LayoutBoundary value={(boundaryDraft ?? savedBoundary)!}
-        colour={place.mapColor} onChange={boundaryDraft && !traceBoundary ? setBoundaryDraft : undefined} />}
+        colour={place.mapColor} onChange={boundaryDraft && boundaryTool === 'points' ? setBoundaryDraft : undefined} />}
       {spreadDraft && <LayoutBoundary spread value={{ shape: 'custom', points: spreadDraft }}
         onChange={value => { if (value.shape === 'custom') setSpreadDraft(value.points) }} />}
       {!boundaryDraft && !spreadDraft && <svg className="field-spreads" viewBox="0 0 100 100" preserveAspectRatio="none">

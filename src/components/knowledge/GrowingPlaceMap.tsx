@@ -43,7 +43,8 @@ function PlaceMark({ kind }: { kind: GrowingPlace['kind'] }) {
   else return <span className="gom-place-glyph" aria-hidden="true">{symbols[kind] ?? '◇'}</span>
   return <svg className="gom-place-drawing" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{drawing}</svg>
 }
-type Draft = { place?: DrawablePlace; feature?: MapFeatureKind; redrawId?: string; redrawFeatureId?: string; redrawCanopyId?: string; existingPlaceId?: string; name: string; points: MapPoint[]; method?: 'trace' | 'points' | 'adjust' | 'rectangle' | 'oval' | 'straight'; color?: string }
+type DrawingSnapshot = { points: MapPoint[]; primitive?: 'rectangle' | 'round' }
+type Draft = DrawingSnapshot & { drawingHistory?: DrawingSnapshot[]; previousMethod?: Draft['method']; place?: DrawablePlace; feature?: MapFeatureKind; redrawId?: string; redrawFeatureId?: string; redrawCanopyId?: string; existingPlaceId?: string; name: string; method?: 'trace' | 'points' | 'adjust' | 'rectangle' | 'oval' | 'straight'; color?: string }
 type Undo = { type: 'place'; place: GrowingPlace } | { type: 'features'; features: GardenMapFeature[] }
 type Move = { id: string; x: number; y: number }
 const draftGeometry = (draft: Draft): MapGeometry => draft.existingPlaceId ? 'point' : draft.redrawId || draft.redrawCanopyId ? 'area' : draft.place ? drawablePlaces[draft.place][1] : mapFeatureTypes[draft.feature ?? 'landmark'][1]
@@ -143,6 +144,14 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       points: [], method: 'trace' })
     setNotice('')
   }
+  function withDrawing(drawing: Draft, snapshot: DrawingSnapshot): Draft {
+    return { ...drawing, ...snapshot, drawingHistory: [...(drawing.drawingHistory ?? []), { points: drawing.points, primitive: drawing.primitive }] }
+  }
+  function draftOutline(drawing: Draft) {
+    const outline = outlineForPlace(drawing.points)
+    if (!outline || !drawing.primitive) return outline
+    return { ...outline, mapFootprint: { ...outline.mapFootprint, shape: drawing.primitive, outline: undefined } }
+  }
   function finishDrawing() {
     if (!draft || !geometry || !draft.name.trim() || !usefulDrawing(draft.points, geometry)) return
     if (draft.existingPlaceId) {
@@ -156,11 +165,11 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     } else if (draft.redrawFeatureId) {
       saveFeatures(features.map(f => f.id === draft.redrawFeatureId ? { ...f, points: draft.points } : f))
     } else if (draft.redrawId) {
-      const place = places.find(p => p.id === draft.redrawId), outline = outlineForPlace(draft.points)
+      const place = places.find(p => p.id === draft.redrawId), outline = draftOutline(draft)
       if (place && outline) remember(place, { ...outline, ...mapBoundaryPatch(outline.mapFootprint) })
     } else if (draft.place) {
       const now = new Date().toISOString()
-      const outline = geometry === 'area' ? outlineForPlace(draft.points) : undefined
+      const outline = geometry === 'area' ? draftOutline(draft) : undefined
       const place: GrowingPlace = {
         id: crypto.randomUUID(), kind: draft.place, name: draft.name.trim(), createdAt: now, updatedAt: now,
         mapAreaId: currentArea?.id, mapParentPlaceId: surface && mapContainerKinds.has(draft.place) ? surface.id : undefined, mapColor: draft.color, ...(geometry === 'point' ? { mapPosition: draft.points[0] } : outline ? { ...outline, ...mapBoundaryPatch(outline.mapFootprint) } : {}),
@@ -195,7 +204,12 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     if (corner === null) { setCorner(p);return }
     if (selected && corner) {
       const area = areaFromCorners(corner, p, boundaryForMap(selected)?.shape ?? 'rectangle')
-      remember(selected, { mapPosition: area.position, ...mapBoundaryPatch(area.footprint) })
+      const { width, height, shape } = area.footprint
+      const first = { x: area.position.x - width / 2, y: area.position.y - height / 2 }
+      const last = { x: area.position.x + width / 2, y: area.position.y + height / 2 }
+      const method = shape === 'round' ? 'oval' : 'rectangle'
+      const drawing: Draft = { redrawId: selected.id, name: selected.name, method, points: [] }
+      setDraft(withDrawing(drawing, { points: tracedShape([first, last], method), primitive: shape }))
     }
     setCorner(undefined)
   }
@@ -244,13 +258,16 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     setTracePreview(undefined)
     if (cancelled || !draft || !geometry) return
     const points = tracedShape([...active.points, pointerPoint(event)], draft.method)
-    if (usefulDrawing(points, geometry)) setDraft({ ...draft, points })
+    if (usefulDrawing(points, geometry)) {
+      const primitive = draft.method === 'rectangle' ? 'rectangle' : draft.method === 'oval' ? 'round' : undefined
+      setDraft(old => old ? withDrawing(old, { points, primitive }) : old)
+    }
   }
   function editVertex(event: PointerEvent<HTMLButtonElement>) {
     const active = vertex.current
     if (active?.pointer !== event.pointerId) return
     const point = pointerPoint(event)
-    setDraft(old => old ? { ...old, points: old.points.map((p, index) => index === active.index ? point : p) } : old)
+    setDraft(old => old ? { ...old, primitive: undefined, points: old.points.map((p, index) => index === active.index ? point : p) } : old)
   }
   const drawingPoints = tracePreview ?? draft?.points ?? []
   const controls = <>
@@ -295,13 +312,24 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     {draft && <div className="gom-map-object-menu">
       {draft.existingPlaceId ? <strong>Place {draft.name}</strong> : <label>{draft.feature === 'text' ? 'Map text' : 'Name'}<input value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>}
       {!draft.redrawId && !draft.redrawFeatureId && !draft.redrawCanopyId && !draft.existingPlaceId && <label>Colour<input type="color" value={ink(draft.color, draft.feature ? tone(draft.feature) : '#4b643d')} onChange={event => setDraft({ ...draft, color: event.target.value })} /></label>}
-      {geometry !== 'point' && draft.method !== 'adjust' && <label>Drawing tool<select value={draft.method ?? 'trace'} onChange={event => setDraft({ ...draft, method: event.target.value as Draft['method'], points: [] })}>
-        <option value="trace">Freehand</option><option value="points">Tap points</option>
+      {geometry !== 'point' && draft.method !== 'adjust' && <label>Drawing tool<select value={draft.method ?? 'trace'} onChange={event => {
+        const method = event.target.value as Draft['method']
+        setDraft(method === 'points' && draft.points.length ? { ...withDrawing(draft, { points: [] }), primitive: undefined, method } : { ...draft, method })
+      }}>
+        <option value="trace">Draw</option><option value="points">Tap points</option>
         {geometry === 'area' && <><option value="rectangle">Rectangle</option><option value="oval">Oval or circle</option></>}
         {geometry === 'line' && <option value="straight">Straight line</option>}
       </select></label>}
-      <p>{draft.method === 'adjust' ? 'Drag an outline point, then save. Use arrow keys when a point has focus.' : geometry === 'point' ? 'Tap where it sits.' : draft.method === 'points' ? 'Tap along the edge or route.' : draft.method === 'rectangle' || draft.method === 'oval' || draft.method === 'straight' ? 'Press and drag from one end to the other, then release.' : 'Press and drag to trace the shape, then release. Trace again if needed.'}</p>
+      <p>{draft.method === 'adjust' ? 'Drag an outline point, then save. Use arrow keys when a point has focus.' : geometry === 'point' ? 'Tap where it sits.' : draft.method === 'points' ? 'Tap along the edge or route.' : draft.method === 'rectangle' || draft.method === 'oval' || draft.method === 'straight' ? 'Press and drag from one end to the other, then release.' : 'Press and drag to draw the shape, then release. Draw again to replace this draft.'}</p>
       {draft.method === 'points' && <button type="button" className="field-button" disabled={!draft.points.length} onClick={() => setDraft({ ...draft, points:draft.points.slice(0,-1) })}>Undo point</button>}
+      {geometry !== 'point' && draft.method !== 'points' && draft.method !== 'adjust' && <button type="button" className="field-button" disabled={!draft.drawingHistory?.length} onClick={() => {
+        const previous = draft.drawingHistory?.at(-1)
+        if (previous) setDraft({ ...draft, ...previous, drawingHistory: draft.drawingHistory?.slice(0,-1) })
+      }}>Undo drawing</button>}
+      {geometry !== 'point' && draft.method !== 'points' && draft.method !== 'adjust' && draft.points.length > 1 && <button type="button" className="field-button"
+        onClick={() => setDraft({ ...draft, previousMethod: draft.method ?? 'trace', method: 'adjust' })}>Adjust drawing points</button>}
+      {draft.method === 'adjust' && draft.previousMethod && <button type="button" className="field-button"
+        onClick={() => setDraft({ ...draft, method: draft.previousMethod, previousMethod: undefined })}>Done adjusting points</button>}
       <button type="button" className="field-button" disabled={!geometry || !usefulDrawing(draft.points, geometry) || !draft.name.trim()} onClick={finishDrawing}>Save drawing</button>
       <button type="button" className="field-button" onClick={() => setDraft(undefined)}>Cancel</button>
     </div>}
@@ -475,7 +503,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
             const move = step[event.key]
             if (!move) return
             event.preventDefault()
-            setDraft({ ...draft, points: draft.points.map((point, i) => i === index ? { x: Math.min(100,Math.max(0,point.x+move.x)), y: Math.min(100,Math.max(0,point.y+move.y)) } : point) })
+            setDraft({ ...draft, primitive: undefined, points: draft.points.map((point, i) => i === index ? { x: Math.min(100,Math.max(0,point.x+move.x)), y: Math.min(100,Math.max(0,point.y+move.y)) } : point) })
           }} />)}
         {shownFeatures.map(f => {
           const p = labelPreview?.id === f.id ? labelPreview.point : f.labelPosition ?? center(f.points)
