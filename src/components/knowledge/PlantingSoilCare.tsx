@@ -1,3 +1,5 @@
+import { sowingRows } from '../../data/sowingWindows'
+import { harvestEstimateEntries } from '../../data/harvestEstimates'
 import { useState } from 'react'
 import type { GardenData } from '../../types'
 import { describePlantingPlace } from '../../utils/placePlanting'
@@ -19,6 +21,7 @@ export default function PlantingSoilCare({ garden, initialPlaceId, onOpenGuide, 
   const place = places.find(item => item.id === placeId)
   const spot = place ? describePlantingPlace(place, garden) : undefined
   const cropNames = [...new Set(['Snow peas', 'Tomato', 'Potato', 'Broccoli', 'Cauliflower', 'Cucumber', 'Pumpkin', 'Zucchini',
+    ...sowingRows.map(([name]) => name), ...harvestEstimateEntries.map(([name]) => name),
     ...garden.plantStories.map(story => story.plantName)])].sort((a, b) => a.localeCompare(b))
   return <section className="field-guide" aria-label="Planting and Soil Care">
     <header className="field-heading"><div><h2>Planting &amp; Soil Care</h2><p>Choose a growing place to use its planting records, or browse the guidance below.</p></div></header>
