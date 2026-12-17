@@ -1,0 +1,43 @@
+.place-features-layer,
+.place-features-geometry,
+.place-features-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.place-features-layer {
+  pointer-events: none;
+  z-index: 0;
+}
+.place-features-geometry {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.place-feature-label {
+  position: absolute;
+  max-width: min(40%, 13rem);
+  transform: translate(-50%, -50%);
+  padding: .1rem .25rem;
+  border-radius: .2rem;
+  background: #fffdf1e8;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: clamp(.67rem, 2.2vw, .88rem);
+  line-height: 1.15;
+}
+.place-features-input {
+  z-index: 5;
+  cursor: crosshair;
+  touch-action: none;
+}
+.place-features-editor {
+  border: 1px solid #52704b55;
+  padding-inline: .6rem;
+  margin-block: .75rem;
+  border-radius: .5rem;
+}
+.place-features-notice:empty { display: none; }
+@media print {
+  .place-features-editor, .place-features-input { display: none !important; }
+}

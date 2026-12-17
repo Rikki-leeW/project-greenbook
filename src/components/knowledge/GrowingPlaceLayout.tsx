@@ -1,6 +1,7 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import type { GrowingPlace, LayoutBoundary as Boundary, PlantStory } from '../../types'
 import LayoutBoundary from './LayoutBoundary'
+import LayoutMapFeatures from './LayoutMapFeatures'
 import MapPrintButton from './MapPrintButton'
 import { FieldIllustration } from './SowingGuide'
 import { plantIllustrationTile } from './fieldGuideUtils'
@@ -28,6 +29,8 @@ interface Props {
 export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenPlant }: Props) {
   const savedBoundary = boundaryForLayout(place)
   const [editing, setEditing] = useState(false)
+  const [featureEditing, setFeatureEditing] = useState(false)
+  const [boardElement, setBoardElement] = useState<HTMLDivElement | null>(null)
   const [chosenStory, setChosenStory] = useState('')
   const [storySearch, setStorySearch] = useState('')
   const [storyPage, setStoryPage] = useState(0)
@@ -60,6 +63,10 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   const [preview, setPreview] = useState<{ id: string; x: number; y: number }>()
   const drag = useRef<{ id: string; pointer: number; x: number; y: number }>(null)
   const board = useRef<HTMLDivElement>(null)
+  const attachBoard = useCallback((element: HTMLDivElement | null) => {
+    board.current = element
+    setBoardElement(element)
+  }, [])
   const [kind, setKind] = useState<Marker['kind']>('plant')
   const [label, setLabel] = useState('')
   const [plantId, setPlantId] = useState('')
@@ -123,6 +130,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   function chooseExistingStory(id: string, scroll = false) {
     const plant = plants.find(p => p.id === id)
     if (!plant || boundaryDraft || spreadDraft) return
+    setFeatureEditing(false)
     setAction(undefined)
     setGrouping(false)
     setGroupIds([])
@@ -284,8 +292,8 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   return <section ref={layout} id="sprig-place-layout" className="field-guide" aria-label="Planting layout">
     <div className="field-heading"><div><p className="section-label">Inside {place.name}</p><h3>Planting layout</h3></div></div>
     <div className="field-actions">
-      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" aria-pressed={editing} onClick={() => { setEditing(!editing); setAction(undefined); setGrouping(false); setGroupIds([]); setChosenStory(''); setKeyboardPosition(undefined) }}>{editing ? 'Done editing' : 'Edit layout'}</button>}
-      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" onClick={() => {
+      {!boundaryDraft && !spreadDraft && !featureEditing && <button type="button" className="field-button" aria-pressed={editing} onClick={() => { setEditing(!editing); setAction(undefined); setGrouping(false); setGroupIds([]); setChosenStory(''); setKeyboardPosition(undefined) }}>{editing ? 'Done editing' : 'Edit layout'}</button>}
+      {!boundaryDraft && !spreadDraft && !featureEditing && <button type="button" className="field-button" onClick={() => {
         setEditing(false)
         setAction(undefined)
         setGrouping(false)
@@ -297,14 +305,23 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
         setKeyboardPosition(undefined)
         setBoundaryDraft(savedBoundary ?? { shape: 'rectangle' })
       }}>Draw boundary</button>}
-      {!boundaryDraft && !spreadDraft && previousBoundary && <button type="button" className="field-button" onClick={() => {
+      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" aria-pressed={featureEditing} onClick={() => {
+        setFeatureEditing(!featureEditing)
+        setEditing(false)
+        setAction(undefined)
+        setGrouping(false)
+        setGroupIds([])
+        setChosenStory('')
+        setKeyboardPosition(undefined)
+      }}>{featureEditing ? 'Done editing features' : 'Map features'}</button>}
+      {!boundaryDraft && !spreadDraft && !featureEditing && previousBoundary && <button type="button" className="field-button" onClick={() => {
         onSave({ ...place, ...previousBoundary })
         setPreviousBoundary(undefined)
         setNotice('Previous boundary restored on both maps.')
       }}>Undo last boundary change</button>}
-      <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={!!boundaryDraft || !!spreadDraft || !!action || !!chosenStory || !!hoveredDrop} />
+      <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={featureEditing || !!boundaryDraft || !!spreadDraft || !!action || !!chosenStory || !!hoveredDrop} />
       <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
-      {(editing || !!undo) && !spreadDraft && !boundaryDraft && !chosenStory && <button type="button" className="field-button" disabled={!undo} onClick={undoMarkerChange}>Undo marker changes</button>}
+      {(editing || !!undo) && !spreadDraft && !boundaryDraft && !chosenStory && !featureEditing && <button type="button" className="field-button" disabled={!undo} onClick={undoMarkerChange}>Undo marker changes</button>}
     </div>
     {boundaryDraft && <div className="field-boundary-tools">
       <div className="field-actions" aria-label="Boundary drawing tools">
@@ -334,7 +351,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
         <option value="circle">Circle</option><option value="triangle">Triangle</option>
       </select></label>}
       {traceBoundary && <p>Draw around the edge in one stroke. Lift to finish, or draw again to replace the draft.</p>}
-      {boundaryTool === 'points' && <p>Tap to add a point or drag an existing one to adjust the edge.</p>}
+      {boundaryTool === 'points' && <p>Drag a handle to adjust the edge, or tap to add a point. On a freehand outline, only some handles are shown; the full line is kept.</p>}
       <div className="field-actions">
         <button type="button" className="field-button" disabled={JSON.stringify(boundaryDraft) === JSON.stringify(savedBoundary ?? { shape:'rectangle' }) ||
           (boundaryDraft.shape === 'custom' && !usefulDrawing(boundaryDraft.points, 'area'))} onClick={() => {
@@ -413,7 +430,10 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       <button type="button" className="field-button" disabled={groupIds.length < 2} onClick={groupExistingRow}>Save row</button>
       <button type="button" className="field-button" onClick={() => { setGrouping(false); setGroupIds([]) }}>Cancel</button>
     </div>}
-    {!boundaryDraft && !spreadDraft && !grouping && !!plants.length && <div className="field-story-tray">
+    <LayoutMapFeatures boardElement={boardElement} features={place.layoutMapFeatures ?? []}
+      editing={featureEditing && !boundaryDraft && !spreadDraft}
+      onSave={layoutMapFeatures => onSave({ ...place, layoutMapFeatures })} />
+    {!featureEditing && !boundaryDraft && !spreadDraft && !grouping && !!plants.length && <div className="field-story-tray">
       <p id="sprig-story-placement-help"><strong>Plant Stories already here</strong><br />Drag a name onto the map, or tap a name and then tap its spot.</p>
       {plants.length > 8 && <label>Find a Plant Story <input type="search" value={storySearch} onChange={event => {
         setStorySearch(event.target.value); setStoryPage(0)
@@ -468,7 +488,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       <span>Tap its spot, or use arrows and Enter.</span>
       <button type="button" className="field-button" onClick={() => { setChosenStory(''); setKeyboardPosition(undefined); setNotice('Placement cancelled.') }}>Cancel placement</button>
     </div>}
-    {!grouping && !boundaryDraft && !spreadDraft && !chosenStory && !action && !hoveredDrop && (!!markers.length || (lastRemovedMarker && undo)) && <div
+    {!featureEditing && !grouping && !boundaryDraft && !spreadDraft && !chosenStory && !action && !hoveredDrop && (!!markers.length || (lastRemovedMarker && undo)) && <div
       className="field-actions field-story-selection-bar" aria-label="Marker controls above the map">
       {selected ? <>
         <strong>On the map: {markerName(selected)}</strong>
@@ -482,7 +502,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
     {draggedPlant && hoveredDrop && <div className="field-story-ghost" aria-hidden="true" style={{ left:hoveredDrop.x, top:hoveredDrop.y }}>
       {storyName(draggedPlant)}
     </div>}
-    <div className="field-bed field-planting-map" ref={board} data-editing={editing}
+    <div className="field-bed field-planting-map" ref={attachBoard} data-editing={editing}
       data-action={chosenStory ? 'place-story' : boundaryDraft && traceBoundary ? 'draw' : action}
       data-drop-target={hoveredDrop?.over}
       data-show-labels={showLabels} tabIndex={chosenStory ? 0 : -1} role="region" aria-label="Planting map"
@@ -569,7 +589,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       if (action === 'row') reuseRow(point)
     }}>
       {(boundaryDraft ?? savedBoundary) && <LayoutBoundary value={(boundaryDraft ?? savedBoundary)!}
-        colour={place.mapColor} onChange={boundaryDraft && boundaryTool === 'points' ? setBoundaryDraft : undefined} />}
+        colour={place.mapColor} handleLimit={14} onChange={boundaryDraft && boundaryTool === 'points' ? setBoundaryDraft : undefined} />}
       {spreadDraft && <LayoutBoundary spread value={{ shape: 'custom', points: spreadDraft }}
         onChange={value => { if (value.shape === 'custom') setSpreadDraft(value.points) }} />}
       {!boundaryDraft && !spreadDraft && <svg className="field-spreads" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -587,7 +607,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
             } : undefined} />
         })}
       </svg>}
-      {!markers.length && !strokes.length && !boundaryDraft && !chosenStory && action !== 'draw' && !hoveredDrop && <p>{plants.length ? 'Drag a Plant Story here to show where it grows.' : 'Place plants and supports wherever they grow.'}</p>}
+      {!markers.length && !strokes.length && !boundaryDraft && !chosenStory && action !== 'draw' && !hoveredDrop && !featureEditing && !place.layoutMapFeatures?.length && <p>{plants.length ? 'Drag a Plant Story here to show where it grows.' : 'Place plants and supports wherever they grow.'}</p>}
       {chosenStory && keyboardPosition && <span aria-hidden="true" className="field-story-aim" style={{ left:keyboardPosition.x+'%', top:keyboardPosition.y+'%' }}>+</span>}
       <svg className="field-drawing" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {(strokePreview ? [...strokes, strokePreview] : strokes).map(stroke => <polyline key={stroke.id}
@@ -634,7 +654,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
         <span style={marker.color ? { color: marker.color, background: '#fffaf0' } : undefined}>{markerName(marker)}{marker.kind === 'orchard' ? ' · Orchard block' : marker.kind === 'forage' ? ' · Forage patch' : ''}</span>
       </button>)}
     </div>
-    {selected && !grouping && !boundaryDraft && !spreadDraft && <div className="field-actions" aria-label={`Selected marker: ${markerName(selected)}`}>
+    {selected && !featureEditing && !grouping && !boundaryDraft && !spreadDraft && <div className="field-actions" aria-label={`Selected marker: ${markerName(selected)}`}>
       {selected.seedBatch && <span>Scattered seed batch{selectedPlant?.quantity ? ` · about ${selectedPlant.quantity} seeds` : ''}</span>}
       {selected.kind === 'orchard' && selectedPlant && <span>{selectedPlant.currentQuantity ?? selectedPlant.quantity} trees in this block. To track a tree separately, open the story and choose Separate this planting.</span>}
       {selected.kind === 'plant' && !selectedPlant && <span>Marker only</span>}

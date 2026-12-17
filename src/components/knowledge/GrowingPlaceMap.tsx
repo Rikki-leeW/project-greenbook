@@ -133,6 +133,12 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     return { x: Math.max(0, Math.min(100, (event.clientX - bounds.left) * 100 / bounds.width)),
       y: Math.max(0, Math.min(100, (event.clientY - bounds.top) * 100 / bounds.height)) }
   }
+  function drawPlaceOutline(place: GrowingPlace) {
+    setCorner(undefined)
+    setLabelMove(undefined)
+    setNotice('')
+    setDraft({ redrawId:place.id, name:place.name, points:[], method:'trace' })
+  }
   function startDrawing(tool: string) {
     setCorner(undefined)
     setMoving(false)
@@ -299,6 +305,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       }}>Undo map change</button>}
     </div>
     {editing && !draft && corner === undefined && !labelMove && <div className="gom-map-object-menu">
+      {selected && <button type="button" className="field-button" onClick={() => drawPlaceOutline(selected)}>Draw outline for {selected.name}</button>}
       <label>Add to the map<select value="" onChange={event => { if (event.target.value) startDrawing(event.target.value) }}>
         <option value="">Choose what to add</option>
         <optgroup label="Growing places">{Object.entries(drawablePlaces).map(([kind, item]) => <option key={kind} value={'place:' + kind}>{item[0]}</option>)}</optgroup>
@@ -382,8 +389,9 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
         if (surfaceId === selected.id) setSurfaceId(undefined)
       }}>Remove from map only</button>
       <MapFootprintControls expanded value={boundaryForMap(selected)} drawing={corner !== undefined}
+        presetLabel={boundaryForMap(selected)?.shape === 'round' ? 'Set oval with two corners' : 'Set rectangle with two corners'}
         onDraw={() => setCorner(corner === undefined ? null : undefined)} onChange={mapFootprint => remember(selected, mapBoundaryPatch(mapFootprint))} />
-      <button type="button" className="field-button" onClick={() => { setCorner(undefined);setDraft({ redrawId:selected.id, name:selected.name, points:[] }) }}>Draw custom outline</button>
+      <button type="button" className="field-button" onClick={() => drawPlaceOutline(selected)}>Draw outline</button>
       {boundaryForMap(selected)?.outline && <button type="button" className="field-button" onClick={() => {
         const footprint = boundaryForMap(selected)!
         const pos = selected.mapPosition ?? initialPosition(places.indexOf(selected), places.length)
@@ -476,7 +484,9 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
           {shownFeatures.map(f => f.labelPosition && mapFeatureTypes[f.kind][1] === 'point' && f.kind !== 'text'
             ? <circle key={'anchor-'+f.id} cx={f.points[0].x} cy={f.points[0].y} r=".7" fill={ink(f.color, tone(f.kind))} /> : null)}
           {shownFeatures.map(f => mapFeatureTypes[f.kind][1] === 'area' ? <polygon key={f.id} points={pointList(f.points)} fill={ink(f.color, tone(f.kind))} fillOpacity=".14" stroke={ink(f.color, tone(f.kind))} strokeWidth={f.id === selectedFeatureId ? '.65' : '.38'} strokeDasharray={f.kind === 'area' ? '1.2 .8' : undefined} /> :
-            mapFeatureTypes[f.kind][1] === 'line' ? <polyline key={f.id} points={pointList(f.points)} fill="none" stroke={ink(f.color, tone(f.kind))} strokeWidth={f.id === selectedFeatureId ? '.82' : '.52'} markerEnd={f.kind === 'downhill' ? 'url(#gom-map-downhill)' : undefined} strokeDasharray={f.kind === 'path' ? '1.1 .7' : undefined} /> : null)}
+            mapFeatureTypes[f.kind][1] === 'line' ? <polyline key={f.id} points={pointList(f.points)} fill="none" stroke={ink(f.color, tone(f.kind))} strokeWidth={f.kind === 'farm-road' ? (f.id === selectedFeatureId ? '1.45' : '1.2')
+            : f.kind === 'driveway' ? (f.id === selectedFeatureId ? '1.22' : '.94') : f.id === selectedFeatureId ? '.82' : '.52'}
+            strokeLinejoin="round" strokeLinecap="round" markerEnd={f.kind === 'downhill' ? 'url(#gom-map-downhill)' : undefined} strokeDasharray={f.kind === 'path' ? '1.1 .7' : undefined} /> : null)}
           {shownPlaces.map(place => {
             const bounds = boundaryForMap(place)
             const outline = bounds?.outline

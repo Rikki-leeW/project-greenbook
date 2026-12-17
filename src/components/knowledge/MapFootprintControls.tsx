@@ -1,12 +1,13 @@
 import type { MapFootprint } from '../../types'
 import { defaultFootprint } from '../../data/mapFootprint'
 
-export default function MapFootprintControls({ value, onChange, onDraw, drawing, expanded }: {
+export default function MapFootprintControls({ value, onChange, onDraw, drawing, expanded, presetLabel }: {
   value?: MapFootprint
   onChange: (value?: MapFootprint) => void
   onDraw: () => void
   drawing: boolean
   expanded?: boolean
+  presetLabel?: string
 }) {
   return <details className="field-map-options" open={expanded}>
     <summary>Area shape and size</summary>
@@ -22,6 +23,6 @@ export default function MapFootprintControls({ value, onChange, onDraw, drawing,
         <label>Height<input type="range" min="1" max="100" value={value.height} onChange={event => onChange({ ...value, height: Number(event.target.value) })} /></label>
       </>}
     </div>
-    <button type="button" className="field-button" aria-pressed={drawing} onClick={onDraw}>{drawing ? 'Cancel outline' : 'Set outline on map'}</button>
+    <button type="button" className="field-button" aria-pressed={drawing} onClick={onDraw}>{drawing ? 'Cancel outline' : presetLabel ?? 'Set outline on map'}</button>
   </details>
 }

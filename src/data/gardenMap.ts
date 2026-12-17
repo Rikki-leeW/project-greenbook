@@ -4,6 +4,8 @@ export type MapGeometry = 'point' | 'line' | 'area'
 export const mapFeatureTypes = {
   area: ['Named area or level', 'area', '▧'],
   path: ['Path or track', 'line', '⋯'],
+  driveway: ['Driveway', 'line', '↔'],
+  'farm-road': ['Farm road or vehicle track', 'line', '≋'],
   fence: ['Fence', 'line', '╫'],
   steps: ['Steps', 'line', '≋'],
   'retaining-wall': ['Retaining wall', 'line', '▤'],
@@ -14,6 +16,7 @@ export const mapFeatureTypes = {
   tree: ['Large tree', 'point', '♣'],
   pool: ['Pool', 'area', '≈'],
   pond: ['Pond', 'area', '≈'],
+  'bird-bath': ['Bird bath', 'point', '◉'],
   shed: ['Shed or building', 'area', '⌂'],
   greenhouse: ['Greenhouse landmark', 'area', '⌂'],
   tap: ['Water tap', 'point', '◈'],
