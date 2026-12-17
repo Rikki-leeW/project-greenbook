@@ -4,6 +4,7 @@ import { windowMonths } from '../data/sowingWindows'
 export const growingSources = {
   containers: 'https://www.rhs.org.uk/vegetables/containers',
   spacing: 'https://www.rhs.org.uk/advice/beginners-guide/vegetable-basics/seed-sowing-techniques/planning-a-vegetable-garden',
+  lettuceHeat: 'https://extension.umd.edu/resource/growing-lettuce-home-garden',
   peas: 'https://agroecology.ucsc.edu/documents/for-the-gardener/peas.pdf',
   companion: 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/companion-planting-in-home-gardens',
   prevention: 'https://hort.extension.wisc.edu/articles/floating-row-cover/',
@@ -31,6 +32,7 @@ type Profile = {
   space: 'compact' | 'large' | 'spreads'
   water: 'regular' | 'lower'
   toleratesBrightShade?: boolean
+  benefitsFromAfternoonShadeInHeat?: boolean
   family?: string
   needsShelter?: boolean
   tree?: boolean
@@ -43,7 +45,7 @@ const profiles: Record<string, Profile> = {
   cucumber: { method: 'direct', light: 'sun', space: 'large', water: 'regular', family: 'cucurbit', needsShelter: true },
   pumpkin: { method: 'direct', light: 'sun', space: 'spreads', water: 'regular', family: 'cucurbit' },
   zucchini: { method: 'direct', light: 'sun', space: 'spreads', water: 'regular', family: 'cucurbit' },
-  lettuce: { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
+  lettuce: { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true, benefitsFromAfternoonShadeInHeat: true },
   silverbeet: { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
   chives: { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
   'sweet corn': { method: 'direct', light: 'sun', space: 'large', water: 'regular' },
@@ -159,7 +161,14 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   let unsuitable = false
   const reject = (reason: string) => { unsuitable = true; checks.push(reason); score -= 20 }
   const light = spot.sunlight && sunLevels[spot.sunlight]
-  if (light === undefined) checks.push(spot.sunlight === 'mixed' ? 'Choose a patch with the right light and check it through the day.' : 'Check direct light before planting.')
+  if (light === undefined) {
+    if (spot.directSun && !['varies', 'dappled', 'none'].includes(spot.directSun)) {
+      checks.push('You’ve recorded when the sun reaches this spot. Check roughly how many hours it gets before planting.')
+      if (profile.light === 'part' && spot.directSun === 'morning') score += 2
+    } else {
+      checks.push(spot.sunlight === 'mixed' ? 'Choose a patch with the right light and check it through the day.' : 'Check direct light before planting.')
+    }
+  }
   else if (light === 1 && profile.toleratesBrightShade) {
     reasons.push('Worth trying in the brightest part of this mostly shaded place if it gets a few hours of direct light.')
     checks.push('Check direct sun before planting. Expect slower growth in heavier shade.')
@@ -177,6 +186,18 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   else if (spot.container && profile.space === 'spreads') reject('A spreading plant needs ground space beyond this container.')
   else if (spot.container && profile.space === 'compact') { score += 5; reasons.push('A compact planting can suit a container.') }
   else if (spot.container && !spot.space) { score -= 4; checks.push('Confirm that the container is wide and deep enough at maturity.') }
+  // Use the selected Australian season, not the device date, when comparing places.
+  const heatSeason = zoneIndex >= 0 && ['Dec', 'Jan', 'Feb'].includes(month)
+  const afternoonExposure = spot.directSun?.includes('afternoon') || spot.directSun === 'all-day'
+  if (heatSeason && profile.benefitsFromAfternoonShadeInHeat) {
+    if (afternoonExposure) {
+      score -= 5
+      checks.push('If this spot gets hot in the afternoon, use a shaded edge or a heat-tolerant variety.')
+    } else if (spot.directSun === 'morning' && light !== undefined && light >= 2) {
+      score += 4
+      reasons.push('Afternoon shade can help protect this crop in summer heat.')
+    }
+  }
   if (spot.container && plantKey(entry.name) === 'carrot') checks.push('Choose a deep pot with loose mix, or a short-rooted variety.')
   if (profile.tree) {
     if (spot.place.kind === 'orchard') score += 8
@@ -211,9 +232,22 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
     inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`
   const recordedHarvest = [entry.name, ...entry.aliases].some(name => spot.harvestNames.has(plantKey(name)))
   if (recordedHarvest) score += 2
-  const source = plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
+  const source = heatSeason && profile.benefitsFromAfternoonShadeInHeat ? growingSources.lettuceHeat : plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
     plantKey(entry.name) === 'impatiens' ? growingSources.impatiens : undefined
   return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, recordedHarvest, source }
+}
+
+export function assessPlantingCandidates(
+  candidates: PlantingEntry[], spot: PlantingPlace, zoneIndex: number, month: string, following = false, priorFamily?: string,
+) {
+  const ranked = candidates.flatMap(entry => {
+    const result = recommendPlanting(entry, spot, zoneIndex, month, following)
+    return result ? [result] : []
+  })
+  const choices = ranked.filter(item => !item.unsuitable && (!following || !priorFamily ||
+    (item.profile.family ?? growingFamily(item.entry.name)) !== priorFamily))
+  choices.sort((a, b) => Number(b.inWindow) - Number(a.inWindow) || b.score - a.score)
+  return { ranked, choices, notAssessed: candidates.length - ranked.length, assessed: ranked.length }
 }
 
 export function isGardenPea(name: string) {

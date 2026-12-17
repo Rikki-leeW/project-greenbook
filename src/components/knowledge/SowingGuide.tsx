@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { GardenData, GardenPlan, GrowingPlace, StartMethod } from '../../types'
 import { getHarvestEstimate, getHarvestReadiness, harvestEstimateEntries } from '../../data/harvestEstimates'
 import { climates, months, seedStarting, seedStartingSource, sowingRows, sowingSource, windowMonths } from '../../data/sowingWindows'
-import { describePlantingPlace, growingFamily, plantingCategory, recommendPlanting, supportedSowingRegion, type PlaceAnswers } from '../../utils/placePlanting'
+import { assessPlantingCandidates, describePlantingPlace, growingFamily, plantingCategory, recommendPlanting, supportedSowingRegion, type PlaceAnswers } from '../../utils/placePlanting'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import PlacePlantingAdvice, { type PlantingChoice } from './PlacePlantingAdvice'
 import { PlantingHistory } from './PlantingHistory'
@@ -129,16 +129,12 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const eligible = guide.filter(entry => (!selectedTypes.length || selectedTypes.includes(entry.category) || selectedTypes.includes(plantingCategory(entry)))
       && (!onlyNow || zoneIndex < 0 || windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month)))
   const matches = eligible.filter(entry => [entry.name, ...entry.aliases].some(name => key(name).includes(key(query))))
-  const ranked = spot ? (following ? eligible : matches).flatMap(entry => {
-    const result = recommendPlanting(entry, spot, zoneIndex, month, following)
-    return result ? [result] : []
-  }).sort((a, b) => b.score - a.score) : []
   const recentAtPlace = spot?.previous.slice().sort((a, b) => (b.completedAt ?? b.plantedDate).localeCompare(a.completedAt ?? a.plantedDate))[0]
   const priorFamily = [...(spot?.occupied ?? []), ...(recentAtPlace ? [recentAtPlace] : [])]
     .map(story => growingFamily(story.plantName)).find(Boolean)
-  const choices = ranked.filter(item => !item.unsuitable && (!following || !priorFamily ||
-    (item.profile.family ?? growingFamily(item.entry.name)) !== priorFamily))
-  choices.sort((a, b) => Number(b.inWindow) - Number(a.inWindow) || b.score - a.score)
+  const assessment = spot ? assessPlantingCandidates(following ? eligible : matches, spot, zoneIndex, month, following, priorFamily) : undefined
+  const ranked = assessment?.ranked ?? []
+  const choices = assessment?.choices ?? []
   const ranks = new Map(ranked.map(item => [item.entry.name, item.score]))
   if (spot) matches.sort((a, b) => (ranks.get(b.name) ?? -100) - (ranks.get(a.name) ?? -100))
   const cropForAdvice = chosen?.name || (query.trim() && (guide.some(entry =>
@@ -285,7 +281,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
           requestAnimationFrame(() => document.getElementById('sprig-chosen-crop')?.focus())
         }}
         onPlan={choice => begin(choice.entry.name, ['plant', 'nursery'].includes(choice.profile.method) ? 'plant' : 'sow', undefined, choice)}
-        totalChoices={choices.length} seasonalLabel={seasonalFilter ? `${monthLabel} · ${climate}` : undefined}
+        totalChoices={choices.length} assessedCount={assessment?.assessed ?? 0} notAssessedCount={assessment?.notAssessed ?? 0} seasonalLabel={seasonalFilter ? `${monthLabel} · ${climate}` : undefined}
         onMore={() => setMoreChoices(count => count + 6)}
         onIncludeLater={() => { setOnlyNow(false); setMoreChoices(0) }}
         forecast={useLocality && month === months[new Date().getMonth()] ? forecast : undefined}

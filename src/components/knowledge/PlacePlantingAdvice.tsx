@@ -8,7 +8,7 @@ import {
 export type PlantingChoice = NonNullable<ReturnType<typeof recommendPlanting>>
 
 export default function PlacePlantingAdvice({
-  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, seasonalLabel, onIncludeLater, forecast, following, onFollow, onExplore,
+  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, assessedCount, notAssessedCount, seasonalLabel, onIncludeLater, forecast, following, onFollow, onExplore,
 }: {
   spot: PlantingPlace
   choices: PlantingChoice[]
@@ -19,6 +19,8 @@ export default function PlacePlantingAdvice({
   onChoose: (choice: PlantingChoice) => void
   onMore: () => void
   totalChoices: number
+  assessedCount: number
+  notAssessedCount: number
   seasonalLabel?: string
   onIncludeLater: () => void
   forecast?: LocalWeatherForecast | null
@@ -57,7 +59,14 @@ export default function PlacePlantingAdvice({
     <h4>{seasonalLabel ? `Planting suggestions · ${seasonalLabel}` : 'Planting suggestions for this place'}</h4>
     <p role="status">Showing {choices.length} of {totalChoices} suggestions for {spot.place.name}.</p>
     {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
-      'No matches for the current light, season and filters. Check which part of the bed gets direct sun, or change the month to see what could fit later.'}</p>}
+      assessedCount === 0 && notAssessedCount > 0
+        ? 'No place-specific assessment is available for the plants in this filter. Check the regional catalogue below.'
+        : 'No assessed matches for the current light, season and filters. Check which part of the bed gets direct sun, or change the month to see what could fit later.'}</p>}
+    {notAssessedCount > 0 && <p>
+      Sprig assessed {assessedCount} {assessedCount === 1 ? 'plant' : 'plants'} for this spot.
+      {' '}{notAssessedCount} {notAssessedCount === 1 ? 'other plant is' : 'other plants are'} in the filtered catalogue below,
+      but Sprig doesn’t have enough growing information to assess {notAssessedCount === 1 ? 'it' : 'them'} for this spot.
+    </p>}
     {choices.length > 0 && <p>These are possibilities for this place. {sharedTiming} {commonNotes.join(' ')}</p>}
     {choices.map(choice => {
       const notes = notesFor(choice).filter(note => !commonNotes.includes(note))
