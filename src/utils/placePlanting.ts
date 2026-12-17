@@ -166,8 +166,8 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
 
 export function growingFamily(name: string) {
   const key = plantKey(name)
-  if (/\bsweet potatoes?\b/.test(key)) return 'morning glory'
-  if (/\b(potatoes?|sebago|dutch cream)\b/.test(key)) return 'nightshade'
+  if (/\bsweet potato(?:es)?\b/.test(key)) return 'morning glory'
+  if (/\b(potato(?:es)?|sebago|dutch cream)\b/.test(key)) return 'nightshade'
   if (/\b(tomato(es)?|capsicum|eggplant|chilli)\b/.test(key)) return 'nightshade'
   if (/\b(squash|pumpkin|zucchini|cucumber|melon)\b/.test(key)) return 'cucurbit'
   return profiles[key]?.family
@@ -175,7 +175,7 @@ export function growingFamily(name: string) {
 
 export function cropCare(name: string) {
   const key = plantKey(name)
-  if (growingFamily(name) === 'nightshade' && /\b(potatoes?|sebago|dutch cream)\b/.test(key)) return {
+  if (growingFamily(name) === 'nightshade' && /\b(potato(?:es)?|sebago|dutch cream)\b/.test(key)) return {
     competition: 'Keep sprawling squash and pumpkin runners out of the potato row. Leave the sides clear so you can hill the stems and dig the tubers without disturbing another crop.',
     prevention: 'Use certified seed potatoes, cover exposed tubers as they grow, and water the soil evenly. Potato and tomato can share early blight.',
     inspect: 'Look for brown spots with rings on older leaves and check whether they are spreading. Early blight is one possibility. Check both sides of several leaves before deciding.',
