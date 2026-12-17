@@ -26,3 +26,16 @@
 .gom-map-vertex:focus-visible { outline:2px solid #132d1b; outline-offset:3px; }
 .gom-map-view .field-marker[style*="border-color"] .gom-place-drawing, .gom-map-view .field-marker[style*="border-color"] .gom-place-glyph { color:inherit; }
 .field-map[data-editing=true] .gom-map-feature-pin { touch-action:none; cursor:grab; }
+
+.gom-map-view .field-map {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gom-map-view .field-map[data-tall=true] { aspect-ratio: 4 / 5; }
+.gom-map-view .field-map :is(svg, img) { -webkit-user-drag: none; }
+.gom-map-view .field-map[data-action=outline] :is(.gom-map-feature-pin, .field-marker) { pointer-events: none; }

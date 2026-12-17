@@ -530,6 +530,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       data-boundary={!!(boundaryDraft ?? savedBoundary)}
       onPointerDown={event => {
         if ((action !== 'draw' && !(boundaryDraft && traceBoundary)) || !event.isPrimary || event.button !== 0) return
+        event.preventDefault()
         const stroke = { id: crypto.randomUUID(), color, points: [position(event.clientX, event.clientY, 0)] }
         drawing.current = { pointer: event.pointerId, stroke }
         setStrokePreview(stroke)

@@ -95,6 +95,7 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
   }
   function begin(event: PointerEvent<HTMLDivElement>) {
     if (!active || !event.isPrimary || event.button !== 0) return
+    if (drawing && drawingGeometry !== 'point') event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
     pen.current = { id: event.pointerId, points: [locate(event)] }

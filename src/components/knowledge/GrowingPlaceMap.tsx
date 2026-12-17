@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import type { GrowingPlace, GardenPlan, PlantStory } from '../../types'
 import {
   drawablePlaces, mapContainerKinds, mapFeatureTypes, mapSurfaceKinds, outlineForPlace,
@@ -55,7 +55,7 @@ const center = (points: readonly MapPoint[]) => ({
 })
 const ink = (value: string | undefined, fallback: string) => /^#[0-9a-f]{6}$/i.test(value ?? '') ? value! : fallback
 const tone = (kind: MapFeatureKind) => kind === 'shade-sail' || kind === 'canopy' ? '#665791' :
-  kind === 'pool' || kind === 'pond' || kind === 'irrigation' ? '#227189' :
+  kind === 'pool' || kind === 'pond' || kind === 'spa' || kind === 'irrigation' ? '#227189' :
   kind === 'grazing' || kind === 'animal-run' ? '#765c35' : kind === 'area' ? '#587a50' : '#665542'
 
 interface Props {
@@ -86,7 +86,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
   const [showNested, setShowNested] = useState(() => Boolean(places.find(p => p.id === initialPlaceId)?.mapParentPlaceId))
   const [surfaceId, setSurfaceId] = useState<string>()
   const [tall, setTall] = useState(false)
-  const trace = useRef<{ pointer: number; points: MapPoint[] }>(null)
+  const gesture = useRef<({ pointer: number } & ({ kind: 'trace'; points: MapPoint[] } | { kind: 'tap'; x: number; y: number; moved: boolean })) | null>(null)
   const labelDrag = useRef<{ pointer: number; id: string; x: number; y: number }>(null)
   const [labelPreview, setLabelPreview] = useState<{ id: string; point: MapPoint }>()
   const vertex = useRef<{ pointer: number; index: number }>(null)
@@ -117,6 +117,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     (editing || layer === 'all' || layer === 'conditions' || (layer === 'growing' ? growingIds.has(p.id) : plannedIds.has(p.id))))
   const parents = places.filter(p => mapSurfaceKinds.has(p.kind) && p.id !== selected?.id)
   const geometry = draft && draftGeometry(draft)
+  const canvasActive = Boolean(draft || corner !== undefined || labelMove)
 
   function remember(place: GrowingPlace, update: Partial<GrowingPlace>) {
     setUndo(history => [...history, { type:'place', place }])
@@ -128,7 +129,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     onSaveFeatures(next)
     setNotice('Map drawing saved.')
   }
-  function pointerPoint(event: MouseEvent | PointerEvent): MapPoint {
+  function pointerPoint(event: PointerEvent): MapPoint {
     const bounds = board.current!.getBoundingClientRect()
     return { x: Math.max(0, Math.min(100, (event.clientX - bounds.left) * 100 / bounds.width)),
       y: Math.max(0, Math.min(100, (event.clientY - bounds.top) * 100 / bounds.height)) }
@@ -194,9 +195,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     }
     setDraft(undefined)
   }
-  function boardClick(event: MouseEvent<HTMLDivElement>) {
-    if (!draft && corner === undefined && !labelMove) return
-    const p = pointerPoint(event)
+  function placeMapPoint(p: MapPoint) {
     if (labelMove) {
       saveFeatures(features.map(f => f.id === labelMove ? { ...f, labelPosition: p } : f))
       setLabelMove(undefined)
@@ -240,16 +239,28 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     const points = feature.points.map(p => ({ ...p, [axis]: offset + (p[axis] - middle) * size / (upper - lower) }))
     if (usefulDrawing(points,mapFeatureTypes[feature.kind][1])) saveFeatures(features.map(f => f.id === feature.id ? { ...f, points } : f))
   }
-  function traceStart(event: PointerEvent<HTMLDivElement>) {
-    if (!draft || (draft.method === 'points' || draft.method === 'adjust') || geometry === 'point' || event.button !== 0 || trace.current) return
+  function beginCanvasGesture(event: PointerEvent<HTMLDivElement>) {
+    if (!canvasActive || !event.isPrimary || event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (gesture.current || draft?.method === 'adjust') return
     event.currentTarget.setPointerCapture(event.pointerId)
-    const points = [pointerPoint(event)]
-    trace.current = { pointer: event.pointerId, points }
-    setTracePreview(points)
+    if (draft && geometry !== 'point' && draft.method !== 'points') {
+      const points = [pointerPoint(event)]
+      gesture.current = { kind: 'trace', pointer: event.pointerId, points }
+      setTracePreview(points)
+    } else {
+      gesture.current = { kind: 'tap', pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+    }
   }
-  function traceMove(event: PointerEvent<HTMLDivElement>) {
-    const active = trace.current
+  function moveCanvasGesture(event: PointerEvent<HTMLDivElement>) {
+    const active = gesture.current
     if (active?.pointer !== event.pointerId) return
+    event.stopPropagation()
+    if (active.kind === 'tap') {
+      if (Math.hypot(event.clientX - active.x, event.clientY - active.y) > 8) active.moved = true
+      return
+    }
     const point = pointerPoint(event)
     const last = active.points[active.points.length - 1]
     if (Math.hypot(point.x - last.x, point.y - last.y) < 0.65) return
@@ -257,12 +268,18 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     active.points.push(point)
     setTracePreview(tracedShape([...active.points], draft?.method))
   }
-  function traceEnd(event: PointerEvent<HTMLDivElement>, cancelled = false) {
-    const active = trace.current
+  function finishCanvasGesture(event: PointerEvent<HTMLDivElement>, cancelled = false) {
+    const active = gesture.current
     if (active?.pointer !== event.pointerId) return
-    trace.current = null
+    event.stopPropagation()
+    gesture.current = null
     setTracePreview(undefined)
-    if (cancelled || !draft || !geometry) return
+    if (cancelled || !canvasActive) return
+    if (active.kind === 'tap') {
+      if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) <= 8) placeMapPoint(pointerPoint(event))
+      return
+    }
+    if (!draft || !geometry) return
     const points = tracedShape([...active.points, pointerPoint(event)], draft.method)
     if (usefulDrawing(points, geometry)) {
       const primitive = draft.method === 'rectangle' ? 'rectangle' : draft.method === 'oval' ? 'round' : undefined
@@ -472,10 +489,10 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
   return <section className="field-guide" aria-label="Garden map">
     <div className="field-heading"><div><p className="section-label">Growing Places</p><h3>Your garden map</h3><p>Sketch the whole property, then open a named area to find what grows there.</p></div></div>
     <MapViewport editing={editing} tools={controls} selection={selection} focus={currentArea?.points}>
-      <div className="field-map" ref={board} data-editing={editing} data-action={draft || corner !== undefined || labelMove ? 'outline' : undefined}
-        data-show-labels={showLabels} style={{ minHeight: Math.max(tall ? 850 : 610, Math.ceil(places.length / 4) * 102) }} onClick={boardClick}
-        onPointerDown={traceStart} onPointerMove={traceMove} onPointerUp={event => traceEnd(event)}
-        onPointerCancel={event => traceEnd(event, true)} onLostPointerCapture={event => traceEnd(event, true)}>
+      <div className="field-map" ref={board} data-editing={editing} data-action={canvasActive ? 'outline' : undefined}
+        data-show-labels={showLabels} data-tall={tall}
+        onPointerDown={beginCanvasGesture} onPointerMove={moveCanvasGesture} onPointerUp={event => finishCanvasGesture(event)}
+        onPointerCancel={event => finishCanvasGesture(event, true)} onLostPointerCapture={event => finishCanvasGesture(event, true)}>
         {!places.length && !features.length && <p>Add a Growing Place or start drawing to make your map.</p>}
         <svg className="gom-map-vectors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs><marker id="gom-map-downhill" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M0 0 L4 2 L0 4 Z" fill="#665542" /></marker></defs>
@@ -505,7 +522,11 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
         </svg>
         {draft?.method === 'adjust' && draft.points.map((p, index) => <button type="button" className="gom-map-vertex"
           key={index} aria-label={'Outline point ' + (index + 1)} style={{ left:p.x+'%', top:p.y+'%' }}
-          onPointerDown={event => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); vertex.current = { pointer:event.pointerId, index } }}
+          onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0) return
+            event.preventDefault(); event.stopPropagation(); event.currentTarget.focus({ preventScroll: true })
+            event.currentTarget.setPointerCapture(event.pointerId); vertex.current = { pointer:event.pointerId, index }
+          }}
           onPointerMove={editVertex} onPointerUp={event => { editVertex(event); vertex.current = null }}
           onPointerCancel={() => { vertex.current = null }} onLostPointerCapture={() => { vertex.current = null }}
           onKeyDown={event => {
@@ -517,8 +538,8 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
           }} />)}
         {shownFeatures.map(f => {
           const p = labelPreview?.id === f.id ? labelPreview.point : f.labelPosition ?? center(f.points)
-          return <button key={f.id} type="button" className="gom-map-feature-pin" style={{ left:p.x+'%',top:p.y+'%',color:ink(f.color, '#293b29'),borderColor:ink(f.color, '#647759') }}
-            aria-label={f.name + ', ' + mapFeatureTypes[f.kind][0]} aria-pressed={selectedFeatureId === f.id}
+          return <button key={f.id} type="button" className="gom-map-feature-pin" style={{ left:p.x+'%',top:p.y+'%',color:ink(f.color, '#293b29'),borderColor:ink(f.color, '#647759'), pointerEvents: canvasActive ? 'none' : undefined }}
+            aria-label={f.name + ', ' + mapFeatureTypes[f.kind][0]} aria-pressed={selectedFeatureId === f.id} tabIndex={canvasActive ? -1 : undefined}
             onPointerDown={event => {
               if (!editing || draft || corner !== undefined || labelMove || event.button !== 0) return
               labelDrag.current = { pointer:event.pointerId, id:f.id, x:event.clientX, y:event.clientY }
@@ -549,7 +570,8 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
           const footprint = boundaryForMap(place)
           return <button type="button" className="field-marker" key={place.id} aria-label={place.name}
             aria-pressed={selectedId === place.id} data-footprint={footprint?.shape} data-custom-outline={Boolean(footprint?.outline)}
-            style={{ left:p.x+'%',top:p.y+'%',...(place.mapColor ? { color: ink(place.mapColor, '#38583e'), borderColor: ink(place.mapColor, '#38583e') } : {}),...(footprint && footprintStyle(footprint)), ...(footprint && !footprint.outline && place.mapColor ? { backgroundColor: ink(place.mapColor, '#38583e') + '2c' } : {}) }}
+            tabIndex={canvasActive ? -1 : undefined}
+            style={{ left:p.x+'%',top:p.y+'%',pointerEvents:canvasActive ? 'none' : undefined,...(place.mapColor ? { color: ink(place.mapColor, '#38583e'), borderColor: ink(place.mapColor, '#38583e') } : {}),...(footprint && footprintStyle(footprint)), ...(footprint && !footprint.outline && place.mapColor ? { backgroundColor: ink(place.mapColor, '#38583e') + '2c' } : {}) }}
             onClick={() => { if (!draft && corner === undefined && !labelMove) {setSelectedId(place.id);setSelectedFeatureId('');setMoving(false)} }}
             onPointerDown={event => {
               if (!editing || draft || corner !== undefined || labelMove || event.button !== 0) return

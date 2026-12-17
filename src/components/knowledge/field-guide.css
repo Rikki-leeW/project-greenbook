@@ -265,7 +265,7 @@
 #sprig-place-layout { scroll-margin-top: 4rem; }
 .field-bed.field-planting-map, .field-planting-map[data-boundary=true] {
   border: 1px solid #a5b197;
-  border-radius: 44% 54% 36% 29% / 7% 9% 8% 8%;
+  border-radius: 0;
   background: radial-gradient(ellipse at 24% 20%, #e6edcf, transparent 58%), radial-gradient(ellipse at 82% 90%, #cbd8b1, transparent 60%), #f3efdb;
 }
 .field-planting-map .field-boundary:not([data-spread=true]) svg > * {
@@ -304,3 +304,7 @@
 
 .field-planting-map .field-marker { z-index: 1; }
 .field-planting-map .field-marker[aria-pressed=true] { z-index: 2; }
+
+/* A sketch must not start the browser's text/image selection gesture. */
+.field-planting-map { user-select: none; -webkit-user-select: none; }
+.field-planting-map :is(svg, img) { -webkit-user-drag: none; }
