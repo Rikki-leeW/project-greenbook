@@ -247,10 +247,15 @@ export interface GrowingSetup {
   updatedAt?: string;
 }
 
+export type PlaceGrowingMode = 'ground' | 'containers' | 'both';
+
 export interface GrowingPlace {
   id: string;
   plantingConditions?: {
     reviewedMoveId?: string;
+    growingMode?: PlaceGrowingMode;
+    containerSpace?: 'compact' | 'roomy' | 'mixed';
+    containerDrainage?: 'free-draining' | 'stays-wet';
     directSun?: 'morning' | 'midday' | 'afternoon' | 'morning-midday' | 'morning-afternoon' | 'midday-afternoon' | 'all-day' | 'dappled' | 'none' | 'varies';
     directSunHours?: number;
     space?: 'compact' | 'roomy' | 'mixed';
@@ -263,7 +268,7 @@ export interface GrowingPlace {
   mapParentPlaceId?: string;
   mapColor?: string
   mapHidden?: boolean
-  mapDimensionsCm?: { width?: number; length?: number; depth?: number };
+  mapDimensionsCm?: { width?: number; length?: number; depth?: number; diameter?: number };
   layoutMarkers?: { id: string; label: string; kind: 'plant' | 'orchard' | 'forage' | 'trellis' | 'building' | 'round' | 'text'; plantId?: string; x: number; y: number; size?: number; color?: string; seedBatch?: boolean; footprint?: MapFootprint; rowId?: string; spread?: { x: number; y: number }[] }[];
   layoutStrokes?: { id: string; color: string; points: { x: number; y: number }[] }[];
   layoutBoundary?: LayoutBoundary;

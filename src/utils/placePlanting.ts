@@ -1,4 +1,4 @@
-import type { GardenData, GardenWeatherLocation, GrowingPlace } from '../types'
+import type { GardenData, GardenWeatherLocation, GrowingPlace, PlaceGrowingMode } from '../types'
 import { windowMonths } from '../data/sowingWindows'
 import { canonicalCropKey, cropFamilyFor, cropKey } from '../data/cropIdentity'
 import { mapContainerKinds, mapSurfaceKinds } from '../data/gardenMap'
@@ -107,7 +107,12 @@ export const directSunLabels: Record<DirectSun, string> = {
   none: 'No direct sun',
   varies: 'Varies by season or patch',
 }
+export const hasGrowingMethodChoice = (kind: GrowingPlace['kind']) =>
+  !mapContainerKinds.has(kind) && !mapSurfaceKinds.has(kind)
+
 export type PlaceAnswers = {
+  growingMode?: PlaceGrowingMode | ''
+  adviceMode?: 'ground' | 'containers'
   sunlight?: GuideSun
   directSun?: DirectSun | ''
   directSunHours?: number | ''
@@ -126,19 +131,22 @@ const plantIsAt = (plant: GardenData['plantStories'][number], place: GrowingPlac
   plant.currentGrowingPlaceId === place.id || (!plant.currentGrowingPlaceId && plant.currentGrowingSpaceId === place.id)
 
 export function describePlantingPlace(place: GrowingPlace, garden: GardenData, answers: PlaceAnswers = {}) {
-  const containerSurface = mapSurfaceKinds.has(place.kind)
+  const canChooseGrowingMode = hasGrowingMethodChoice(place.kind)
+  const growingMode = canChooseGrowingMode ? (answers.growingMode ?? place.plantingConditions?.growingMode) || undefined : undefined
+  const usingAreaContainers = growingMode === 'containers' || (growingMode === 'both' && answers.adviceMode === 'containers')
+  const containerSurface = mapSurfaceKinds.has(place.kind) || usingAreaContainers
   const container = mapContainerKinds.has(place.kind) || containerSurface
   const parent = mapContainerKinds.has(place.kind) && place.mapParentPlaceId && place.mapParentPlaceId !== place.id
     ? garden.growingPlaces?.find(item => item.id === place.mapParentPlaceId && mapSurfaceKinds.has(item.kind))
     : undefined
-  const large = largeKinds.has(place.kind) || /orchard|paddock|\brow\b|block/i.test(place.customKindLabel ?? '')
+  const large = !container && (largeKinds.has(place.kind) || /orchard|paddock|\brow\b|block/i.test(place.customKindLabel ?? ''))
   const current = garden.plantStories.filter(story => plantIsAt(story, place))
   const occupied = current.filter(story => ['growing', 'harvesting'].includes(story.status) && story.currentQuantity !== 0)
   const previous = garden.plantStories.filter(story => (
     (plantIsAt(story, place) && !occupied.includes(story) && ['finished', 'failed'].includes(story.status)) ||
     story.previousGrowingPlaceIds?.includes(place.id)
   ))
-  const setup = garden.growingSetups?.find(item => item.id === place.growingSetupId)
+  const setup = containerSurface ? undefined : garden.growingSetups?.find(item => item.id === place.growingSetupId)
   const ownSun = (answers.directSun ?? place.plantingConditions?.directSun) || undefined
   const recordedLight = answers.sunlight ?? place.sunlight
   const ownHours = ownSun === 'none' ? undefined : (answers.directSunHours ?? place.plantingConditions?.directSunHours)
@@ -154,13 +162,15 @@ export function describePlantingPlace(place: GrowingPlace, garden: GardenData, a
     directSun === 'dappled' ? 'dappled-light' : inheritedLight ? parentLight : recordedLight
   const ownShelter = answers.shelter ?? place.shelter
   const inheritedShelter = Boolean(!ownShelter && parent?.shelter && parent.shelter !== 'not-sure')
-  const space = answers.space ?? place.plantingConditions?.space
+  const savedSpace = usingAreaContainers ? place.plantingConditions?.containerSpace : place.plantingConditions?.space
+  const savedDrainage = usingAreaContainers ? place.plantingConditions?.containerDrainage : place.plantingConditions?.drainage
+  const space = answers.space ?? savedSpace
   const question = !sunlight ? 'sunlight' : occupied.length && !answers.room ? 'room' : container && !space ? 'space' : undefined
   const localEvidence = plantingEvidenceAt(place, garden)
   const lightFromAnswers = answers.sunlight !== undefined || answers.directSun !== undefined || answers.directSunHours !== undefined
   const drainageFromAnswers = answers.drainage !== undefined
-  return { place, container, containerSurface, parent, ownSun, ownHours, ownShelter, inheritedLight, inheritedShelter, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, localEvidence, lightFromAnswers, drainageFromAnswers,
-    drainage: answers.drainage ?? place.plantingConditions?.drainage,
+  return { place, container, containerSurface, canChooseGrowingMode, growingMode, usingAreaContainers, savedSpace, savedDrainage, parent, ownSun, ownHours, ownShelter, inheritedLight, inheritedShelter, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, localEvidence, lightFromAnswers, drainageFromAnswers,
+    drainage: answers.drainage ?? savedDrainage,
     shelter: inheritedShelter ? parent?.shelter : ownShelter, water: place.plantingConditions?.water }
 }
 
@@ -246,7 +256,9 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
     !window.length ? 'Local dates are unavailable. Check local guidance or the seed packet.' :
     inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`
   const evidence = plantingEvidenceFor([entry.name, ...entry.aliases], spot.localEvidence)
-  score += evidence.rankingBonus
+  // Older records linked to the area don't say whether the crop grew in
+  // the soil or in a container. Show them as context, not a tie-breaker.
+  if (!spot.growingMode || spot.growingMode === 'ground') score += evidence.rankingBonus
   const fit = unsuitable ? 'Poor fit here' : !reasons.length ? 'Possible, but check this spot' :
     checks.length ? 'Could suit with a few checks' : 'Fits the conditions recorded'
   const source = heatSeason && profile.benefitsFromAfternoonShadeInHeat ? growingSources.lettuceHeat : plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :

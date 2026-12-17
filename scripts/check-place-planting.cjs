@@ -195,3 +195,37 @@ assert.ok(timeline.some(row => row.id === 'harvest:explicit-unlinked'))
 assert.ok(timeline.some(row => row.id === 'harvest:ambiguous-mix'),'a harvest of multiple crops can still belong to the same place')
 assert.ok(!timeline.some(row => ['harvest:moved','harvest:moving-day','harvest:explicit-elsewhere'].includes(row.id)))
 console.log('Place timeline checks passed: shows attributable harvests without guessing on moves or overriding an explicit place.')
+
+const lawn = {id:'lawn',name:'Front lawn',kind:'grass-area',
+  sunlight:'full-sun',mapDimensionsCm:{length:700,width:300},
+  plantingConditions:{directSun:'morning',directSunHours:6,space:'roomy',drainage:'stays-wet'}}
+const lawnGarden = {growingPlaces:[lawn],plantStories:[],harvests:[]}
+const inGroundLawn = describePlantingPlace(lawn,lawnGarden)
+const containerLawn = describePlantingPlace(lawn,lawnGarden,{growingMode:'containers'})
+assert.equal(inGroundLawn.drainage,'stays-wet')
+assert.equal(containerLawn.drainage,undefined)
+assert.equal(containerLawn.space,undefined)
+assert.equal(containerLawn.sunlight,'full-sun')
+assert.equal(containerLawn.directSunHours,6)
+assert.equal(containerLawn.containerSurface,true)
+assert.equal(containerLawn.large,false)
+assert.equal(containerLawn.question,'space')
+assert.match(rankedPlant(lettuceEntry,containerLawn,zone,december).action,/container here/)
+assert.equal(rankedPlant(lettuceEntry,inGroundLawn,zone,december).unsuitable,true)
+const mixedLawn = {...lawn,plantingConditions:{...lawn.plantingConditions,
+  growingMode:'both',containerSpace:'compact',containerDrainage:'free-draining'}}
+const mixGround = describePlantingPlace(mixedLawn,lawnGarden)
+const mixPots = describePlantingPlace(mixedLawn,lawnGarden,{adviceMode:'containers'})
+assert.equal(mixGround.space,'roomy')
+assert.equal(mixGround.drainage,'stays-wet')
+assert.equal(mixPots.space,'compact')
+assert.equal(mixPots.drainage,'free-draining')
+assert.equal(get(assessPlantingCandidates(entries,mixPots,zone,december),'pumpkin'),undefined)
+assert.equal(describePlantingPlace({...pot,plantingConditions:{growingMode:'ground',space:'compact'}},layoutGarden).container,true)
+assert.equal(describePlantingPlace(deck,layoutGarden,{growingMode:'ground'}).containerSurface,true)
+const bag = renderToStaticMarkup(React.createElement(PlacePlantingAdvice,{...fixture,spot:mixPots,answers:{adviceMode:'containers'},
+  choices:[rankedPlant(lettuceEntry,mixPots,zone,december)],totalChoices:1,assessedCount:1,notAssessedCount:0}))
+assert.match(bag,/How do you grow in this spot/)
+assert.match(bag,/Which planting advice do you want/)
+assert.match(bag,/Advice for pots and grow bags here/)
+console.log('Growing-method checks passed: one area, shared sunlight, independent container space and drainage, and mixed advice without bag records.')

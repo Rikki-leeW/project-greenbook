@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { GrowingPlace } from '../../types'
+import PlaceGrowingMethod from './PlaceGrowingMethod'
 import { directSunLabels, type PlaceAnswers, type PlantingPlace } from '../../utils/placePlanting'
 
 export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
@@ -16,11 +17,12 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
   const lastMove = place.physicalMoves?.slice().reverse().sort((a, b) => b.date.localeCompare(a.date))[0]
   const reviewMove = lastMove && lastMove.id !== saved?.reviewedMoveId
   const changed = Boolean(
+    (spot.canChooseGrowingMode && answers.growingMode !== undefined && spot.growingMode !== saved?.growingMode) ||
     (answers.sunlight && answers.sunlight !== place.sunlight) ||
     (answers.directSunHours !== undefined && (answers.directSunHours === '' ? undefined : answers.directSunHours) !== saved?.directSunHours) ||
     (answers.directSun !== undefined && (answers.directSun || undefined) !== saved?.directSun) ||
-    (answers.space && answers.space !== saved?.space) ||
-    (answers.drainage && answers.drainage !== saved?.drainage) ||
+    (answers.space && answers.space !== spot.savedSpace) ||
+    (answers.drainage && answers.drainage !== spot.savedDrainage) ||
     (answers.shelter && answers.shelter !== place.shelter),
   )
 
@@ -38,7 +40,12 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
         sunlight: spot.recordedLight,
         shelter: spot.ownShelter,
         plantingConditions: {
-          ...saved, space: spot.space, drainage: spot.drainage, directSun: spot.ownSun,
+          ...saved,
+          ...(spot.canChooseGrowingMode ? { growingMode: spot.growingMode } : {}),
+          ...(spot.usingAreaContainers
+            ? { containerSpace: spot.space, containerDrainage: spot.drainage }
+            : { space: spot.space, drainage: spot.drainage }),
+          directSun: spot.ownSun,
           directSunHours: typeof spot.ownHours === 'number' ? spot.ownHours : undefined,
           reviewedMoveId: showAll && reviewMove ? lastMove.id : saved?.reviewedMoveId,
         },
@@ -59,13 +66,26 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
     </button>
     <fieldset className="field-condition-inputs" disabled={saving}>
       <div className="field-controls">
+        {spot.canChooseGrowingMode && <PlaceGrowingMethod value={spot.growingMode} onChange={value => {
+          setShowAll(true)
+          update({ growingMode:value, adviceMode:undefined, space:undefined, drainage:undefined, room:undefined })
+        }} />}
+        {spot.growingMode === 'both' && <label>Which planting advice do you want?
+          <select value={spot.usingAreaContainers ? 'containers' : 'ground'} onChange={event => {
+            update({ adviceMode:event.target.value as PlaceAnswers['adviceMode'], space:undefined, drainage:undefined, room:undefined })
+          }}>
+            <option value="ground">In the ground or a bed</option>
+            <option value="containers">Pots or grow bags</option>
+          </select>
+        </label>}
+
         {(showAll || spot.question === 'sunlight' || answers.sunlight) && <label>How much direct light does this spot get?
           <select value={spot.recordedLight ?? ''} onChange={event => update({ sunlight: (event.target.value || undefined) as PlaceAnswers['sunlight'] })}>
             <option value="">{place.sunlight ? 'Use saved light' : 'I’m not sure yet'}</option>
             <option value="full-sun">Full sun</option><option value="mostly-sun">Mostly sun</option>
             <option value="part-sun">Part sun</option><option value="dappled-light">Dappled light</option>
             <option value="mostly-shade">Mostly shade</option><option value="deep-shade">Deep shade</option>
-            <option value="mixed">Varies by patch</option>
+            <option value="mixed">{spot.usingAreaContainers ? 'Varies by container' : 'Varies by patch'}</option>
           </select>
         </label>}
         {showAll && <label>When does it get direct sun?
@@ -82,21 +102,21 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
             {Array.from({ length: 16 }, (_, index) => index + 1).map(hours => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>)}
           </select>
         </label>}
-        {(spot.question === 'room' || answers.room) && <label>Is there room to plant now?
+        {(spot.question === 'room' || answers.room) && <label>{spot.usingAreaContainers ? 'Is there room in the pots or grow bags now?' : 'Is there room to plant now?'}
           <select value={answers.room ?? ''} onChange={event => update({ room: (event.target.value || undefined) as PlaceAnswers['room'] })}>
             <option value="">I’m not sure yet</option><option value="available">Yes, there’s room</option><option value="occupied">The space is occupied</option>
           </select>
         </label>}
-        {(showAll || spot.question === 'space' || answers.space) && <label>How much growing space is there?
+        {(showAll || spot.question === 'space' || answers.space) && <label>{spot.usingAreaContainers ? 'How much space is in a typical pot or bag?' : 'How much growing space is there?'}
           <select value={spot.space ?? ''} onChange={event => update({ space: (event.target.value || undefined) as PlaceAnswers['space'] })}>
-            <option value="">{saved?.space ? 'Use saved space' : 'I’m not sure yet'}</option>
+            <option value="">{spot.savedSpace ? 'Use saved space' : 'I’m not sure yet'}</option>
             <option value="compact">Small space</option><option value="roomy">Roomy space</option><option value="mixed">Varies by patch</option>
           </select>
         </label>}
         {showAll && <>
-          <label>After you water, how does it drain?
+          <label>{spot.usingAreaContainers ? 'How do the pots or grow bags drain?' : 'After you water, how does it drain?'}
             <select value={spot.drainage ?? ''} onChange={event => update({ drainage: (event.target.value || undefined) as PlaceAnswers['drainage'] })}>
-              <option value="">{saved?.drainage ? 'Use saved drainage' : 'I’m not sure yet'}</option>
+              <option value="">{spot.savedDrainage ? 'Use saved drainage' : 'I’m not sure yet'}</option>
               <option value="free-draining">Drains freely</option><option value="stays-wet">Stays wet</option>
             </select>
           </label>
@@ -116,7 +136,7 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
         {saving ? 'Saving…' : changed ? 'Save these conditions' : 'Confirm light and shelter'}
       </button>
       {changed && <button type="button" className="text-button" disabled={saving} onClick={() => {
-        onAnswers({ room: answers.room }); setNotice('Back to the saved conditions.')
+        onAnswers({ room: answers.room, adviceMode: answers.adviceMode }); setNotice('Back to the saved conditions.')
       }}>Use saved conditions</button>}
     </div>}
     {changed && !saving && <p>Sprig’s suggestions use your answers now. Save them to use next time.</p>}

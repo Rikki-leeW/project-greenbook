@@ -406,8 +406,9 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       {mapContainerKinds.has(selected.kind) && <label>Place this container on <select value={selected.mapParentPlaceId ?? ''} onChange={event => remember(selected, { mapParentPlaceId: event.target.value || undefined })}>
         <option value="">No surface linked</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>}
-      <p>Actual dimensions are optional and don’t change the sketch scale.</p>
-      <div className="field-controls">{(['length','width','depth'] as const).map(field => <label key={field}>{field[0].toUpperCase() + field.slice(1)} (cm)
+      <p>Actual planting dimensions are optional and do not change the sketch scale. For a round pot or bag, measure the inside diameter instead of length and width.</p>
+      <div className="field-controls">{(mapContainerKinds.has(selected.kind) ? ['length','width','depth','diameter'] as const : ['length','width','depth'] as const)
+        .map(field => <label key={field}>{field === 'diameter' ? 'Inside diameter' : field[0].toUpperCase() + field.slice(1)} (cm)
         <input type="number" min="0.1" step="any" defaultValue={selected.mapDimensionsCm?.[field] ?? ''} onBlur={event => {
           const value = Number(event.target.value)
           const next = value > 0 && Number.isFinite(value) ? value : undefined

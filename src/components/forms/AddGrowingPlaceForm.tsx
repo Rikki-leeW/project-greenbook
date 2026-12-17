@@ -5,9 +5,10 @@ import {
   type FormEvent,
 } from 'react'
 
-import { growingPlaceKinds } from '../../data/gardenMap'
-import { directSunLabels } from '../../utils/placePlanting'
+import { growingPlaceKinds, mapContainerKinds } from '../../data/gardenMap'
+import { directSunLabels, hasGrowingMethodChoice } from '../../utils/placePlanting'
 import FormTemplate from '../templates/FormTemplate'
+import PlaceGrowingMethod from '../knowledge/PlaceGrowingMethod'
 
 
 import SprigPhotoPicker from '../photos/SprigPhotoPicker'
@@ -260,6 +261,9 @@ export default function AddGrowingPlaceForm({
   const [plantingConditions, setPlantingConditions] = useState<NonNullable<GrowingPlace['plantingConditions']>>(
     placeToEdit?.plantingConditions ?? {},
   )
+  const [measurements, setMeasurements] = useState<NonNullable<GrowingPlace['mapDimensionsCm']>>(
+    placeToEdit?.mapDimensionsCm ?? {},
+  )
   const [
     notes,
     setNotes,
@@ -334,6 +338,8 @@ export default function AddGrowingPlaceForm({
         .toISOString()
 
 
+    const mapDimensionsCm = Object.values(measurements).some(value => value !== undefined) ? measurements : undefined
+
     if (
       placeToEdit
     ) {
@@ -341,6 +347,7 @@ export default function AddGrowingPlaceForm({
         GrowingPlace = {
           ...placeToEdit,
           plantingConditions,
+          mapDimensionsCm,
 
           name:
             trimmedName,
@@ -393,6 +400,7 @@ export default function AddGrowingPlaceForm({
     const newPlace:
       GrowingPlace = {
         plantingConditions,
+        mapDimensionsCm,
         id:
           createGrowingPlaceId(
             trimmedName,
@@ -547,6 +555,11 @@ export default function AddGrowingPlaceForm({
               </select>
             </label>
 
+
+            {hasGrowingMethodChoice(kind) && <PlaceGrowingMethod
+              value={plantingConditions.growingMode}
+              onChange={value => setPlantingConditions({ ...plantingConditions, growingMode: value || undefined })}
+            />}
 
             {kind ===
               'other' && (
@@ -716,6 +729,7 @@ export default function AddGrowingPlaceForm({
             </label>
 
 
+            {(!hasGrowingMethodChoice(kind) || plantingConditions.growingMode !== 'containers') && <>
             <label>Planting space (optional)
               <select value={plantingConditions.space ?? ''} onChange={event => setPlantingConditions({
                 ...plantingConditions, space: (event.target.value || undefined) as typeof plantingConditions.space,
@@ -730,6 +744,23 @@ export default function AddGrowingPlaceForm({
                 <option value="">Unknown</option><option value="free-draining">Drains freely</option><option value="stays-wet">Stays wet</option>
               </select>
             </label>
+            </>}
+            {hasGrowingMethodChoice(kind) && (plantingConditions.growingMode === 'containers' || plantingConditions.growingMode === 'both') && <>
+              <label>Typical pot or grow bag size (optional)
+                <select value={plantingConditions.containerSpace ?? ''} onChange={event => setPlantingConditions({
+                  ...plantingConditions, containerSpace: (event.target.value || undefined) as typeof plantingConditions.containerSpace,
+                })}>
+                  <option value="">I'm not sure yet</option><option value="compact">Small or shallow</option><option value="roomy">Roomy or deep</option><option value="mixed">Varies by container</option>
+                </select>
+              </label>
+              <label>Pot or grow bag drainage (optional)
+                <select value={plantingConditions.containerDrainage ?? ''} onChange={event => setPlantingConditions({
+                  ...plantingConditions, containerDrainage: (event.target.value || undefined) as typeof plantingConditions.containerDrainage,
+                })}>
+                  <option value="">I'm not sure yet</option><option value="free-draining">Drains freely</option><option value="stays-wet">Stays wet</option>
+                </select>
+              </label>
+            </>}
             <label>Water access (optional)
               <select value={plantingConditions.water ?? ''} onChange={event => setPlantingConditions({
                 ...plantingConditions, water: (event.target.value || undefined) as typeof plantingConditions.water,
@@ -737,6 +768,21 @@ export default function AddGrowingPlaceForm({
                 <option value="">Unknown</option><option value="regular">Regular water available</option><option value="limited">Limited water</option>
               </select>
             </label>
+            <details>
+              <summary>Actual planting dimensions (optional)</summary>
+              <p className="form-whisper">Measure the space you can plant in, not the drawing. For a round pot or bag, use the inside diameter rather than length and width.</p>
+              <div className="form-row">
+                {(mapContainerKinds.has(kind) ? ['length', 'width', 'depth', 'diameter'] as const : ['length', 'width', 'depth'] as const)
+                  .map(field => <label key={field}>{field === 'diameter' ? 'Inside diameter' : 'Usable ' + field} (cm)
+                    <input type="number" min="0.1" step="any" inputMode="decimal" value={measurements[field] ?? ''} onChange={event => {
+                      const raw = event.target.value
+                      const value = raw ? Number(raw) : undefined
+                      setMeasurements(current => ({ ...current, [field]: value !== undefined && Number.isFinite(value) && value > 0 ? value : undefined }))
+                    }} />
+                  </label>)}
+              </div>
+            </details>
+
             <label>
               Notes about this place
 

@@ -43,7 +43,11 @@ export default function PlacePlantingAdvice({
       spot.place.plantingConditions?.directSun ? directSunLabels[spot.place.plantingConditions.directSun] : spot.place.sunlight?.replaceAll('-', ' '),
       spot.place.plantingConditions?.directSunHours && `about ${spot.place.plantingConditions.directSunHours} h direct sun`, spot.place.aspect && `${spot.place.aspect.replaceAll('-', ' ')} aspect`,
       spot.place.shelter && spot.place.shelter !== 'not-sure' && spot.place.shelter.replaceAll('-', ' '),
-      spot.setup?.name, spot.place.plantingConditions?.drainage?.replaceAll('-', ' '), spot.water && `${spot.water} water access`,
+      spot.setup?.name,
+      spot.usingAreaContainers
+        ? spot.savedDrainage && 'pot or bag drainage: ' + spot.savedDrainage.replaceAll('-', ' ')
+        : spot.savedDrainage?.replaceAll('-', ' '),
+      spot.water && `${spot.water} water access`,
     ].filter(Boolean).join(' · ') || 'No growing conditions saved yet.'}</p>
     <p>{spot.occupied.length ? `Plants recorded as growing here: ${spot.occupied.map(story => story.displayName || story.plantName).join(', ')}.` :
       'There are no current plants recorded here. Check what’s actually in the space.'}</p>
@@ -57,7 +61,10 @@ export default function PlacePlantingAdvice({
       assessedCount === 0 && notAssessedCount > 0
         ? 'No place-specific assessment is available for the plants in this filter. Check the regional catalogue below.'
         : 'No assessed matches for the current light, season and filters. Check which part of this place gets direct sun, or change the month to see what could fit later.'}</p>}
-    {spot.containerSurface && <p>These suggestions are for containers on this surface. Open a specific pot to use its size, drainage and conditions.</p>}
+    {spot.usingAreaContainers ? <p><strong>Advice for pots and grow bags here.</strong> Sprig uses this spot’s light and shelter, and the container details if you enter them. The lawn or ground’s drainage isn’t used.</p> :
+      spot.containerSurface ? <p>These suggestions are for containers on this surface. Open a specific pot to use its size, drainage and conditions.</p> :
+      spot.canChooseGrowingMode && !spot.growingMode && <p>By default this list considers planting in the ground or a bed. Choose pots or grow bags above if that’s how you grow here.</p>}
+    {(spot.usingAreaContainers || spot.growingMode === 'both') && <p>Past records for the area don’t always say whether plants were grown in containers or in the ground.</p>}
     {spot.parent && (spot.inheritedLight || spot.inheritedShelter) && <p>
       Using {spot.inheritedLight && spot.inheritedShelter ? 'light and shelter' : spot.inheritedLight ? 'light' : 'shelter'} recorded for {spot.parent.name}. Update this container if its conditions differ.
     </p>}

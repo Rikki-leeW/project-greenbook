@@ -199,9 +199,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     const method = choice?.profile.method
     const start = storyId ? undefined : method === 'nursery' ? 'bought-plant' : kind === 'plant' ? plantingMethods[key(name)] : kind === 'sow' ? 'seed' : undefined
     const sowingNote = method === 'trays' ? 'Start in trays. The Growing Place is the intended destination.' :
-      method === 'direct' ? 'Sow directly at the Growing Place.' : undefined
+      method === 'direct' && !spot?.containerSurface ? 'Sow directly at the Growing Place.' : undefined
     setPlan({ name, kind, storyId, placeId: place?.id, method: start, successor: following,
-      notes: [sowingNote, following && 'Check the space is free before planting.'].filter(Boolean).join(' ') || undefined })
+      notes: [sowingNote, spot?.containerSurface && 'Use suitable pots or grow bags at this place.', following && 'Check the space is free before planting.'].filter(Boolean).join(' ') || undefined })
   }
 
   const monthlyPicks = !spot && !chosen && !query.trim() && <section className="field-crop">
@@ -276,7 +276,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         onAnswers={update => { setAnswers(update); setMoreChoices(0) }}
         onSavePlace={async updated => {
           if (!await onSavePlace(updated)) return false
-          setAnswers(current => ({ room: current.room }))
+          setAnswers(current => ({ room: current.room, adviceMode: current.adviceMode }))
           return true
         }}
         onChoose={choice => {
@@ -291,7 +291,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         onIncludeLater={() => { setOnlyNow(false); setMoreChoices(0) }}
         forecast={useLocality && month === months[new Date().getMonth()] ? forecast : undefined}
         following={following} onFollow={() => showFollowing(!following)}
-        onExplore={() => onExplore(`Help me choose what to plant in a ${spot.place.kind.replaceAll('-', ' ')}. ${spot.sunlight ? `Light: ${spot.sunlight}. ` : ''}${spot.space ? `Space: ${spot.space}. ` : ''}Explain options and when to plant, flag any missing facts, and distinguish general advice from more uncertain ideas.`)}
+        onExplore={() => onExplore(`Help me choose what to plant in a ${spot.place.kind.replaceAll('-', ' ')}. ${spot.usingAreaContainers ? 'I am growing in pots or grow bags here, not planting into the ground. ' : ''}${spot.sunlight ? `Light: ${spot.sunlight}. ` : ''}${spot.space ? `Space: ${spot.space}. ` : ''}Explain options and when to plant, flag any missing facts, and distinguish general advice from more uncertain ideas.`)}
       />
       {following && <p>{priorFamily && `The shortlist skips known ${priorFamily} choices so you can consider a different family. `}
         If the space will sit empty, compare a locally suitable cover crop with planting another crop right away. Allow time for the cover crop to finish before the next planting.</p>}
