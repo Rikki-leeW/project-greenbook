@@ -1,10 +1,10 @@
-import { useRef } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import type { LayoutBoundary as Boundary } from '../../types'
 
 type Point = { x: number; y: number }
 const clamp = (n: number) => Math.max(3, Math.min(97, n))
 
-export default function LayoutBoundary({ value, onChange, spread = false }: { value: Boundary; onChange?: (value: Boundary) => void; spread?: boolean }) {
+export default function LayoutBoundary({ value, onChange, spread = false, colour }: { value: Boundary; onChange?: (value: Boundary) => void; spread?: boolean; colour?: string }) {
   const holder = useRef<HTMLDivElement>(null)
   const pointer = useRef<number>(null)
   const points = value.shape === 'custom' ? value.points : []
@@ -17,7 +17,8 @@ export default function LayoutBoundary({ value, onChange, spread = false }: { va
     return { x: clamp((clientX - bounds.left) / bounds.width * 100), y: clamp((clientY - bounds.top) / bounds.height * 100) }
   }
   const coordinates = points.map(({ x, y }) => `${x},${y}`).join(' ')
-  return <div ref={holder} className="field-boundary" data-spread={spread} data-active={editing} onClick={event => {
+  return <div ref={holder} className="field-boundary" data-spread={spread} data-active={editing}
+    style={colour ? { '--boundary-ink':colour, '--boundary-fill':colour+'30' } as CSSProperties : undefined} onClick={event => {
     if (editing && event.target === event.currentTarget && points.length < 60) {
       onChange({ shape: 'custom', points: [...points, locate(event.clientX, event.clientY)] })
     }

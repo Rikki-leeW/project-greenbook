@@ -1,9 +1,13 @@
 import { useRef, useState } from 'react'
 import type { GrowingPlace, LayoutBoundary as Boundary, PlantStory } from '../../types'
 import LayoutBoundary from './LayoutBoundary'
+import MapPrintButton from './MapPrintButton'
 import { FieldIllustration } from './SowingGuide'
 import { plantIllustrationTile } from './fieldGuideUtils'
-import MapFootprintControls, { areaFromCorners, defaultFootprint, footprintStyle } from './MapFootprintControls'
+import MapFootprintControls from './MapFootprintControls'
+import { areaFromCorners, defaultFootprint, footprintStyle } from '../../data/mapFootprint'
+import { boundaryForLayout, layoutBoundaryPatch } from '../../data/sharedMapBoundary'
+import { usefulDrawing } from '../../data/gardenMap'
 import './field-guide.css'
 
 type Marker = NonNullable<GrowingPlace['layoutMarkers']>[number]
@@ -18,8 +22,10 @@ interface Props {
 }
 
 export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant }: Props) {
+  const savedBoundary = boundaryForLayout(place)
   const [editing, setEditing] = useState(false)
   const [boundaryDraft, setBoundaryDraft] = useState<Boundary>()
+  const [traceBoundary, setTraceBoundary] = useState(false)
   const [spreadDraft, setSpreadDraft] = useState<NonNullable<Marker['spread']>>()
   const [selectedId, setSelectedId] = useState('')
   const [action, setAction] = useState<'add' | 'move' | 'duplicate' | 'draw' | 'row' | 'outline'>()
@@ -93,21 +99,21 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
       if (kind === 'forage') {
         const story = { ...createStory(name), quantity: undefined, notes: forageMix.trim() || undefined }
         stories.push(story)
-        return { id: crypto.randomUUID(), label: name, plantId: story.id, kind, x, y, footprint: defaultFootprint }
+        return { id: crypto.randomUUID(), label: name, plantId: story.id, kind, x, y, footprint: defaultFootprint, color }
       }
       if (kind === 'orchard') {
         const variety = treeVariety.trim() || undefined
         const displayName = [name, variety].filter(Boolean).join(' · ')
         const story = { ...createStory(name), variety, displayName, quantity: trees, currentQuantity: trees }
         stories.push(story)
-        return { id: crypto.randomUUID(), label: displayName, plantId: story.id, kind, x, y, footprint: defaultFootprint }
+        return { id: crypto.randomUUID(), label: displayName, plantId: story.id, kind, x, y, footprint: defaultFootprint, color }
       }
       const story = kind === 'plant' && !linked ? createStory(name, undefined, seedBatch) : linked
       if (story && !linked) stories.push(story)
       return {
         id: crypto.randomUUID(), label: name, plantId: kind === 'plant' ? story?.id : undefined, kind,
         seedBatch: seedBatch || undefined, rowId,
-        color: kind === 'text' ? color : undefined,
+        color,
         x: count > 1 && direction === 'across' ? start + i * spacing : x,
         y: count > 1 && direction === 'down' ? start + i * spacing : y,
       }
@@ -186,8 +192,10 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
         setAction(undefined)
         setGrouping(false)
         setGroupIds([])
-        setBoundaryDraft(place.layoutBoundary ?? { shape: 'rectangle' })
+        setTraceBoundary(false)
+        setBoundaryDraft(savedBoundary ?? { shape: 'rectangle' })
       }}>Edit boundary</button>}
+      <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={!!boundaryDraft || !!spreadDraft || !!action} />
       <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
       {editing && !spreadDraft && <button type="button" className="field-button" disabled={!undo} onClick={() => {
         if (!undo) return
@@ -201,20 +209,23 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
       <label>Boundary shape <select value={boundaryDraft.shape} onChange={event => {
         const shape = event.target.value as Boundary['shape']
         setBoundaryDraft(shape === 'custom'
-          ? (place.layoutBoundary?.shape === 'custom' ? place.layoutBoundary : { shape, points: [] })
+          ? (savedBoundary?.shape === 'custom' ? savedBoundary : { shape, points: [] })
           : { shape })
       }}>
         <option value="rectangle">Rectangle</option><option value="square">Square</option>
         <option value="circle">Circle</option><option value="triangle">Triangle</option>
         <option value="custom">Custom outline</option>
       </select></label>
-      {boundaryDraft.shape === 'custom' && <p>Tap around the edge to add at least three points. Drag a point to adjust it.</p>}
+      {traceBoundary ? <p>Press and drag around the edge, then release. Save boundary when the shape is right.</p>
+        : boundaryDraft.shape === 'custom' && <p>Tap around the edge to add at least three points. Drag a point to adjust it.</p>}
+      <p>Saving this boundary updates its outline on the garden map. Plants, rows and sketches stay where they are.</p>
       <div className="field-actions">
-        <button type="button" className="field-button" disabled={boundaryDraft.shape === 'custom' && boundaryDraft.points.length < 3} onClick={() => {
-          onSave({ ...place, layoutBoundary: boundaryDraft })
+        <button type="button" className="field-button" disabled={JSON.stringify(boundaryDraft) === JSON.stringify(savedBoundary) || (boundaryDraft.shape === 'custom' && !usefulDrawing(boundaryDraft.points, 'area'))} onClick={() => {
+          onSave({ ...place, ...layoutBoundaryPatch(place, boundaryDraft) })
           setBoundaryDraft(undefined)
           setNotice('Boundary saved.')
         }}>Save boundary</button>
+        <button type="button" className="field-button" aria-pressed={traceBoundary} onClick={() => setTraceBoundary(!traceBoundary)}>{traceBoundary ? 'Switch to edit points' : 'Trace freehand'}</button>
         {boundaryDraft.shape === 'custom' && <button type="button" className="field-button" disabled={!boundaryDraft.points.length}
           onClick={() => setBoundaryDraft({ shape: 'custom', points: boundaryDraft.points.slice(0, -1) })}>Remove last point</button>}
         <button type="button" className="field-button" onClick={() => setBoundaryDraft(undefined)}>Cancel</button>
@@ -281,10 +292,10 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
       <button type="button" className="field-button" disabled={groupIds.length < 2} onClick={groupExistingRow}>Save row</button>
       <button type="button" className="field-button" onClick={() => { setGrouping(false); setGroupIds([]) }}>Cancel</button>
     </div>}
-    <div className="field-bed" ref={board} data-editing={editing} data-action={action} data-show-labels={showLabels}
-      data-boundary={!!(boundaryDraft ?? place.layoutBoundary)}
+    <div className="field-bed" ref={board} data-editing={editing} data-action={boundaryDraft && traceBoundary ? 'draw' : action} data-show-labels={showLabels}
+      data-boundary={!!(boundaryDraft ?? savedBoundary)}
       onPointerDown={event => {
-        if (action !== 'draw' || !event.isPrimary || event.button !== 0) return
+        if ((action !== 'draw' && !(boundaryDraft && traceBoundary)) || !event.isPrimary || event.button !== 0) return
         const stroke = { id: crypto.randomUUID(), color, points: [position(event.clientX, event.clientY, 0)] }
         drawing.current = { pointer: event.pointerId, stroke }
         setStrokePreview(stroke)
@@ -295,14 +306,18 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
         if (active?.pointer !== event.pointerId || active.stroke.points.length >= 2048) return
         const point = position(event.clientX, event.clientY, 0)
         const last = active.stroke.points.at(-1)!
-        if (Math.hypot(point.x - last.x, point.y - last.y) < .25) return
+        if (Math.hypot(point.x - last.x, point.y - last.y) < (traceBoundary ? .65 : .25)) return
+        if (traceBoundary && active.stroke.points.length >= 240) active.stroke.points = active.stroke.points.filter((_, index) => index % 2 === 0)
         active.stroke.points.push(point)
         setStrokePreview({ ...active.stroke })
       }}
       onPointerUp={event => {
         const active = drawing.current
         if (active?.pointer !== event.pointerId) return
-        if (active.stroke.points.length > 1) {
+        if (boundaryDraft && traceBoundary) {
+          const points = active.stroke.points
+          if (usefulDrawing(points,'area')) { setBoundaryDraft({ shape:'custom', points }); setTraceBoundary(false) }
+        } else if (active.stroke.points.length > 1) {
           onSave({ ...place, layoutStrokes: [...strokes, active.stroke] })
           setNotice('Drawing saved.')
         }
@@ -331,8 +346,8 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
       if (action === 'duplicate' && selected) duplicateAt(selected, point)
       if (action === 'row') reuseRow(point)
     }}>
-      {(boundaryDraft ?? place.layoutBoundary) && <LayoutBoundary value={(boundaryDraft ?? place.layoutBoundary)!}
-        onChange={boundaryDraft ? setBoundaryDraft : undefined} />}
+      {(boundaryDraft ?? savedBoundary) && <LayoutBoundary value={(boundaryDraft ?? savedBoundary)!}
+        colour={place.mapColor} onChange={boundaryDraft && !traceBoundary ? setBoundaryDraft : undefined} />}
       {spreadDraft && <LayoutBoundary spread value={{ shape: 'custom', points: spreadDraft }}
         onChange={value => { if (value.shape === 'custom') setSpreadDraft(value.points) }} />}
       {!boundaryDraft && !spreadDraft && <svg className="field-spreads" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -358,7 +373,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
       </svg>
       {markers.map(marker => <button type="button" key={marker.id} className="field-marker" disabled={!!spreadDraft} aria-label={markerName(marker)} aria-pressed={grouping ? groupIds.includes(marker.id) : selectedId === marker.id}
         data-footprint={marker.footprint?.shape} data-marker-kind={marker.kind}
-        style={{ left: `${preview?.id === marker.id ? preview.x : marker.x}%`, top: `${preview?.id === marker.id ? preview.y : marker.y}%`, ...(marker.footprint && footprintStyle(marker.footprint)) }}
+        style={{ left: `${preview?.id === marker.id ? preview.x : marker.x}%`, top: `${preview?.id === marker.id ? preview.y : marker.y}%`, ...(marker.footprint && footprintStyle(marker.footprint)), ...(marker.color ? { borderColor: marker.color } : {}) }}
         onClick={() => {
           if (grouping) {
             if (marker.kind === 'plant' && !marker.rowId && !marker.seedBatch) {
@@ -393,7 +408,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
         {(marker.kind === 'building' || marker.kind === 'round') ? <span aria-hidden="true" className={marker.kind === 'round' ? 'field-round-feature' : 'field-building'} style={{ width: `${marker.size ?? 48}px` }} /> :
           marker.kind === 'text' ? null :
           <FieldIllustration tile={marker.kind === 'trellis' ? 15 : plantIllustrationTile(plants.find(plant => plant.id === marker.plantId)?.plantName ?? marker.label)} />}
-        <span style={marker.kind === 'text' ? { color: marker.color, background: '#fffaf0' } : undefined}>{markerName(marker)}{marker.kind === 'orchard' ? ' · Orchard block' : marker.kind === 'forage' ? ' · Forage patch' : ''}</span>
+        <span style={marker.color ? { color: marker.color, background: '#fffaf0' } : undefined}>{markerName(marker)}{marker.kind === 'orchard' ? ' · Orchard block' : marker.kind === 'forage' ? ' · Forage patch' : ''}</span>
       </button>)}
     </div>
     {selected && !grouping && !boundaryDraft && !spreadDraft && <div className="field-actions" aria-label={`Selected marker: ${markerName(selected)}`}>
@@ -428,8 +443,8 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
         {!selected.seedBatch && selected.kind !== 'orchard' && selected.kind !== 'forage' && <button type="button" className="field-button" aria-pressed={action === 'duplicate'} onClick={() => toggleAction('duplicate')}>{selected.kind === 'plant' ? 'Duplicate plant' : 'Duplicate marker'}</button>}
         {(selected.kind === 'building' || selected.kind === 'round') && <label>Feature size <input type="range" min="32" max="96" value={selected.size ?? 48} onChange={event =>
           save(markers.map(marker => marker.id === selected.id ? { ...marker, size: Number(event.target.value) } : marker))} /></label>}
-        {selected.kind === 'text' && <label>Selected text colour <input type="color" value={selected.color ?? '#355840'} onChange={event =>
-          save(markers.map(marker => marker.id === selected.id ? { ...marker, color: event.target.value } : marker))} /></label>}
+        <label>Selected marker colour <input type="color" value={selected.color ?? '#355840'} onChange={event =>
+          save(markers.map(marker => marker.id === selected.id ? { ...marker, color: event.target.value } : marker))} /></label>
         <button type="button" className="field-button" aria-pressed={action === 'move'} onClick={() => toggleAction('move')}>Move marker</button>
         {([['Left', -4, 0], ['Right', 4, 0], ['Up', 0, -4], ['Down', 0, 4]] as const).map(([name, dx, dy]) =>
           <button key={name} type="button" className="field-button" onClick={() => save(markers.map(marker => marker.id === selected.id

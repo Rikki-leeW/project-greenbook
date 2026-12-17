@@ -261,6 +261,8 @@ export interface GrowingPlace {
   mapFootprint?: MapFootprint;
   mapAreaId?: string;
   mapParentPlaceId?: string;
+  mapColor?: string
+  mapHidden?: boolean
   mapDimensionsCm?: { width?: number; length?: number; depth?: number };
   layoutMarkers?: { id: string; label: string; kind: 'plant' | 'orchard' | 'forage' | 'trellis' | 'building' | 'round' | 'text'; plantId?: string; x: number; y: number; size?: number; color?: string; seedBatch?: boolean; footprint?: MapFootprint; rowId?: string; spread?: { x: number; y: number }[] }[];
   layoutStrokes?: { id: string; color: string; points: { x: number; y: number }[] }[];

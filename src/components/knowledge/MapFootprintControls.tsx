@@ -1,31 +1,14 @@
 import type { MapFootprint } from '../../types'
+import { defaultFootprint } from '../../data/mapFootprint'
 
-export const defaultFootprint: MapFootprint = { shape: 'rectangle', width: 28, height: 22 }
-
-export function footprintStyle(footprint: MapFootprint) {
-  return { width: `${footprint.width}%`, height: `${footprint.height}%` }
-}
-
-type Point = { x: number; y: number }
-
-export function areaFromCorners(first: Point, second: Point, shape: MapFootprint['shape']) {
-  return {
-    position: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
-    footprint: {
-      shape,
-      width: Math.min(90, Math.max(10, Math.abs(first.x - second.x))),
-      height: Math.min(90, Math.max(10, Math.abs(first.y - second.y))),
-    },
-  }
-}
-
-export default function MapFootprintControls({ value, onChange, onDraw, drawing }: {
+export default function MapFootprintControls({ value, onChange, onDraw, drawing, expanded }: {
   value?: MapFootprint
   onChange: (value?: MapFootprint) => void
   onDraw: () => void
   drawing: boolean
+  expanded?: boolean
 }) {
-  return <details className="field-map-options">
+  return <details className="field-map-options" open={expanded}>
     <summary>Area shape and size</summary>
     <div className="field-controls">
       <label>Shape<select value={value?.shape ?? ''} onChange={event => {

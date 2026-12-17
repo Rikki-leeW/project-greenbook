@@ -5,6 +5,7 @@ import {
   type FormEvent,
 } from 'react'
 
+import { growingPlaceKinds } from '../../data/gardenMap'
 import { directSunLabels } from '../../utils/placePlanting'
 import FormTemplate from '../templates/FormTemplate'
 
@@ -44,113 +45,7 @@ interface SelectOption<
 }
 
 
-const PLACE_KIND_OPTIONS:
-  SelectOption<GrowingPlaceKind>[] = [
-    {
-      value: 'garden-area',
-      label: 'Garden Area',
-    },
-    {
-      value: 'garden-bed',
-      label: 'Garden Bed',
-    },
-    {
-      value: 'raised-bed',
-      label: 'Raised Bed',
-    },
-    {
-      value: 'pot',
-      label: 'Pot',
-    },
-    {
-      value: 'grow-bag',
-      label: 'Grow Bag',
-    },
-    {
-      value: 'planter-box',
-      label: 'Planter Box',
-    },
-    {
-      value: 'greenhouse',
-      label: 'Greenhouse',
-    },
-    {
-      value: 'cold-frame',
-      label: 'Cold Frame',
-    },
-    {
-      value: 'shade-house',
-      label: 'Shade House',
-    },
-    {
-      value: 'deck',
-      label: 'Deck',
-    },
-    {
-      value: 'patio',
-      label: 'Patio',
-    },
-    {
-      value: 'balcony',
-      label: 'Balcony',
-    },
-    {
-      value: 'courtyard',
-      label: 'Courtyard',
-    },
-    {
-      value: 'grass-area',
-      label: 'Grass Area',
-    },
-    {
-      value: 'retaining-wall',
-      label: 'Retaining Wall',
-    },
-    {
-      value: 'rock-wall',
-      label: 'Rock Wall',
-    },
-    {
-      value: 'orchard',
-      label: 'Orchard',
-    },
-    {
-      value: 'food-forest',
-      label: 'Food Forest',
-    },
-    {
-      value: 'herb-garden',
-      label: 'Herb Garden',
-    },
-    {
-      value: 'flower-garden',
-      label: 'Flower Garden',
-    },
-    {
-      value: 'vine',
-      label: 'Vine Area',
-    },
-    {
-      value: 'compost-area',
-      label: 'Compost Area',
-    },
-    {
-      value: 'nursery-area',
-      label: 'Nursery Area',
-    },
-    {
-      value: 'indoor',
-      label: 'Indoor',
-    },
-    {
-      value: 'windowsill',
-      label: 'Windowsill',
-    },
-    {
-      value: 'other',
-      label: 'Something Else',
-    },
-  ]
+const PLACE_KIND_OPTIONS = growingPlaceKinds
 
 
 const ASPECT_OPTIONS:

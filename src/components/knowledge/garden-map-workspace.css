@@ -20,3 +20,9 @@
 .gom-map-short-panel { padding:.5rem .75rem; }
 .gom-map-short-panel h4 { margin:.15rem 0; }
 .gom-place-drawing { width:1.9rem; height:1.9rem; color:#345441; background:#fffaf0; border-radius:.4rem; padding:.12rem; }
+
+.gom-map-view .field-map[data-action=outline] { touch-action:none; cursor:crosshair; }
+.gom-map-vertex { position:absolute; z-index:6; transform:translate(-50%,-50%); width:20px; height:20px; padding:0; border:2px solid #2a4d34; border-radius:50%; background:#fff; touch-action:none; cursor:grab; }
+.gom-map-vertex:focus-visible { outline:2px solid #132d1b; outline-offset:3px; }
+.gom-map-view .field-marker[style*="border-color"] .gom-place-drawing, .gom-map-view .field-marker[style*="border-color"] .gom-place-glyph { color:inherit; }
+.field-map[data-editing=true] .gom-map-feature-pin { touch-action:none; cursor:grab; }

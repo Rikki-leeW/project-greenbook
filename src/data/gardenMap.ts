@@ -24,6 +24,8 @@ export const mapFeatureTypes = {
   grazing: ['Grazing paddock', 'area', '▥'],
   'animal-shelter': ['Animal shelter', 'area', '⌂'],
   trough: ['Water trough', 'point', '▱'],
+  text: ['Text note', 'point', ''],
+  sketch: ['Freehand line', 'line', ''],
   landmark: ['Other landmark', 'point', '◇'],
 } as const satisfies Record<string, readonly [string, MapGeometry, string]>
 export type MapFeatureKind = keyof typeof mapFeatureTypes
@@ -34,14 +36,41 @@ export interface GardenMapFeature {
   points: MapPoint[]
   areaId?: string
   notes?: string
+  color?: string
+  labelPosition?: MapPoint
+  canopyPoints?: MapPoint[]
 }
 export const mapSurfaceKinds = new Set<GrowingPlace['kind']>(['deck', 'patio', 'balcony', 'courtyard'])
 export const mapContainerKinds = new Set<GrowingPlace['kind']>(['pot', 'grow-bag', 'planter-box', 'windowsill'])
 export const drawablePlaces = {
-  'garden-bed': ['Ground bed', 'area'], 'raised-bed': ['Raised bed', 'area'], pot: ['Pot', 'point'],
-  'grow-bag': ['Grow bag', 'point'], deck: ['Deck', 'area'], patio: ['Patio', 'area'],
-  orchard: ['Orchard', 'area'], 'nursery-area': ['Nursery area', 'area'],
-} as const satisfies Partial<Record<GrowingPlace['kind'], readonly [string, MapGeometry]>>
+  'garden-area': ['Garden Area', 'area'],
+  'garden-bed': ['Garden Bed', 'area'],
+  'raised-bed': ['Raised Bed', 'area'],
+  'pot': ['Pot', 'point'],
+  'grow-bag': ['Grow Bag', 'point'],
+  'planter-box': ['Planter Box', 'area'],
+  'greenhouse': ['Greenhouse', 'area'],
+  'cold-frame': ['Cold Frame', 'area'],
+  'shade-house': ['Shade House', 'area'],
+  'deck': ['Deck', 'area'],
+  'patio': ['Patio', 'area'],
+  'balcony': ['Balcony', 'area'],
+  'courtyard': ['Courtyard', 'area'],
+  'grass-area': ['Grass Area', 'area'],
+  'retaining-wall': ['Retaining Wall', 'area'],
+  'rock-wall': ['Rock Wall', 'area'],
+  'orchard': ['Orchard', 'area'],
+  'food-forest': ['Food Forest', 'area'],
+  'herb-garden': ['Herb Garden', 'area'],
+  'flower-garden': ['Flower Garden', 'area'],
+  'vine': ['Vine Area', 'area'],
+  'compost-area': ['Compost Area', 'area'],
+  'nursery-area': ['Nursery Area', 'area'],
+  'indoor': ['Indoor', 'area'],
+  'windowsill': ['Windowsill', 'point'],
+  'other': ['Something Else', 'point'],
+} as const satisfies Record<GrowingPlace['kind'], readonly [string, MapGeometry]>
+export const growingPlaceKinds = Object.entries(drawablePlaces).map(([value, [label]]) => ({ value: value as GrowingPlace['kind'], label }))
 export type DrawablePlace = keyof typeof drawablePlaces
 export const minPoints = (g: MapGeometry) => g === 'point' ? 1 : g === 'line' ? 2 : 3
 export function usefulDrawing(points: readonly MapPoint[], geometry: MapGeometry) {
