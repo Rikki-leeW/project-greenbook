@@ -8,6 +8,7 @@ import PlacePlantingAdvice, { type PlantingChoice } from './PlacePlantingAdvice'
 import { PlantingHistory } from './PlantingHistory'
 import PlantingCompanions, { type PlantingTrialDraft } from './PlantingCompanions'
 import { localDay, plantIllustrationTile, shiftDay } from './fieldGuideUtils'
+import { canonicalCropKey, cropMatchesQuery, sameCrop } from '../../data/cropIdentity'
 import './field-guide.css'
 
 type GuideEntry = { name: string; category: string; aliases: readonly string[]; windows?: readonly string[] }
@@ -95,9 +96,12 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const [following, setFollowing] = useState(initialFollowing)
   const [comparePlaces, setComparePlaces] = useState(false)
   const [useLocality, setUseLocality] = useState(true)
-  const [chosen, setChosen] = useState(() => initialQuery ? guide.find(entry =>
-    [entry.name, ...entry.aliases].some(name => key(name) === key(initialQuery)),
-  ) : undefined)
+  const [chosen, setChosen] = useState(() => {
+    if (!initialQuery) return undefined
+    const parent = canonicalCropKey(initialQuery)
+    return guide.find(entry => [entry.name, ...entry.aliases].some(name => key(name) === key(initialQuery))) ??
+      (parent ? guide.find(entry => key(entry.name) === parent) ?? guide.find(entry => sameCrop(entry.name, initialQuery)) : undefined)
+  })
   const [plan, setPlan] = useState<{
     name: string; kind: 'sow' | 'plant-out' | 'plant'; storyId?: string; placeId?: string; method?: StartMethod; notes?: string; successor: boolean
   }>()
@@ -128,7 +132,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   }
   const eligible = guide.filter(entry => (!selectedTypes.length || selectedTypes.includes(entry.category) || selectedTypes.includes(plantingCategory(entry)))
       && (!onlyNow || zoneIndex < 0 || windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month)))
-  const matches = eligible.filter(entry => [entry.name, ...entry.aliases].some(name => key(name).includes(key(query))))
+  const matches = eligible.filter(entry => cropMatchesQuery([entry.name, ...entry.aliases], query))
   const recentAtPlace = spot?.previous.slice().sort((a, b) => (b.completedAt ?? b.plantedDate).localeCompare(a.completedAt ?? a.plantedDate))[0]
   const priorFamily = [...(spot?.occupied ?? []), ...(recentAtPlace ? [recentAtPlace] : [])]
     .map(story => growingFamily(story.plantName)).find(Boolean)
@@ -138,7 +142,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const ranks = new Map(ranked.map(item => [item.entry.name, item.score]))
   if (spot) matches.sort((a, b) => (ranks.get(b.name) ?? -100) - (ranks.get(a.name) ?? -100))
   const cropForAdvice = chosen?.name || (query.trim() && (guide.some(entry =>
-    [entry.name, ...entry.aliases].some(name => key(name) === key(query))) || initialTopic) ? query.trim() : '')
+    [entry.name, ...entry.aliases].some(name => key(name) === key(query) || (canonicalCropKey(query) && sameCrop(name, query)))) || initialTopic) ? query.trim() : '')
   const monthLabel = monthNames.format(new Date(2026, months.indexOf(month), 1))
   const seasonalFilter = onlyNow && zoneIndex >= 0
   const choiceCount = Math.min(choices.length, 3 + moreChoices)
@@ -146,12 +150,13 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const chartDetails = chosen ? seedStarting[chosenKey] ?? chosen.aliases.map(alias => seedStarting[key(alias)]).find(Boolean) : undefined
   const guidance = growingTips[chosenKey]
   const previous = chosen && garden.plantStories.filter(story =>
-    [chosen.name, ...chosen.aliases].some(name => key(name) === key(story.plantName) || key(name) === key(`${story.variety ?? ''} ${story.plantName}`)),
+    [chosen.name, ...chosen.aliases].some(name => key(name) === key(story.plantName) ||
+      key(name) === key(`${story.variety ?? ''} ${story.plantName}`)),
   ).sort((a, b) => (b.sownDate || b.plantedDate).localeCompare(a.sownDate || a.plantedDate))[0]
   const harvests = previous ? (garden.harvests ?? []).filter(harvest => harvest.plantStoryIds.includes(previous.id)) : []
   const previousPlace = garden.growingPlaces.find(place => place.id === previous?.currentGrowingPlaceId)
   const originStory = chosen && garden.plantStories.find(story => story.id === initialStoryId &&
-    [chosen.name, ...chosen.aliases].some(name => key(name) === key(story.plantName)))
+    [chosen.name, ...chosen.aliases].some(name => sameCrop(name, story.plantName)))
   const seasonalWindow = chosen?.windows?.[zoneIndex] ?? ''
   const sowMonths = windowMonths(seasonalWindow)
   const plantingMethod = plantingMethods[chosenKey]
@@ -251,7 +256,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       <label className="field-check"><input type="checkbox" disabled={zoneIndex < 0} checked={zoneIndex >= 0 && onlyNow} onChange={event => { setOnlyNow(event.target.checked); setMoreChoices(0) }} /> Show plants to sow in {monthLabel}</label>
     </div>
     {(cropForAdvice || (!initialOnlyNow && !query.trim() && spot) || initialTopic) && <PlantingCompanions
-      initialTopic={initialTopic || (cropForAdvice ? 'pair' : undefined)} key={placeId}
+      initialTopic={initialTopic || (cropForAdvice ? 'pair' : undefined)} key={placeId + ':' + cropForAdvice}
       plant={cropForAdvice || undefined} plantStoryId={originStory?.id ?? previous?.id}
       spot={query.trim() && !cropForAdvice ? undefined : spot} onTrial={onPlantingTrial} onNext={() => showFollowing(true)} />}
     {garden.weatherLocation && <p>{useLocality ? `Locality from Garden Weather: ${garden.weatherLocation.label}.` : 'Climate-only view.'}

@@ -1,7 +1,8 @@
 import { sowingRows, seedStarting } from './sowingWindows'
 import { harvestEstimateEntries } from './harvestEstimates'
+import { canonicalCropKey, cropKey, sameCrop } from './cropIdentity'
 
-export const cropNameKey = (name: string) => name.trim().toLowerCase().replace(/[-’']/g, ' ').replace(/\s+/g, ' ')
+export const cropNameKey = cropKey
 
 type Option = readonly [crop: string, reason: string]
 type CropPlan = {
@@ -231,13 +232,14 @@ export function plantingPlanFor(name: string) {
   const cultivar = harvestEstimateEntries.find(([label]) => cropNameKey(label) === key)
   const base = alias ? cropNameKey(alias) : [...byName.keys()].sort((a, b) => b.length - a.length)
     .find(known => key.endsWith(` ${known}`) && cultivar)
-  const plan = byName.get(key) ?? (base && byName.get(base)) ?? (flowers.has(key) ? flowerPlan : undefined)
+  const parent = canonicalCropKey(name)
+  const plan = byName.get(key) ?? (parent && byName.get(parent)) ?? (base && byName.get(base)) ?? (flowers.has(key) ? flowerPlan : undefined)
   if (!plan) return undefined
   const spacing = seedStarting[key]?.[1] || (base ? seedStarting[base]?.[1] : undefined)
   const otherCrop = ([crop]: Option) => {
     const optionKey = cropNameKey(crop)
     const optionBase = cropNameKey(renamed[optionKey] ?? optionKey)
-    return optionKey !== key && optionKey !== base && optionBase !== key && optionBase !== base
+    return !sameCrop(crop, name) && optionKey !== key && optionKey !== base && optionBase !== key && optionBase !== base
   }
   return { ...plan, ...cropNotes[base || key], ...cropNotes[key], spacing, alongside: plan.alongside.filter(otherCrop), after: plan.after.filter(otherCrop) }
 }

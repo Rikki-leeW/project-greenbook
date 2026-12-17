@@ -3,6 +3,7 @@ import { harvestEstimateEntries } from '../../data/harvestEstimates'
 import { useState } from 'react'
 import type { GardenData } from '../../types'
 import { describePlantingPlace } from '../../utils/placePlanting'
+import { canonicalCropKey, cropIdentityOptions } from '../../data/cropIdentity'
 import PlantingCompanions, { type PlantingTrialDraft } from './PlantingCompanions'
 import { soilCareSource } from './PlantingHistory'
 
@@ -17,6 +18,7 @@ export default function PlantingSoilCare({ garden, initialPlaceId, onOpenGuide, 
 }) {
   const [placeId, setPlaceId] = useState(initialPlaceId)
   const [crop, setCrop] = useState('')
+  const identity = cropIdentityOptions(crop)
   const places = garden.growingPlaces
   const place = places.find(item => item.id === placeId)
   const spot = place ? describePlantingPlace(place, garden) : undefined
@@ -33,7 +35,11 @@ export default function PlantingSoilCare({ garden, initialPlaceId, onOpenGuide, 
       <option value="">Choose a place</option>
       {places.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
     </select></label></div>
-    {(crop.trim() || spot) ? <PlantingCompanions plant={crop.trim() || undefined} spot={spot} initialTopic="pair"
+    {identity.length > 1 ? <div className="field-crop">
+      <p>More than one crop uses that name. Which one are you growing?</p>
+      <div className="field-actions">{identity.map(name => <button type="button" className="field-button" key={name}
+        onClick={() => setCrop(name)}>{name[0].toUpperCase() + name.slice(1)}</button>)}</div>
+    </div> : (crop.trim() || spot) ? <PlantingCompanions key={placeId + ':' + (canonicalCropKey(crop) ?? 'unknown-crop')} plant={crop.trim() || undefined} spot={spot} initialTopic="pair"
       onTrial={onTrial} onNext={() => onOpenGuide(placeId, undefined, Boolean(placeId))} /> :
       <p>Type a crop to see its companions, pests and soil advice here.</p>}
     <article className="field-crop">

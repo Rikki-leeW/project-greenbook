@@ -1,5 +1,6 @@
 import type { GardenData, GardenWeatherLocation, GrowingPlace } from '../types'
 import { windowMonths } from '../data/sowingWindows'
+import { canonicalCropKey, cropFamilyFor, cropKey, sameCrop } from '../data/cropIdentity'
 
 export const growingSources = {
   containers: 'https://www.rhs.org.uk/vegetables/containers',
@@ -23,7 +24,7 @@ export function supportedSowingRegion(location?: GardenWeatherLocation) {
   return /,\s*(?:Queensland|New South Wales|Victoria|Tasmania|South Australia|Western Australia|Northern Territory|Australian Capital Territory|Australia|QLD|NSW|VIC|TAS|SA|WA|NT|ACT)$/i.test(location.label)
 }
 
-export const plantKey = (name: string) => name.trim().toLowerCase().replace(/[-’']/g, ' ').replace(/\s+/g, ' ')
+export const plantKey = cropKey
 
 type Method = 'direct' | 'trays' | 'nursery' | 'plant'
 type Profile = {
@@ -88,7 +89,7 @@ const profiles: Record<string, Profile> = {
 
 export type PlantingEntry = { name: string; category: string; aliases: readonly string[]; windows?: readonly string[] }
 const plantProfile = (entry: PlantingEntry) =>
-  [entry.name, ...entry.aliases].map(name => profiles[plantKey(name)]).find(Boolean)
+  [entry.name, ...entry.aliases].map(name => profiles[plantKey(name)] ?? profiles[canonicalCropKey(name) ?? '']).find(Boolean)
 export const plantingCategory = (entry: PlantingEntry) => plantProfile(entry)?.category ?? entry.category
 export type GuideSun = GrowingPlace['sunlight']
 type DirectSun = NonNullable<NonNullable<GrowingPlace['plantingConditions']>['directSun']>
@@ -230,7 +231,7 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   const timing = profile.method === 'nursery' ? 'Check the nursery label and local conditions for planting out.' :
     !window.length ? 'Local dates are unavailable. Check local guidance or the seed packet.' :
     inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`
-  const recordedHarvest = [entry.name, ...entry.aliases].some(name => spot.harvestNames.has(plantKey(name)))
+  const recordedHarvest = [entry.name, ...entry.aliases].some(name => [...spot.harvestNames].some(harvest => sameCrop(name, harvest)))
   if (recordedHarvest) score += 2
   const source = heatSeason && profile.benefitsFromAfternoonShadeInHeat ? growingSources.lettuceHeat : plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
     plantKey(entry.name) === 'impatiens' ? growingSources.impatiens : undefined
@@ -251,7 +252,7 @@ export function assessPlantingCandidates(
 }
 
 export function isGardenPea(name: string) {
-  return /^(?:(?:snow|sugar snap|snap|garden|shelling) )?peas?$/.test(plantKey(name))
+  return canonicalCropKey(name) === 'peas'
 }
 
 export const peaSuccessors = [
@@ -267,25 +268,19 @@ export const peaCompanions = [
 ]
 
 export function growingFamily(name: string) {
-  if (isGardenPea(name)) return 'legume'
-  const key = plantKey(name)
-  if (/\bsweet potato(?:es)?\b/.test(key)) return 'morning glory'
-  if (/\b(potato(?:es)?|sebago|dutch cream)\b/.test(key)) return 'nightshade'
-  if (/\b(tomato(es)?|capsicum|eggplant|chilli)\b/.test(key)) return 'nightshade'
-  if (/\b(squash|pumpkin|zucchini|cucumber|melon)\b/.test(key)) return 'cucurbit'
-  return profiles[key]?.family
+  return cropFamilyFor(name) ?? profiles[plantKey(name)]?.family
 }
 
 export function cropCare(name: string) {
-  const key = plantKey(name)
-  if (growingFamily(name) === 'nightshade' && /\b(potato(?:es)?|sebago|dutch cream)\b/.test(key)) return {
+  const key = canonicalCropKey(name) ?? plantKey(name)
+  if (key === 'potato') return {
     competition: 'Keep sprawling squash and pumpkin runners out of the potato row. Leave the sides clear so you can hill the stems and dig the tubers without disturbing another crop.',
     prevention: 'Use certified seed potatoes, cover exposed tubers as they grow, and water the soil evenly. Potato and tomato can share early blight.',
     inspect: 'Look for brown spots with rings on older leaves and check whether they are spreading. Early blight is one possibility. Check both sides of several leaves before deciding.',
     soil: 'After lifting potatoes, collect missed tubers and watch for volunteers. Check soil moisture and use a soil test before adding more fertiliser. Choose a different crop family for the next planting.',
     source: 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-potatoes',
   }
-  if (/\btomato(es)?\b/.test(key)) return {
+  if (key === 'tomato') return {
     competition: 'Put basil on the sunny side of the tomato and keep pumpkin runners outside the cage. Use a separate pot if the tomato would shade the basil or crowd its roots.',
     prevention: 'Stake or cage the tomato, mulch beneath it and water at the base. Start checking older lower leaves for spots after wet weather.',
     inspect: 'Check where spotting began and whether it is moving up the plant. Several tomato leaf diseases start on lower leaves. Compare the spots and their spread before choosing a treatment.',
@@ -324,7 +319,7 @@ export function cropCare(name: string) {
 }
 
 export function plantingCompanion(name: string, spot?: PlantingPlace) {
-  const plant = plantKey(name)
+  const plant = canonicalCropKey(name) ?? plantKey(name)
   const cramped = spot?.space === 'compact' || (spot?.container && spot.space !== 'roomy') || spot?.room === 'occupied'
   const roomy = spot && !cramped && (spot.space === 'roomy' || spot.room === 'available')
   if (plant === 'tomato' || plant === 'basil') return {
