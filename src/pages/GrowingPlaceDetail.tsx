@@ -1,4 +1,5 @@
-import { PlaceMoveHistory } from '../components/knowledge/GrowingPlaceMap'
+import GrowingPlaceHistory from '../components/knowledge/GrowingPlaceHistory'
+import type { PlaceHistoryEntry, PlaceHistoryTarget } from '../utils/growingPlaceHistory'
 import GrowingPlaceLayout, { type GrowingPlaceLayoutHandle } from '../components/knowledge/GrowingPlaceLayout'
 import { useRef } from 'react'
 import { BackToTop } from '../components/layout/GardenPage'
@@ -26,6 +27,9 @@ import type {
 
 interface GrowingPlaceDetailProps {
   compostSection?: ReactNode;
+  placeHistory: PlaceHistoryEntry[]
+  onOpenPlaceHistoryRecord: (target: PlaceHistoryTarget) => void
+  onRecordPlaceChange: () => void
   onSaveLayout: (place: GrowingPlace, newStories?: PlantStory[]) => void
   weatherReadings: GardenWeatherReading[]
   onOpenWeatherReading: (id: string) => void
@@ -317,6 +321,9 @@ function DetailRow({
 
 export default function GrowingPlaceDetail({
   compostSection,
+  placeHistory = [],
+  onOpenPlaceHistoryRecord,
+  onRecordPlaceChange,
   onSaveLayout,
   growingPlace,
   weatherReadings,
@@ -618,6 +625,8 @@ export default function GrowingPlaceDetail({
 
         <div className="field-actions">
           <button type="button" className="secondary-button" onClick={onOpenGardenMap}>Back to Garden Map</button>
+          <a className="secondary-button" href="#growing-place-history">Place history</a>
+          <button type="button" className="secondary-button" onClick={onRecordPlaceChange}>Record a change to this place</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id)}>What can I plant here?</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, true)}>Plan what goes here next</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, false, 'pair')}>Companion planting</button>
@@ -625,7 +634,7 @@ export default function GrowingPlaceDetail({
         </div>
         <GrowingPlaceLayout ref={layoutRef} key={growingPlace.id} place={growingPlace} plants={plantsHere} onSave={onSaveLayout} onOpenPlant={onOpenPlant} />
         {compostSection}
-        <PlaceMoveHistory place={growingPlace} />
+        <GrowingPlaceHistory key={growingPlace.id} entries={placeHistory} onOpen={onOpenPlaceHistoryRecord} />
         <WeatherRangeView label="View weather assigned to this Growing Place" readings={weatherReadings}
           start={shiftWeatherDate(localWeatherDate(), -30)} end={localWeatherDate()}
           places={[growingPlace]} onOpen={onOpenWeatherReading} />

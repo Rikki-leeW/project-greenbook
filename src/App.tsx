@@ -42,6 +42,7 @@ import GardenPlaces, {
 
 import Compost, { CompostApplicationForm, CompostHistory } from './pages/Compost';
 import GrowingPlaceDetail from './pages/GrowingPlaceDetail';
+import { buildGrowingPlaceHistory } from './utils/growingPlaceHistory';
 import { gardenMapHash } from './components/navigation/appNavigation';
 import BackupRestore from './pages/BackupRestore';
 import GardenSyncPanel from './components/navigation/GardenSyncPanel';
@@ -400,6 +401,7 @@ function App() {
 
 
   const [isQuickObservationOpen, setIsQuickObservationOpen] = useState(false);
+  const [placeChangeEditorId, setPlaceChangeEditorId] = useState<string>();
 
   const [sprigJournalNotes, setSprigJournalNotes] = useState<string>();
 
@@ -6548,6 +6550,15 @@ function App() {
         <GrowingPlaceDetail
           onPlantingAdvice={openPlantingAdvice}
           compostSection={compostApplications({ bedId: selectedGrowingPlace.id })}
+          placeHistory={buildGrowingPlaceHistory(gardenData, selectedGrowingPlace)}
+          onRecordPlaceChange={() => setPlaceChangeEditorId(selectedGrowingPlace.id)}
+          onOpenPlaceHistoryRecord={target => {
+            if (target.kind === 'note') handleOpenKnowledgeRecord('garden-note', target.id);
+            else if (target.kind === 'plant') handleOpenPlantRecord(target.id);
+            else if (target.kind === 'harvest') handleOpenHarvestRecord(target.id);
+            else if (target.kind === 'compost') openCompostBatch(target.id);
+            else handleOpenJournalRecord(target.id);
+          }}
           onSaveLayout={handleUpdateGrowingPlace}
           weatherReadings={(gardenData.weatherReadings ?? []).filter(reading => reading.growingPlaceId === selectedGrowingPlace.id)}
           onOpenWeatherReading={handleOpenWeatherReading}
@@ -6618,6 +6629,16 @@ function App() {
           }
         />
 
+        {placeChangeEditorId === selectedGrowingPlace.id && <QuickObservationForm
+          place={selectedGrowingPlace}
+          onClose={() => setPlaceChangeEditorId(undefined)}
+          onSave={async note => {
+            const next = { ...gardenData, gardenNotes:[...(gardenData.gardenNotes ?? []), note] };
+            if (!await saveGardenData(next)) return false;
+            setGardenData(next);
+            setPlaceChangeEditorId(undefined);
+            return true;
+          }} />}
 
         {growingPlaceToEdit && (
           <AddGrowingPlaceForm
