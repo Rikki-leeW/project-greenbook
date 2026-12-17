@@ -8,6 +8,8 @@ type Props = {
   features: GardenMapFeature[]
   onSave: (next: GardenMapFeature[]) => void
   editing: boolean
+  initialAnnotation?: 'text' | 'sketch'
+  showLabels?: boolean
 }
 type DrawMethod = 'draw' | 'rectangle' | 'oval' | 'straight'
 type Stage = { feature: GardenMapFeature; operation?: 'draw' | 'canopy' | 'move' | 'label'; method?: DrawMethod; history: GardenMapFeature[] }
@@ -44,7 +46,11 @@ function moveFeature(feature: GardenMapFeature, target: MapPoint) {
   }
 }
 
-export default function LayoutMapFeatures({ boardElement, features, onSave, editing }: Props) {
+function newFeature(kind: MapFeatureKind): Stage {
+  return { feature: { id: crypto.randomUUID(), kind, name: kind === 'text' ? '' : mapFeatureTypes[kind][0], points: [] }, operation: 'draw', history: [] }
+}
+
+export default function LayoutMapFeatures({ boardElement, features, onSave, editing, initialAnnotation, showLabels }: Props) {
   const [draft, setDraft] = useState<Stage>()
   const [undo, setUndo] = useState<GardenMapFeature[]>()
   const [preview, setPreview] = useState<MapPoint[]>()
@@ -63,15 +69,14 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
 
   if (editorWasOn !== editing) {
     setEditorWasOn(editing)
-    if (!editing) {
-      setDraft(undefined)
-      setPreview(undefined)
-    }
+    setDraft(editing && initialAnnotation ? newFeature(initialAnnotation) : undefined)
+    setNotice('')
+    setPreview(undefined)
   }
 
   function create(kind: MapFeatureKind) {
     setNotice('')
-    setDraft({ feature: { id: crypto.randomUUID(), kind, name: kind === 'text' ? '' : mapFeatureTypes[kind][0], points: [] }, operation: 'draw', history: [] })
+    setDraft(newFeature(kind))
   }
   function save(next: GardenMapFeature[], message: string) {
     setUndo(records)
@@ -152,6 +157,7 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
           : <polyline points={vertices(preview)} fill="none" stroke={ink(current?.feature.color)} strokeWidth=".8" />)}
       </svg>
       {displayed.map(feature => {
+        if (feature.kind === 'sketch' && !editing && !showLabels) return null
         const label = mapFeatureTypes[feature.kind]
         const spot = feature.labelPosition ?? (label[1] === 'point' ? feature.points[0] : middle(feature.points))
         return <span key={feature.id} className="place-feature-label" style={{ left: clamp(spot.x) + '%', top: clamp(spot.y) + '%', color: ink(feature.color) }}>
@@ -167,6 +173,10 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
   return <>
     {editing && <section className="place-features-editor" aria-label="Features on this growing place">
       <div className="field-actions">
+        {!current && <>
+          <button type="button" className="field-button" onClick={() => create('text')}>Add text</button>
+          <button type="button" className="field-button" onClick={() => create('sketch')}>Sketch</button>
+        </>}
         <label>Add a map feature <select value="" onChange={event => { if (event.target.value) create(event.target.value as MapFeatureKind) }}>
           <option value="">Choose what to add</option>
           {Object.entries(mapFeatureTypes).map(([name, item]) => <option key={name} value={name}>{item[0]}</option>)}
@@ -223,7 +233,7 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
           }}>Undo drawing</button>}
           <button type="button" className="field-button" disabled={!current.feature.name.trim() || !geometry ||
             !usefulDrawing(current.feature.points, geometry) || current.operation === 'move' || current.operation === 'label'}
-            onClick={saveDraft}>Save feature</button>
+            onClick={saveDraft}>{current.feature.kind === 'text' ? 'Save text' : current.feature.kind === 'sketch' ? 'Save sketch' : 'Save feature'}</button>
           <button type="button" className="field-button" onClick={() => { setDraft(undefined); setNotice('Feature edits discarded.') }}>Cancel</button>
           {saved && <button type="button" className="field-button" onClick={() => save(records.filter(item => item.id !== saved.id),
             'Feature removed from this layout. Plant records were not changed.')}>Remove feature</button>}

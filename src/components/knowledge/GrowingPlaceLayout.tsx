@@ -30,6 +30,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   const savedBoundary = boundaryForLayout(place)
   const [editing, setEditing] = useState(false)
   const [featureEditing, setFeatureEditing] = useState(false)
+  const [annotationKind, setAnnotationKind] = useState<'text' | 'sketch'>()
   const [boardElement, setBoardElement] = useState<HTMLDivElement | null>(null)
   const [chosenStory, setChosenStory] = useState('')
   const [storySearch, setStorySearch] = useState('')
@@ -269,6 +270,16 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
     setStrokePreview(undefined)
     drawing.current = null
   }
+  function openFeatureEditor(kind?: 'text' | 'sketch') {
+    setAnnotationKind(kind)
+    setFeatureEditing(kind ? true : !featureEditing)
+    setEditing(false)
+    setAction(undefined)
+    setGrouping(false)
+    setGroupIds([])
+    setChosenStory('')
+    setKeyboardPosition(undefined)
+  }
   function toggleAction(next: typeof action) {
     setAction(action === next ? undefined : next)
   }
@@ -305,15 +316,13 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
         setKeyboardPosition(undefined)
         setBoundaryDraft(savedBoundary ?? { shape: 'rectangle' })
       }}>Draw boundary</button>}
-      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" aria-pressed={featureEditing} onClick={() => {
-        setFeatureEditing(!featureEditing)
-        setEditing(false)
-        setAction(undefined)
-        setGrouping(false)
-        setGroupIds([])
-        setChosenStory('')
-        setKeyboardPosition(undefined)
-      }}>{featureEditing ? 'Done editing features' : 'Map features'}</button>}
+      {!boundaryDraft && !spreadDraft && !featureEditing && <>
+        <button type="button" className="field-button" onClick={() => openFeatureEditor('text')}>Add text</button>
+        <button type="button" className="field-button" onClick={() => openFeatureEditor('sketch')}>Sketch</button>
+      </>}
+      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" aria-pressed={featureEditing}
+        onClick={() => openFeatureEditor()}>{featureEditing ? 'Done editing features' : 'Map features'}</button>}
+
       {!boundaryDraft && !spreadDraft && !featureEditing && previousBoundary && <button type="button" className="field-button" onClick={() => {
         onSave({ ...place, ...previousBoundary })
         setPreviousBoundary(undefined)
@@ -432,6 +441,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
     </div>}
     <LayoutMapFeatures boardElement={boardElement} features={place.layoutMapFeatures ?? []}
       editing={featureEditing && !boundaryDraft && !spreadDraft}
+      initialAnnotation={annotationKind} showLabels={showLabels}
       onSave={layoutMapFeatures => onSave({ ...place, layoutMapFeatures })} />
     {!featureEditing && !boundaryDraft && !spreadDraft && !grouping && !!plants.length && <div className="field-story-tray">
       <p id="sprig-story-placement-help"><strong>Plant Stories already here</strong><br />Drag a name onto the map, or tap a name and then tap its spot.</p>

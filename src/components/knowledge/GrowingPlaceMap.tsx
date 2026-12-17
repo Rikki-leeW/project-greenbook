@@ -108,8 +108,10 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
   const growingIds = new Set(plants.filter(p => ['growing','harvesting'].includes(p.status) && p.currentQuantity !== 0).map(p => p.currentGrowingPlaceId ?? p.currentGrowingSpaceId))
   const plannedIds = new Set(plans.filter(p => p.status === 'planned').flatMap(p => p.growingPlaceIds ?? []))
   const conditionKinds = ['area','shade-sail','canopy','tree','water-tap','tap','tank','trough','irrigation','downhill','pond']
-  const shownFeatures = features.filter(f => !surface && (!currentArea || f.id === currentArea.id || f.areaId === currentArea.id) &&
-    (editing || layer === 'all' || (layer === 'conditions' && conditionKinds.includes(f.kind)) || f.kind === 'area'))
+  const shownFeatures = features.filter(f =>
+    (surface ? f.surfaceId === surface.id : !f.surfaceId && (!currentArea || f.id === currentArea.id || f.areaId === currentArea.id)) &&
+    (editing || layer === 'all' || (layer === 'conditions' && conditionKinds.includes(f.kind)) ||
+      f.kind === 'area' || f.kind === 'text' || f.kind === 'sketch'))
   const shownPlaces = places.filter(p => !p.mapHidden &&
     (surface ? p.id === surface.id || p.mapParentPlaceId === surface.id
       : showNested || editing || currentArea || !p.mapParentPlaceId || !places.some(parent => parent.id === p.mapParentPlaceId && !parent.mapHidden)) &&
@@ -151,6 +153,12 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       points: [], method: 'trace' })
     setNotice('')
   }
+  function startQuickAnnotation(kind: 'text' | 'sketch') {
+    setEditing(true)
+    setSelectedId('')
+    setSelectedFeatureId('')
+    startDrawing('feature:' + kind)
+  }
   function withDrawing(drawing: Draft, snapshot: DrawingSnapshot): Draft {
     return { ...drawing, ...snapshot, drawingHistory: [...(drawing.drawingHistory ?? []), { points: drawing.points, primitive: drawing.primitive }] }
   }
@@ -188,7 +196,8 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       const feature: GardenMapFeature = {
         id: crypto.randomUUID(), name: draft.name.trim(), kind: draft.feature, points: draft.points,
         color: draft.color,
-        areaId: draft.feature === 'area' ? undefined : currentArea?.id,
+        areaId: draft.feature === 'area' || surface ? undefined : currentArea?.id,
+        surfaceId: surface?.id,
       }
       saveFeatures([...features, feature])
       setSelectedFeatureId(feature.id);setSelectedId('')
@@ -306,7 +315,9 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
         setEditing(!editing);setDraft(undefined);setCorner(undefined);setLabelMove(undefined)
       }}>{editing ? 'Done arranging' : 'Arrange map'}</button>
       <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
-      {surface && <button type="button" className="field-button" onClick={() => setSurfaceId(undefined)}>Back from {surface.name}</button>}
+      {surface && <button type="button" className="field-button" onClick={() => {
+        setSurfaceId(undefined); setSelectedFeatureId(''); setDraft(undefined); setCorner(undefined); setLabelMove(undefined)
+      }}>Back from {surface.name}</button>}
       {!surface && !currentArea && !editing && <button type="button" className="field-button" aria-pressed={showNested} onClick={() => setShowNested(!showNested)}>{showNested ? 'Hide pots on surfaces' : 'Show pots on surfaces'}</button>}
       <MapPrintButton getMap={() => board.current} title={surface?.name ?? currentArea?.name ?? 'Whole garden map'} focus={currentArea?.points} disabled={!!draft || corner !== undefined || !!labelMove} />
       <button type="button" className="field-button" aria-pressed={tall} onClick={() => setTall(!tall)}>{tall ? 'Standard map height' : 'Taller map'}</button>
@@ -321,12 +332,17 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
         setUndo(history => history.slice(0, -1));setNotice('Map change undone.')
       }}>Undo map change</button>}
     </div>
+    {!draft && corner === undefined && !labelMove && <div className="field-actions" aria-label="Map annotation tools">
+      <button type="button" className="field-button" onClick={() => startQuickAnnotation('text')}>Add text</button>
+      <button type="button" className="field-button" onClick={() => startQuickAnnotation('sketch')}>Sketch</button>
+      <small>Add labels or draw freehand without changing a boundary.</small>
+    </div>}
     {editing && !draft && corner === undefined && !labelMove && <div className="gom-map-object-menu">
       {selected && <button type="button" className="field-button" onClick={() => drawPlaceOutline(selected)}>Draw outline for {selected.name}</button>}
       <label>Add to the map<select value="" onChange={event => { if (event.target.value) startDrawing(event.target.value) }}>
         <option value="">Choose what to add</option>
         <optgroup label="Growing places">{Object.entries(drawablePlaces).map(([kind, item]) => <option key={kind} value={'place:' + kind}>{item[0]}</option>)}</optgroup>
-        <optgroup label="Map features">{Object.entries(mapFeatureTypes).map(([kind, item]) => <option key={kind} value={'feature:' + kind}>{item[0]}</option>)}</optgroup>
+        <optgroup label="Map features">{Object.entries(mapFeatureTypes).filter(([kind]) => !surface || kind !== 'area').map(([kind, item]) => <option key={kind} value={'feature:' + kind}>{item[0]}</option>)}</optgroup>
       </select></label>
       {!!places.length && <label>Place an existing Growing Place<select value="" onChange={event => {
         const place = places.find(p => p.id === event.target.value)
@@ -354,7 +370,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
         onClick={() => setDraft({ ...draft, previousMethod: draft.method ?? 'trace', method: 'adjust' })}>Adjust drawing points</button>}
       {draft.method === 'adjust' && draft.previousMethod && <button type="button" className="field-button"
         onClick={() => setDraft({ ...draft, method: draft.previousMethod, previousMethod: undefined })}>Done adjusting points</button>}
-      <button type="button" className="field-button" disabled={!geometry || !usefulDrawing(draft.points, geometry) || !draft.name.trim()} onClick={finishDrawing}>Save drawing</button>
+      <button type="button" className="field-button" disabled={!geometry || !usefulDrawing(draft.points, geometry) || !draft.name.trim()} onClick={finishDrawing}>{draft.feature === 'text' ? 'Save text' : draft.feature === 'sketch' ? 'Save sketch' : 'Save drawing'}</button>
       <button type="button" className="field-button" onClick={() => setDraft(undefined)}>Cancel</button>
     </div>}
     {corner !== undefined && <div className="gom-map-object-menu"><p>{corner ? 'Tap the opposite corner.' : 'Tap one corner.'}</p><button type="button" className="field-button" onClick={() => setCorner(undefined)}>Cancel outline</button></div>}
@@ -537,6 +553,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
             setDraft({ ...draft, primitive: undefined, points: draft.points.map((point, i) => i === index ? { x: Math.min(100,Math.max(0,point.x+move.x)), y: Math.min(100,Math.max(0,point.y+move.y)) } : point) })
           }} />)}
         {shownFeatures.map(f => {
+          if (f.kind === 'sketch' && !editing && !showLabels && f.id !== selectedFeatureId) return null
           const p = labelPreview?.id === f.id ? labelPreview.point : f.labelPosition ?? center(f.points)
           return <button key={f.id} type="button" className="gom-map-feature-pin" style={{ left:p.x+'%',top:p.y+'%',color:ink(f.color, '#293b29'),borderColor:ink(f.color, '#647759'), pointerEvents: canvasActive ? 'none' : undefined }}
             aria-label={f.name + ', ' + mapFeatureTypes[f.kind][0]} aria-pressed={selectedFeatureId === f.id} tabIndex={canvasActive ? -1 : undefined}

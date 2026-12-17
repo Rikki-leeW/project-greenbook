@@ -43,6 +43,7 @@ export interface GardenMapFeature {
   kind: MapFeatureKind
   points: MapPoint[]
   areaId?: string
+  surfaceId?: string
   notes?: string
   color?: string
   labelPosition?: MapPoint
