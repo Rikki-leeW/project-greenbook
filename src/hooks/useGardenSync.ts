@@ -55,29 +55,68 @@ function pendingCode() {
 export default function useGardenSync(garden: GardenData, ready: boolean, applyGarden: (garden: GardenData) => void) {
   const latest = useRef(garden)
   const active = useRef(false)
+  const transferActive = useRef(false)
+  const receiveProgress = useRef({ count:0, total:0 })
   const [link, setLink] = useState<SprigGardenLink>()
   const [status, setStatus] = useState(previousSetup)
   const [busy, setBusy] = useState(false)
+  const [transferring, setTransferring] = useState(false)
   const [lastChecked, setLastChecked] = useState<string>()
   const [joinConflict, setJoinConflict] = useState<JoinConflict>()
   useLayoutEffect(() => { latest.current = garden }, [garden])
 
+  function beginTransfer() {
+    if (transferActive.current) return
+    transferActive.current = true
+    setTransferring(true)
+  }
+
+  function receiveCallbacks() {
+    let received = 0
+    let total = 0
+    const counter = () => total ? ' ' + received + ' of ' + total + (total === 1 ? ' part received.' : ' parts received.') : ''
+    return {
+      onProgress(count: number, partCount: number) {
+        beginTransfer()
+        received = count
+        total = partCount
+        receiveProgress.current = { count, total:partCount }
+        setStatus((received === total ? 'Download complete. Checking before saving.' : 'Receiving garden. Keep this app open.') + counter())
+      },
+      onRetry({ stage, part }: { stage: 'manifest' | 'part' | 'legacy'; part?: number; nextAttempt: number }) {
+        beginTransfer()
+        const message = stage === 'part' && part ? 'Connection interrupted. Retrying download part ' + part + '.' :
+          stage === 'manifest' ? 'Connection interrupted. Retrying the garden check.' : 'Connection interrupted. Retrying the download.'
+        setStatus(message + counter() + ' Keep this app open.')
+      },
+    }
+  }
+
   async function run(task: () => Promise<void>, interactive = false, setup = false) {
     if (active.current || !ready || !gardenSyncEnabled) {
-      if (interactive) setStatus(active.current ? 'A garden sync check is already running.' : 'Garden of Mine is still getting ready. Please try again in a moment.')
+      if (interactive && !transferActive.current) setStatus(active.current ? 'A garden sync check is already running.' : 'Garden of Mine is still getting ready. Please try again in a moment.')
       return
     }
     active.current = true
+    receiveProgress.current = { count:0, total:0 }
     if (interactive) setBusy(true)
     try {
       await task()
     } catch (error) {
-      const message = error instanceof Error && !(error instanceof TypeError)
+      const detail = error instanceof Error && !(error instanceof TypeError)
         ? error.message : 'Garden sync is unavailable. Your local copy is still here.'
+      const progress = receiveProgress.current
+      const message = progress.total > 0 && progress.count < progress.total
+        ? detail + ' ' + progress.count + ' of ' + progress.total + (progress.total === 1 ? ' part received.' : ' parts received.')
+        : detail
       if (setup) rememberSetup(message)
       setStatus(message)
     } finally {
       active.current = false
+      if (transferActive.current) {
+        transferActive.current = false
+        setTransferring(false)
+      }
       if (interactive) setBusy(false)
     }
   }
@@ -110,8 +149,9 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       return
     }
 
+    if (interactive) setStatus('Checking for a newer garden. Keep this app open.')
     const { current, displayed, updatedAt, fingerprint } = await savedGarden()
-    const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision)
+    const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision, receiveCallbacks())
     setLastChecked(new Date().toISOString())
     let sent = false
     const unchanged = await matchesGardenSyncBaseline(current, fingerprint, currentLink.fingerprint)
@@ -209,7 +249,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
         })
         if (created) { revision = created; uploaded = true }
         else {
-          const recovered = await fetchLinkedGarden(code)
+          const recovered = await fetchLinkedGarden(code, undefined, receiveCallbacks())
           if (!recovered) throw new Error('Couldn’t finish linking the garden. Please try again.')
           revision = recovered.revision
           nextFingerprint = await gardenSyncFingerprint(recovered.garden)
@@ -222,7 +262,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
         throw new Error(`${stage} ${sentLabel(sent)} ${detail}`, { cause: error })
       }
     } else {
-      const remote = await fetchLinkedGarden(code)
+      const remote = await fetchLinkedGarden(code, undefined, receiveCallbacks())
       if (!remote) throw new Error('Couldn’t read the linked garden.')
       revision = remote.revision
       nextFingerprint = await gardenSyncFingerprint(remote.garden)
@@ -316,7 +356,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
 
   return {
     enabled: gardenSyncEnabled,
-    link, status, busy, connect, lastChecked,
+    link, status, busy: busy || transferring, connect, lastChecked,
     joinConflict: joinConflict ? { backupRequested: joinConflict.backupRequested } : undefined,
     keepBrowserGarden, backupBrowserGarden, replaceBrowserGarden,
     syncNow: () => run(() => reconcile(true), true),

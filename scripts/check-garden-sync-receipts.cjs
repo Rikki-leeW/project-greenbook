@@ -18,26 +18,31 @@ const baseGarden = {
   events: [{ photoUrls: ['journal'] }], harvests: [],
   gardenNotes: [{ observationUpdates: [{ photoUrls: ['note', ''] }] }],
   galleryPhotos: [{ photoUrl: 'gallery' }],
+  gardenMapFeatures: [{ id:'property-area' }],
+  growingPlaces: [{ mapFootprint:{}, layoutMapFeatures:[{ id:'bird-bath' }] }, { name:'not mapped' }],
 }
 const changedGarden = { ...baseGarden, tag: 'changed', gardenNotes: [...baseGarden.gardenNotes, {}] }
 const counts = makeGardenSyncReceipt(baseGarden, '"1"', '2026-12-17T03:00:00Z')
 assert.equal(counts.photoAttachments, 4)
 assert.equal(counts.journalEntries, 1)
 assert.equal(counts.gardenNotes, 1)
+assert.equal(counts.mapFeatures, 2)
+assert.equal(counts.mappedPlaces, 1)
 
-function fixture({ local = baseGarden, incoming, rejectCommit = false } = {}) {
+function fixture({ local = baseGarden, incoming, rejectCommit = false, interruptReceive = false } = {}) {
   let cursor = 0
   let displayed = local
   let link = { id:'link', code:'fixture-not-a-real-code', revision:'"1"', fingerprint:'base' }
   let focused = false
   const slots = []
   const commits = []
+  const statuses = []
   const mockReact = {
     useRef(value) { const pos = cursor++; return slots[pos] ?? (slots[pos] = {current:value}) },
     useState(value) {
       const pos = cursor++
       const slot = slots[pos] ?? (slots[pos] = {value:typeof value === 'function' ? value() : value})
-      return [slot.value, next => { slot.value = next }]
+      return [slot.value, next => { slot.value = next; if (typeof next === 'string') statuses.push(next) }]
     },
     useLayoutEffect(fn) { fn() }, useEffect() {},
   }
@@ -50,7 +55,16 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false } = {}) {
       gardenSyncFingerprint: async data => data.tag,
       describeGardenSyncSnapshot: async data => ({fingerprint:data.tag,partCount:1}),
       matchesGardenSyncBaseline: async (_data, fp, baseline) => fp === baseline,
-      fetchLinkedGarden: async () => incoming ? {garden:incoming,revision:'"2"'} : null,
+      fetchLinkedGarden: async (_code, _revision, callbacks) => {
+        if (!incoming) return null
+        if (interruptReceive) {
+          callbacks.onProgress(0, 2)
+          callbacks.onProgress(1, 2)
+          callbacks.onRetry({stage:'part',part:2,nextAttempt:2})
+          callbacks.onProgress(2, 2)
+        }
+        return {garden:incoming,revision:'"2"'}
+      },
       sendLinkedGarden: async () => '"2"',
       commitGardenSync: async (_stamp, _old, next, data) => {
         if (rejectCommit) return false
@@ -71,7 +85,7 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false } = {}) {
   }
   vm.runInNewContext(outputText, context)
   const render = () => { cursor = 0; return context.exports.default(displayed, true, next => { displayed = next }) }
-  return { render, commits, focus:() => {focused=true}, displayed:() => displayed }
+  return { render, commits, statuses, focus:() => {focused=true}, displayed:() => displayed }
 }
 
 ;(async () => {
@@ -93,6 +107,13 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false } = {}) {
   assert.equal(received.displayed(),changedGarden)
   assert.equal(received.render().link.lastReceived.gardenNotes,2)
   assert.equal(received.render().link.lastSent,undefined)
+
+  const recovered = fixture({incoming:changedGarden,interruptReceive:true})
+  await recovered.render().syncNow()
+  assert.ok(recovered.statuses.some(value => /Retrying download part 2.*1 of 2 parts received/.test(value)))
+  assert.match(recovered.statuses.at(-1), /received and saved/)
+  assert.equal(recovered.render().busy, false)
+  assert.equal(recovered.render().link.lastReceived.revision, '"2"')
 
   const failed = fixture({incoming:changedGarden,rejectCommit:true})
   await failed.render().syncNow()

@@ -8,6 +8,8 @@ export interface GardenSyncReceipt {
   gardenNotes: number
   harvests: number
   photoAttachments: number
+  mapFeatures?: number
+  mappedPlaces?: number
 }
 
 function attachmentCount(value: unknown): number {
@@ -24,6 +26,8 @@ export function makeGardenSyncReceipt(garden: GardenData, revision: string, at: 
   return {
     at, revision, plantStories: garden.plantStories.length, journalEntries: garden.events.length,
     gardenNotes: garden.gardenNotes?.length ?? 0, harvests: garden.harvests.length,
+    mapFeatures: (garden.gardenMapFeatures?.length ?? 0) + (garden.growingPlaces ?? []).reduce((count, place) => count + (place.layoutMapFeatures?.length ?? 0), 0),
+    mappedPlaces: (garden.growingPlaces ?? []).filter(place => place.mapPosition || place.mapFootprint || place.layoutBoundary || place.layoutMarkers?.length || place.layoutStrokes?.length).length,
     photoAttachments: attachmentCount(garden) + (garden.galleryPhotos?.filter(photo => photo.photoUrl?.trim()).length ?? 0),
   }
 }

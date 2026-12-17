@@ -86,39 +86,89 @@ function partContext(revision: string, index: number) {
   return encode.encode(`garden-sync-v2:${revision}:${index}`)
 }
 
-export async function fetchLinkedGarden(code: string, revision?: string) {
+type DownloadStage = 'manifest' | 'part' | 'legacy'
+type DownloadRetry = { stage: DownloadStage; part?: number; nextAttempt: number }
+type GardenDownloadOptions = {
+  onProgress?: (received: number, total: number) => void
+  onRetry?: (retry: DownloadRetry) => void
+}
+
+class RetryableDownloadResponse extends Error {}
+
+function retryableDownloadError(error: unknown) {
+  if (error instanceof TypeError || error instanceof RetryableDownloadResponse) return true
+  if (!error || typeof error !== 'object') return false
+  const name = 'name' in error ? error.name : undefined
+  const message = 'message' in error ? error.message : undefined
+  return name === 'AbortError' || name === 'TimeoutError' || message === 'Fetch is aborted'
+}
+
+async function getGardenDownload(
+  url: URL, headers: Headers | Record<string, string>, stage: 'manifest' | 'part', options: GardenDownloadOptions, part?: number,
+) {
+  for (let attempt = 1; ; attempt++) {
+    const controller = new AbortController()
+    // Cover the response body as well as time to first byte. WebKit may
+    // deliver headers and then abort while reading the packet.
+    const timeout = setTimeout(() => controller.abort(), 60_000)
+    let retryStage: DownloadStage = stage
+    try {
+      const response = await fetch(url, {
+        headers, cache: 'no-store', redirect: 'error', signal: controller.signal,
+      })
+      if (retryableUploadStatus(response.status)) {
+        void response.body?.cancel().catch(() => {})
+        throw new RetryableDownloadResponse()
+      }
+      const legacyBody = stage === 'manifest' && response.ok && response.headers.get('X-Garden-Chunks') === null
+      if (legacyBody) retryStage = 'legacy'
+      const packet = response.ok && (stage === 'part' || legacyBody) ? await response.arrayBuffer() : undefined
+      return { response, packet }
+    } catch (error) {
+      if (!retryableDownloadError(error)) throw error
+      if (attempt === 3) {
+        const detail = retryStage === 'part' ? 'Download stopped at part ' + part + '.' :
+          retryStage === 'legacy' ? 'The garden download stopped.' : 'The linked garden check did not finish.'
+        throw new Error(detail + ' Your local garden is unchanged. Keep this app open and tap Sync now to try again.', { cause:error })
+      }
+    } finally {
+      clearTimeout(timeout)
+    }
+    options.onRetry?.({ stage:retryStage, part, nextAttempt:attempt + 1 })
+    await new Promise(resolve => setTimeout(resolve, 650 * 2 ** (attempt - 1)))
+  }
+}
+
+export async function fetchLinkedGarden(code: string, revision?: string, options: GardenDownloadOptions = {}) {
   const { authorization, key } = await credentials(code)
   const headers = new Headers({ Authorization: authorization })
   if (revision) headers.set('If-None-Match', revision)
-  const response = await fetch(gardenUrl({}), {
-    headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(60_000),
-  })
+  const { response, packet:legacy } = await getGardenDownload(gardenUrl({}), headers, 'manifest', options)
   if (response.status === 304) return null
   if (response.status === 404) throw new Error('This garden code could not be found.')
-  if (!response.ok) throw new Error('Couldn’t reach your linked garden. Your local copy is still here.')
+  if (!response.ok) throw new Error('Could not reach your linked garden. Your local copy is still here.')
   const revisionTag = responseRevision(response)
   const count = response.headers.get('X-Garden-Chunks')
   if (count !== null) {
     const parts = Number(count)
     if (!Number.isInteger(parts) || parts < 1 || parts > gardenPartLimit) throw new Error('Unexpected garden download size.')
     const reader = gardenPartsReader()
+    options.onProgress?.(0, parts)
     for (let index = 0; index < parts; index++) {
-      const part = await fetch(gardenUrl({ part: String(index) }), {
-        headers: { Authorization: authorization, 'If-Match': revisionTag },
-        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(60_000),
-      })
-      if (!part.ok) throw new Error('The garden changed or the download stopped. Try syncing again.')
-      const packet = await part.arrayBuffer()
+      const { response:download, packet } = await getGardenDownload(gardenUrl({ part: String(index) }), {
+        Authorization: authorization, 'If-Match': revisionTag,
+      }, 'part', options, index + 1)
+      if (!download.ok || !packet) throw new Error('The garden changed or the download stopped. Try syncing again.')
       const plain = await crypto.subtle.decrypt({
         name: 'AES-GCM', iv: packet.slice(0, 12), additionalData: partContext(revisionTag, index),
       }, key, packet.slice(12))
       reader.append(plain)
+      options.onProgress?.(index + 1, parts)
     }
     return { garden: reader.finish(), revision: revisionTag }
   }
-  const packet = await response.arrayBuffer()
-  if (packet.byteLength < 29 || packet.byteLength > legacyLimit) throw new Error('The linked garden file could not be read.')
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: packet.slice(0, 12) }, key, packet.slice(12))
+  if (!legacy || legacy.byteLength < 29 || legacy.byteLength > legacyLimit) throw new Error('The linked garden file could not be read.')
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: legacy.slice(0, 12) }, key, legacy.slice(12))
   return {
     garden: parseGardenBackup(new TextDecoder().decode(plain)).gardenData,
     revision: revisionTag,

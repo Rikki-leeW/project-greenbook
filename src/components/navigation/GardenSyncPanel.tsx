@@ -10,6 +10,7 @@ function Receipt({ label, receipt }: { label: string; receipt: GardenSyncReceipt
   return <div>
     <p><strong>{label}:</strong> {timeLabel(receipt.at)} · Version {receipt.revision.replaceAll('"', '')}</p>
     <p>{receipt.plantStories} plant stories · {receipt.journalEntries} journal entries · {receipt.gardenNotes} garden notes · {receipt.harvests} harvests · {receipt.photoAttachments} photo attachments</p>
+    {receipt.mapFeatures !== undefined && receipt.mappedPlaces !== undefined && <p>{receipt.mapFeatures} map features; {receipt.mappedPlaces} mapped growing places</p>}
   </div>
 }
 
