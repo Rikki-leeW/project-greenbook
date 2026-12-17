@@ -117,11 +117,44 @@ export type PlaceAnswers = {
   directSun?: DirectSun | ''
   directSunHours?: number | ''
   room?: 'available' | 'occupied'
+  freeBed?: 'all' | 'half' | 'patch' | 'none'
+  bedAreaM2?: number | ''
+  freeLengthCm?: number
+  freeWidthCm?: number
+  containerLitres?: number
+  containerVolumeBands?: string[]
+  browseVolumes?: boolean
   space?: NonNullable<GrowingPlace['plantingConditions']>['space']
   drainage?: NonNullable<GrowingPlace['plantingConditions']>['drainage']
   shelter?: GrowingPlace['shelter']
 }
 export type PlantingPlace = ReturnType<typeof describePlantingPlace>
+
+export const containerLitresBands = [
+  { id: 'under5', label: 'Under 5 L', min: 0, max: 5 },
+  { id: '5to10', label: '5 to under 10 L', min: 5, max: 10 },
+  { id: '10to20', label: '10 to under 20 L', min: 10, max: 20 },
+  { id: '20to40', label: '20 to under 40 L', min: 20, max: 40 },
+  { id: '40to80', label: '40 to under 80 L', min: 40, max: 80 },
+  { id: '80plus', label: '80 L or more', min: 80, max: Infinity },
+] as const
+
+// Conservative starting points adapted from Wisconsin Extension's 2/5 US gallon guidance.
+// These are not planting counts, and cultivar and soil depth still matter.
+const guideMinimumLitres: Record<string, number> = {
+  lettuce: 7.5, spinach: 7.5, peas: 7.5, radish: 7.5, coriander: 7.5,
+  tomato: 19, capsicum: 19, chilli: 19, broccoli: 19, eggplant: 19, cucumber: 19, 'bush beans': 19,
+}
+export const volumeGuideSource = 'https://hort.extension.wisc.edu/articles/growing-vegetables-containers/'
+export const pollinatorGuideSource = 'https://www.ndsu.edu/agriculture/extension/publications/bee-utiful-landscapes-building-pollinator-garden'
+export type PlantingGoal = '' | 'edible' | 'pollinators' | 'less-watering'
+export function fitsPlantingGoal(choice: NonNullable<ReturnType<typeof recommendPlanting>>, goal: PlantingGoal) {
+  if (!goal) return true
+  const crop = canonicalCropKey(choice.entry.name) ?? plantKey(choice.entry.name)
+  if (goal === 'pollinators') return ['alyssum', 'lavender'].includes(crop)
+  if (goal === 'less-watering') return choice.profile.water === 'lower'
+  return ['Food crops', 'Herbs'].includes(choice.entry.category) || ['strawberry', 'apple', 'pear', 'rosemary'].includes(crop)
+}
 
 const largeKinds = new Set(['garden-area', 'orchard', 'food-forest', 'grass-area'])
 const sunLevels: Partial<Record<NonNullable<GuideSun>, number>> = {
@@ -165,11 +198,16 @@ export function describePlantingPlace(place: GrowingPlace, garden: GardenData, a
   const savedSpace = usingAreaContainers ? place.plantingConditions?.containerSpace : place.plantingConditions?.space
   const savedDrainage = usingAreaContainers ? place.plantingConditions?.containerDrainage : place.plantingConditions?.drainage
   const space = answers.space ?? savedSpace
-  const question = !sunlight ? 'sunlight' : occupied.length && !answers.room ? 'room' : container && !space ? 'space' : undefined
+  const room = container ? answers.room : answers.freeBed === 'none' ? 'occupied' :
+    answers.freeBed ? 'available' : answers.room
+  const question = !sunlight ? 'sunlight' : occupied.length && !room ? 'room' : container && !space ? 'space' : undefined
+  const bedAreaM2 = container ? undefined : answers.bedAreaM2 ?? place.plantingConditions?.plantableAreaM2
+  const volumes = container && !answers.browseVolumes ? answers.containerLitres ? [[answers.containerLitres, answers.containerLitres]] :
+    containerLitresBands.filter(band => answers.containerVolumeBands?.includes(band.id)).map(band => [band.min, band.max]) : []
   const localEvidence = plantingEvidenceAt(place, garden)
   const lightFromAnswers = answers.sunlight !== undefined || answers.directSun !== undefined || answers.directSunHours !== undefined
   const drainageFromAnswers = answers.drainage !== undefined
-  return { place, container, containerSurface, canChooseGrowingMode, growingMode, usingAreaContainers, savedSpace, savedDrainage, parent, ownSun, ownHours, ownShelter, inheritedLight, inheritedShelter, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, localEvidence, lightFromAnswers, drainageFromAnswers,
+  return { place, container, containerSurface, canChooseGrowingMode, growingMode, usingAreaContainers, savedSpace, savedDrainage, parent, ownSun, ownHours, ownShelter, inheritedLight, inheritedShelter, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room, bedAreaM2, volumes, localEvidence, lightFromAnswers, drainageFromAnswers,
     drainage: answers.drainage ?? savedDrainage,
     shelter: inheritedShelter ? parent?.shelter : ownShelter, water: place.plantingConditions?.water }
 }
@@ -209,6 +247,18 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   else if (spot.container && profile.space === 'spreads') reject('A spreading plant needs ground space beyond this container.')
   else if (spot.container && profile.space === 'compact') { score += 5; reasons.push('A compact planting can suit a container.') }
   else if (spot.container && !spot.space) { score -= 4; checks.push('Confirm that the container is wide and deep enough at maturity.') }
+  const minimumContainerLitres = spot.container ? [entry.name, ...entry.aliases]
+    .map(name => guideMinimumLitres[plantKey(name)] ?? guideMinimumLitres[canonicalCropKey(name) ?? '']).find(Boolean) : undefined
+  if (spot.volumes.length) {
+    const minimum = minimumContainerLitres
+    if (!minimum) checks.push('No verified litre guide for this plant. Check the label for the right pot size.')
+    else if (spot.volumes.some(([min]) => min >= minimum)) {
+      reasons.push('At least one entered size meets the guide’s ' + minimum + ' L starting point. Check depth and variety too.')
+      score += 3
+    } else if (spot.volumes.some(([min, max]) => min === max ? max >= minimum : max > minimum)) {
+      checks.push('Check that your pot holds at least about ' + minimum + ' L and has enough soil depth for this variety.')
+    } else reject('The entered pots are below the general ' + minimum + ' L starting point. Check if a compact variety specifies less.')
+  }
   // Use the selected Australian season, not the device date, when comparing places.
   const heatSeason = zoneIndex >= 0 && ['Dec', 'Jan', 'Feb'].includes(month)
   const afternoonExposure = spot.directSun?.includes('afternoon') || spot.directSun === 'all-day'
@@ -263,7 +313,7 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
     checks.length ? 'Could suit with a few checks' : 'Fits the conditions recorded'
   const source = heatSeason && profile.benefitsFromAfternoonShadeInHeat ? growingSources.lettuceHeat : plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
     plantKey(entry.name) === 'impatiens' ? growingSources.impatiens : undefined
-  return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, fit, evidence, source }
+  return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, fit, evidence, source, minimumContainerLitres }
 }
 
 export function assessPlantingCandidates(

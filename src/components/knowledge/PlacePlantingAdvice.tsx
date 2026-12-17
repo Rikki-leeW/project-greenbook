@@ -3,16 +3,19 @@ import PlaceConditions from './PlaceConditions'
 import PlantingCapacity from './PlantingCapacity'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import {
-  directSunLabels, growingSources, plantingCategory, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
+  directSunLabels, growingSources, plantingCategory, pollinatorGuideSource, volumeGuideSource, type PlantingGoal, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
 } from '../../utils/placePlanting'
 
 export type PlantingChoice = NonNullable<ReturnType<typeof recommendPlanting>>
 
 export default function PlacePlantingAdvice({
-  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, assessedCount, notAssessedCount, seasonalLabel, onIncludeLater, forecast, following, onFollow, onExplore,
+  spot, choices, answers, goal, onGoal, onDifferent, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, assessedCount, notAssessedCount, seasonalLabel, onIncludeLater, forecast, following, onFollow, onExplore,
 }: {
   spot: PlantingPlace
   choices: PlantingChoice[]
+  goal: PlantingGoal
+  onGoal: (goal: PlantingGoal) => void
+  onDifferent: () => void
   answers: PlaceAnswers
   onAnswers: (answers: PlaceAnswers) => void
   onSavePlace: (place: GrowingPlace) => Promise<boolean>
@@ -75,11 +78,24 @@ export default function PlacePlantingAdvice({
     <header className="field-planting-results-heading">
       <h4>{seasonalLabel ? `Planting suggestions · ${seasonalLabel}` : 'Planting suggestions for this place'}</h4>
       <p role="status">Showing {choices.length} of {totalChoices} suggestions for {spot.place.name}.</p>
+      <details className="field-planting-context">
+        <summary>Show me another option</summary>
+        <div className="field-controls">
+          <label>What would you like instead?
+            <select value={goal} onChange={event => onGoal(event.target.value as PlantingGoal)}>
+              <option value="">Any suitable plant</option><option value="edible">Something edible</option>
+              <option value="pollinators">Flowers for pollinators</option><option value="less-watering">Easier to look after: lower water needs once established</option>
+            </select>
+          </label>
+          <button type="button" className="field-button" onClick={onDifferent} disabled={totalChoices <= 3}>Try a different set</button>
+        </div>
+        {goal === 'pollinators' && <p>Limited to plants with a known pollinator benefit in Sprig’s guide. <a href={pollinatorGuideSource} target="_blank" rel="noreferrer">Pollinator planting source</a></p>}
+      </details>
     </header>
     {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
       assessedCount === 0 && notAssessedCount > 0
         ? 'No place-specific assessment is available for the plants in this filter. Check the regional catalogue below.'
-        : 'No assessed matches for the current light, season and filters. Check which part of this place gets direct sun, or change the month to see what could fit later.'}</p>}
+        : goal ? 'No assessed matches for that preference here. Try another option without changing the place.' : 'No assessed matches for the current light, season and filters. Check which part of this place gets direct sun, or change the month to see what could fit later.'}</p>}
     {choices.map(choice => <article key={choice.entry.name} className="field-planting-card">
       <header className="field-planting-card-heading">
         <h5>{choice.entry.name}</h5>
@@ -90,8 +106,12 @@ export default function PlacePlantingAdvice({
         <p><strong>When:</strong> {choice.timing}</p>
         <p><strong>Why here:</strong> {choice.reasons[0] ?? 'There isn’t enough recorded about this spot to confirm a good fit yet.'}</p>
         {choice.checks[0] && <p><strong>Check first:</strong> {choice.checks[0]}</p>}
+        {spot.container && (answers.browseVolumes || spot.volumes.length > 0) && <p><strong>Pot size:</strong>{' '}
+          {choice.minimumContainerLitres ? 'About ' + choice.minimumContainerLitres + ' L is a general starting point. Check soil depth and variety.' : 'Check the plant label for this variety’s container size.'}</p>}
         <PlantingCapacity key={spot.place.id + ':' + spot.containerSurface} entry={choice.entry}
-          place={spot.place} usingAreaContainers={spot.containerSurface} />
+          place={spot.place} usingAreaContainers={spot.containerSurface}
+          areaM2={spot.bedAreaM2} freeBed={following ? 'all' : answers.freeBed} recordedOccupied={!following && spot.occupied.length > 0}
+          freeLengthCm={following ? undefined : answers.freeLengthCm} freeWidthCm={following ? undefined : answers.freeWidthCm} />
         <p><strong>Your garden records:</strong> {choice.evidence.summary}</p>
         {(choice.reasons.length > 1 || choice.checks.length > 1 || choice.evidence.details.length > 0) && <details>
           <summary>More about {choice.entry.name}</summary>
@@ -119,7 +139,7 @@ export default function PlacePlantingAdvice({
     <details><summary>Sources and assumptions</summary>
       <p>Sprig ranks plants with published growing guidance. Missing details stay uncertain. A map marker or a harvest record doesn’t establish current conditions or available space.</p>
       {spot.place.notes && <p><strong>Your place notes:</strong> {spot.place.notes}</p>}
-      <ul><li><a href={growingSources.containers} target="_blank" rel="noreferrer">RHS container growing</a></li>
+      <ul>{spot.container && <li><a href={volumeGuideSource} target="_blank" rel="noreferrer">Wisconsin Extension container volume guidance</a></li>}<li><a href={growingSources.containers} target="_blank" rel="noreferrer">RHS container growing</a></li>
         <li><a href={growingSources.spacing} target="_blank" rel="noreferrer">RHS siting and spacing</a></li>
         <li><a href={growingSources.native} target="_blank" rel="noreferrer">Native daisy growing conditions</a></li></ul>
     </details>

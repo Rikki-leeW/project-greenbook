@@ -50,9 +50,14 @@ function SinglePotEstimate({ spacing }: { spacing: CropSpacing }) {
   </details>
 }
 
-export default function PlantingCapacity({ entry, place, usingAreaContainers = false }: {
+export default function PlantingCapacity({ entry, place, usingAreaContainers = false, freeBed, recordedOccupied, areaM2, freeLengthCm, freeWidthCm }: {
   entry: CapacityCrop
   place?: GrowingPlace
+  freeBed?: 'all' | 'half' | 'patch' | 'none'
+  recordedOccupied?: boolean
+  areaM2?: number | ''
+  freeLengthCm?: number
+  freeWidthCm?: number
   usingAreaContainers?: boolean
 }) {
   const spacing = spacingForCrop(entry)
@@ -65,7 +70,16 @@ export default function PlantingCapacity({ entry, place, usingAreaContainers = f
     {groupContainers ? <>
       <p><strong>How many fit:</strong> The area’s measurements don’t tell us how many fit in its individual containers.</p>
       <SinglePotEstimate key={entry.name + ':' + (place?.id ?? '')} spacing={spacing} />
-    </> : place ? <CapacityResult result={capacityFromMeasurements(spacing, place.mapDimensionsCm, individual ? 'container' : 'bed')} />
+    </> : place ? individual
+      ? <CapacityResult result={capacityFromMeasurements(spacing, place.mapDimensionsCm, 'container')} />
+      : freeBed === 'none'
+        ? <p><strong>How many fit:</strong> No free planting space right now.</p>
+        : freeLengthCm && freeWidthCm
+          ? <CapacityResult result={capacityFromMeasurements(spacing, { length: freeLengthCm, width: freeWidthCm }, 'bed')} />
+          : freeBed === 'half' || freeBed === 'patch' || (recordedOccupied && freeBed !== 'all') || Boolean(areaM2 ?? place.plantingConditions?.plantableAreaM2)
+            ? <p><strong>How many fit:</strong> {areaM2 ? 'Bed area: about ' + areaM2.toLocaleString('en-AU') + ' m². ' : ''}
+              Measure the usable length and width of one free patch for a count. Area alone doesn’t say how wide the space is or whether gaps join up.</p>
+            : <CapacityResult result={capacityFromMeasurements(spacing, place.mapDimensionsCm, 'bed')} />
       : <p><strong>How many fit:</strong> Choose a place with actual measurements for a rough estimate.</p>}
   </div>
 }

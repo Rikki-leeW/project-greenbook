@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { GardenData, GardenPlan, GrowingPlace, StartMethod } from '../../types'
 import { getHarvestEstimate, getHarvestReadiness, harvestEstimateEntries } from '../../data/harvestEstimates'
 import { climates, months, seedStarting, seedStartingSource, sowingRows, sowingSource, windowMonths } from '../../data/sowingWindows'
-import { assessPlantingCandidates, describePlantingPlace, growingFamily, plantingCategory, recommendPlanting, supportedSowingRegion, type PlaceAnswers } from '../../utils/placePlanting'
+import { assessPlantingCandidates, describePlantingPlace, fitsPlantingGoal, growingFamily, plantingCategory, recommendPlanting, supportedSowingRegion, type PlantingGoal, type PlaceAnswers } from '../../utils/placePlanting'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import PlacePlantingAdvice, { type PlantingChoice } from './PlacePlantingAdvice'
 import { PlantingHistory } from './PlantingHistory'
@@ -94,6 +94,8 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const [limit, setLimit] = useState(18)
   const [placeId, setPlaceId] = useState(initialPlaceId)
   const [answers, setAnswers] = useState<PlaceAnswers>({})
+  const [goal, setGoal] = useState<PlantingGoal>('')
+  const [alternativeStart, setAlternativeStart] = useState(0)
   const [moreChoices, setMoreChoices] = useState(0)
   const [following, setFollowing] = useState(initialFollowing)
   const [comparePlaces, setComparePlaces] = useState(false)
@@ -140,7 +142,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     .map(story => growingFamily(story.plantName)).find(Boolean)
   const assessment = spot ? assessPlantingCandidates(following ? eligible : matches, spot, zoneIndex, month, following, priorFamily) : undefined
   const ranked = assessment?.ranked ?? []
-  const choices = assessment?.choices ?? []
+  const choices = (assessment?.choices ?? []).filter(choice => fitsPlantingGoal(choice, goal))
+  const start = choices.length > 3 && alternativeStart < choices.length ? alternativeStart : 0
+  const orderedChoices = [...choices.slice(start), ...choices.slice(0, start)]
   const ranks = new Map(ranked.map(item => [item.entry.name, item.score]))
   if (spot) matches.sort((a, b) => (ranks.get(b.name) ?? -100) - (ranks.get(a.name) ?? -100))
   const cropForAdvice = chosen?.name || (query.trim() && (guide.some(entry =>
@@ -232,8 +236,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     <div className="field-controls">
       <label>Growing Place (optional)<select value={place?.id ?? ''} onChange={event => {
         setPlaceId(event.target.value); setAnswers({}); setMoreChoices(0); setFollowing(false); setPlan(undefined)
+        setGoal(''); setAlternativeStart(0); setQuery(''); setChosen(undefined); setComparePlaces(false)
       }}><option value="">Regional view</option>{garden.growingPlaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label>Find a plant<input type="search" value={query} placeholder="Try cauliflower or pak choi" onChange={event => { setQuery(event.target.value); setLimit(18); setMoreChoices(0); setChosen(undefined) }} /></label>
+      <label>Find a plant<input type="search" value={query} placeholder="Try cauliflower or pak choi" onChange={event => { setQuery(event.target.value); setLimit(18); setMoreChoices(0); setChosen(undefined); setGoal(''); setAlternativeStart(0) }} /></label>
       <label>Australian growing climate<select value={climate} disabled={!regionSupported} onChange={event => {
         const next = climates.find(zone => zone === event.target.value) ?? ''
         setClimate(next)
@@ -263,7 +268,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       </details>
       <label className="field-check"><input type="checkbox" disabled={zoneIndex < 0} checked={zoneIndex >= 0 && onlyNow} onChange={event => { setOnlyNow(event.target.checked); setMoreChoices(0) }} /> Show plants to sow in {monthLabel}</label>
     </div>
-    {(cropForAdvice || (!initialOnlyNow && !query.trim() && spot) || initialTopic) && <PlantingCompanions
+    {(cropForAdvice || initialTopic) && <PlantingCompanions
       initialTopic={initialTopic || (cropForAdvice ? 'pair' : undefined)} key={placeId + ':' + cropForAdvice}
       plant={cropForAdvice || undefined} plantStoryId={originStory?.id ?? previous?.id}
       spot={query.trim() && !cropForAdvice ? undefined : spot} onTrial={onPlantingTrial} onNext={() => showFollowing(true)} />}
@@ -280,11 +285,19 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       {(query || selectedTypes.length > 0) && <button type="button" className="field-button" onClick={() => {
         setQuery(''); setSelectedTypes([]); setChosen(undefined); setMoreChoices(0); setComparePlaces(false)
       }}>Show other plants for this place</button>}
-      <PlacePlantingAdvice spot={spot} choices={choices.slice(0, choiceCount)} answers={answers}
-        onAnswers={update => { setAnswers(update); setMoreChoices(0) }}
+      <PlacePlantingAdvice spot={spot} choices={orderedChoices.slice(0, choiceCount)} answers={answers}
+        goal={goal} onGoal={value => {
+          setGoal(value); setAlternativeStart(0); setMoreChoices(0); setChosen(undefined); setQuery(''); setSelectedTypes([])
+          setComparePlaces(false); setPlan(undefined)
+        }} onDifferent={() => { setAlternativeStart((start + 3) % choices.length); setMoreChoices(0) }}
+        onAnswers={update => { setAnswers(update); setMoreChoices(0); setAlternativeStart(0) }}
         onSavePlace={async updated => {
           if (!await onSavePlace(updated)) return false
-          setAnswers(current => ({ room: current.room, adviceMode: current.adviceMode }))
+          setAnswers(current => ({
+            room: current.room, adviceMode: current.adviceMode, freeBed: current.freeBed,
+            freeLengthCm: current.freeLengthCm, freeWidthCm: current.freeWidthCm, browseVolumes: current.browseVolumes,
+            containerLitres: current.containerLitres, containerVolumeBands: current.containerVolumeBands,
+          }))
           return true
         }}
         onChoose={choice => {
@@ -304,6 +317,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       {following && <p>{priorFamily && `The shortlist skips known ${priorFamily} choices so you can consider a different family. `}
         If the space will sit empty, compare a locally suitable cover crop with planting another crop right away. Allow time for the cover crop to finish before the next planting.</p>}
     </>}
+    {spot && !query.trim() && !chosen && !initialTopic && <PlantingCompanions
+      key={placeId + ':place-care'} spot={spot} plantStoryId={originStory?.id ?? previous?.id}
+      onTrial={onPlantingTrial} onNext={() => showFollowing(true)} />}
     {!selectedTypes.length && monthlyPicks}
     {chosen && <article className="field-crop" id="sprig-chosen-crop" tabIndex={-1}>
       <div className="field-heading">

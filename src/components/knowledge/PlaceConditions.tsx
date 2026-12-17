@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { GrowingPlace } from '../../types'
 import PlaceGrowingMethod from './PlaceGrowingMethod'
-import { directSunLabels, type PlaceAnswers, type PlantingPlace } from '../../utils/placePlanting'
+import { containerLitresBands, directSunLabels, type PlaceAnswers, type PlantingPlace } from '../../utils/placePlanting'
 
 export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
   spot: PlantingPlace
@@ -23,7 +23,8 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
     (answers.directSun !== undefined && (answers.directSun || undefined) !== saved?.directSun) ||
     (answers.space && answers.space !== spot.savedSpace) ||
     (answers.drainage && answers.drainage !== spot.savedDrainage) ||
-    (answers.shelter && answers.shelter !== place.shelter),
+    (answers.shelter && answers.shelter !== place.shelter) ||
+    (!spot.container && answers.bedAreaM2 !== undefined && (answers.bedAreaM2 || undefined) !== saved?.plantableAreaM2),
   )
 
   function update(next: PlaceAnswers) {
@@ -45,6 +46,7 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
           ...(spot.usingAreaContainers
             ? { containerSpace: spot.space, containerDrainage: spot.drainage }
             : { space: spot.space, drainage: spot.drainage }),
+          ...(!spot.container && answers.bedAreaM2 !== undefined ? { plantableAreaM2: answers.bedAreaM2 || undefined } : {}),
           directSun: spot.ownSun,
           directSunHours: typeof spot.ownHours === 'number' ? spot.ownHours : undefined,
           reviewedMoveId: showAll && reviewMove ? lastMove.id : saved?.reviewedMoveId,
@@ -70,14 +72,12 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
           setShowAll(true)
           update({ growingMode:value, adviceMode:undefined, space:undefined, drainage:undefined, room:undefined })
         }} />}
-        {spot.growingMode === 'both' && <label>Which planting advice do you want?
-          <select value={spot.usingAreaContainers ? 'containers' : 'ground'} onChange={event => {
-            update({ adviceMode:event.target.value as PlaceAnswers['adviceMode'], space:undefined, drainage:undefined, room:undefined })
-          }}>
-            <option value="ground">In the ground or a bed</option>
-            <option value="containers">Pots or grow bags</option>
-          </select>
-        </label>}
+        {spot.growingMode === 'both' && <div className="field-actions" role="group" aria-label="Which planting advice do you want?">
+          <button className="field-button" type="button" aria-pressed={!spot.usingAreaContainers}
+            onClick={() => update({ adviceMode:'ground', space:undefined, drainage:undefined, room:undefined })}>Beds or ground</button>
+          <button className="field-button" type="button" aria-pressed={spot.usingAreaContainers}
+            onClick={() => update({ adviceMode:'containers', space:undefined, drainage:undefined, room:undefined })}>Pots or grow bags</button>
+        </div>}
 
         {(showAll || spot.question === 'sunlight' || answers.sunlight) && <label>How much direct light does this spot get?
           <select value={spot.recordedLight ?? ''} onChange={event => update({ sunlight: (event.target.value || undefined) as PlaceAnswers['sunlight'] })}>
@@ -102,12 +102,13 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
             {Array.from({ length: 16 }, (_, index) => index + 1).map(hours => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>)}
           </select>
         </label>}
-        {(spot.question === 'room' || answers.room) && <label>{spot.usingAreaContainers ? 'Is there room in the pots or grow bags now?' : 'Is there room to plant now?'}
-          <select value={answers.room ?? ''} onChange={event => update({ room: (event.target.value || undefined) as PlaceAnswers['room'] })}>
-            <option value="">I’m not sure yet</option><option value="available">Yes, there’s room</option><option value="occupied">The space is occupied</option>
+        {!spot.container && <label>How much of this bed or patch is free to plant?
+          <select value={answers.freeBed ?? ''} onChange={event => update({ freeBed: (event.target.value || undefined) as PlaceAnswers['freeBed'] })}>
+            <option value="">Not sure yet</option><option value="all">All of it</option><option value="half">About half</option>
+            <option value="patch">A small patch or scattered gaps</option><option value="none">None right now</option>
           </select>
         </label>}
-        {(showAll || spot.question === 'space' || answers.space) && <label>{spot.usingAreaContainers ? 'How much space is in a typical pot or bag?' : 'How much growing space is there?'}
+        {(showAll && !spot.container || answers.space) && <label>{spot.usingAreaContainers ? 'How much space is in a typical pot or bag?' : 'How much growing space is there?'}
           <select value={spot.space ?? ''} onChange={event => update({ space: (event.target.value || undefined) as PlaceAnswers['space'] })}>
             <option value="">{spot.savedSpace ? 'Use saved space' : 'I’m not sure yet'}</option>
             <option value="compact">Small space</option><option value="roomy">Roomy space</option><option value="mixed">Varies by patch</option>
@@ -131,12 +132,48 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
         </>}
       </div>
     </fieldset>
+    {!spot.container && <details className="field-planting-context">
+      <summary>Size of this bed or patch (optional)</summary>
+      <p>For a wonky bed, use square metres instead of its overall length × width. Leave out paths and other unplantable sections.</p>
+      <div className="field-controls">
+        <label>Approximate plantable area (m²)<input type="number" min=".01" step="any"
+          value={spot.bedAreaM2 ?? ''} onChange={event => update({ bedAreaM2: event.target.valueAsNumber > 0 ? event.target.valueAsNumber : '' })} /></label>
+        <label>Usable length of one free patch (cm)<input type="number" min="1" step="any"
+          value={answers.freeLengthCm ?? ''} onChange={event => update({ freeLengthCm: event.target.valueAsNumber > 0 ? event.target.valueAsNumber : undefined })} /></label>
+        <label>Usable width of that free patch (cm)<input type="number" min="1" step="any"
+          value={answers.freeWidthCm ?? ''} onChange={event => update({ freeWidthCm: event.target.valueAsNumber > 0 ? event.target.valueAsNumber : undefined })} /></label>
+      </div>
+      <p>Free patch measurements are for these suggestions only. Save the square metres to keep the bed size.</p>
+    </details>}
+    {spot.container && <details className="field-planting-context">
+      <summary>Pot or grow bag sizes (optional)</summary>
+      <p>Choose any sizes you have free, or enter litres for one pot. This helps with suitability, not how many plants fit.</p>
+      <div className="field-actions">
+        <button type="button" className="field-button" aria-pressed={Boolean(answers.browseVolumes)}
+          onClick={() => update({ browseVolumes: true, containerLitres: undefined, containerVolumeBands: [] })}>Show all sizes</button>
+        <button type="button" className="field-button" aria-pressed={!answers.browseVolumes && !answers.containerLitres && !answers.containerVolumeBands?.length}
+          onClick={() => update({ browseVolumes: false, containerLitres: undefined, containerVolumeBands: [] })}>Not sure</button>
+      </div>
+      <fieldset className="field-condition-inputs" disabled={saving}>
+        <legend>Sizes you can plant in</legend>
+        <div className="field-controls">
+          {containerLitresBands.map(band => <label className="field-check" key={band.id}>
+            <input type="checkbox" checked={answers.containerVolumeBands?.includes(band.id) ?? false} onChange={event => {
+              const bands = answers.containerVolumeBands ?? []
+              update({ browseVolumes: false, containerLitres: undefined, containerVolumeBands: event.target.checked ? [...bands,band.id] : bands.filter(id => id !== band.id) })
+            }} />{band.label}
+          </label>)}
+          <label>Exact litres for one pot<input type="number" min=".1" step="any" value={answers.containerLitres ?? ''}
+            onChange={event => update({ browseVolumes: false, containerLitres: event.target.valueAsNumber > 0 ? event.target.valueAsNumber : undefined, containerVolumeBands: [] })} /></label>
+        </div>
+      </fieldset>
+    </details>}
     {(changed || showAll && reviewMove || saving) && <div className="field-actions">
       <button type="button" className="field-button" disabled={saving} onClick={() => void save()}>
         {saving ? 'Saving…' : changed ? 'Save these conditions' : 'Confirm light and shelter'}
       </button>
       {changed && <button type="button" className="text-button" disabled={saving} onClick={() => {
-        onAnswers({ room: answers.room, adviceMode: answers.adviceMode }); setNotice('Back to the saved conditions.')
+        onAnswers({ ...answers, growingMode: undefined, sunlight: undefined, directSun: undefined, directSunHours: undefined, space: undefined, drainage: undefined, shelter: undefined, bedAreaM2: undefined }); setNotice('Back to the saved conditions.')
       }}>Use saved conditions</button>}
     </div>}
     {changed && !saving && <p>Sprig’s suggestions use your answers now. Save them to use next time.</p>}

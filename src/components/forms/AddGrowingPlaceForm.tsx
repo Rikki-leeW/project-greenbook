@@ -769,9 +769,17 @@ export default function AddGrowingPlaceForm({
               </select>
             </label>
             <details>
-              <summary>Actual planting dimensions (optional)</summary>
+              <summary>Actual planting size (optional)</summary>
               <p className="form-whisper">Measure the space you can plant in, not the drawing. For a round pot or bag, use the inside diameter rather than length and width.</p>
               <div className="form-row">
+                {hasGrowingMethodChoice(kind) && plantingConditions.growingMode !== 'containers' &&
+                  <label>Approximate plantable area (m²)
+                    <input type="number" min="0.01" step="any" inputMode="decimal" value={plantingConditions.plantableAreaM2 ?? ''} onChange={event => {
+                      const value = event.target.valueAsNumber
+                      setPlantingConditions({ ...plantingConditions, plantableAreaM2: value > 0 ? value : undefined })
+                    }} />
+                    <small>For an irregular bed, enter this instead of the overall length and width.</small>
+                  </label>}
                 {(mapContainerKinds.has(kind) ? ['length', 'width', 'depth', 'diameter'] as const : ['length', 'width', 'depth'] as const)
                   .map(field => <label key={field}>{field === 'diameter' ? 'Inside diameter' : 'Usable ' + field} (cm)
                     <input type="number" min="0.1" step="any" inputMode="decimal" value={measurements[field] ?? ''} onChange={event => {

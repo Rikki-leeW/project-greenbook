@@ -254,6 +254,7 @@ export interface GrowingPlace {
   plantingConditions?: {
     reviewedMoveId?: string;
     growingMode?: PlaceGrowingMode;
+    plantableAreaM2?: number;
     containerSpace?: 'compact' | 'roomy' | 'mixed';
     containerDrainage?: 'free-draining' | 'stays-wet';
     directSun?: 'morning' | 'midday' | 'afternoon' | 'morning-midday' | 'morning-afternoon' | 'midday-afternoon' | 'all-day' | 'dappled' | 'none' | 'varies';
