@@ -2,6 +2,16 @@ import { useState } from 'react'
 import type useGardenSync from '../../hooks/useGardenSync'
 import { gardenPartLimit } from '../../services/gardenSyncParts'
 import { waitForPendingGardenSaves } from '../../services/storage'
+import type { GardenSyncReceipt } from '../../services/gardenSyncReceipt'
+
+const timeLabel = (value: string) => new Date(value).toLocaleString('en-AU')
+
+function Receipt({ label, receipt }: { label: string; receipt: GardenSyncReceipt }) {
+  return <div>
+    <p><strong>{label}:</strong> {timeLabel(receipt.at)} · Version {receipt.revision.replaceAll('"', '')}</p>
+    <p>{receipt.plantStories} plant stories · {receipt.journalEntries} journal entries · {receipt.gardenNotes} garden notes · {receipt.harvests} harvests · {receipt.photoAttachments} photo attachments</p>
+  </div>
+}
 
 export default function GardenSyncPanel({
   sync,
@@ -24,7 +34,12 @@ export default function GardenSyncPanel({
     <p>Sync pilot for garden records and photos. Keep using this app offline and reconnect to sync.</p>
     <p>Sync limit: {gardenPartLimit} MB</p>
     {link ? <>
-      <p>Linked on this device. Last sync {new Date(link.syncedAt).toLocaleString('en-AU')}.</p>
+      <p>Linked on this device.</p>
+      <p><strong>Last checked this session:</strong> {sync.lastChecked ? timeLabel(sync.lastChecked) : 'No completed check yet.'}</p>
+      {link.lastSent && <Receipt label="Last sent from this device" receipt={link.lastSent} />}
+      {link.lastReceived && <Receipt label="Last received and saved here" receipt={link.lastReceived} />}
+      {!link.lastSent && !link.lastReceived && <p>Previous sync activity: {timeLabel(link.syncedAt)}. A receipt will appear after the next transfer.</p>}
+      {(link.lastSent || link.lastReceived) && <p>Compare the version on both devices. Photo attachments include photos linked more than once. Receipts show the whole transferred garden, not only what changed.</p>}
       <div className="garden-imports-actions">
         <button type="button" className="secondary-button" disabled={sync.busy}
           onClick={() => void sync.syncNow()}>Sync now</button>

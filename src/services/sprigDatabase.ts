@@ -46,6 +46,8 @@ export interface SprigGardenLink {
   revision: string
   fingerprint: string
   syncedAt: string
+  lastSent?: import('./gardenSyncReceipt').GardenSyncReceipt
+  lastReceived?: import('./gardenSyncReceipt').GardenSyncReceipt
 }
 
 /* =======================================
