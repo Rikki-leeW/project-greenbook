@@ -1,3 +1,4 @@
+import { PlantingHistory, soilCareSource } from './PlantingSoilCare'
 import { useState } from 'react'
 import type { KnowledgeRelationship } from '../../types'
 import { growingFamily, growingSources, plantingCompanion, type PlantingPlace } from '../../utils/placePlanting'
@@ -8,14 +9,15 @@ export interface PlantingTrialDraft {
   relationships: KnowledgeRelationship[]
 }
 
-export default function PlantingCompanions({ plant, plantStoryId, spot, onTrial, onNext }: {
+export default function PlantingCompanions({ plant, plantStoryId, spot, initialTopic, onTrial, onNext }: {
   plant?: string
   plantStoryId?: string
   spot?: PlantingPlace
+  initialTopic?: string
   onTrial: (draft: PlantingTrialDraft) => void
   onNext: () => void
 }) {
-  const [topic, setTopic] = useState<'pair' | 'compete' | 'pests'>('pair')
+  const [topic, setTopic] = useState(initialTopic === 'pests' || initialTopic === 'soil' ? initialTopic : 'pair')
   const [activeProblem, setActiveProblem] = useState(false)
   const [problem, setProblem] = useState('unknown')
   const subject = plant ?? spot?.occupied[0]?.plantName ?? ''
@@ -24,13 +26,14 @@ export default function PlantingCompanions({ plant, plantStoryId, spot, onTrial,
   const separateRoots = spot?.space === 'compact' || spot?.container && spot.space !== 'roomy'
   const linkedPlantId = spot?.occupied.find(story => story.plantName === subject)?.id ?? plantStoryId
   const caterpillars = problem === 'caterpillars' || (problem === 'unknown' && brassica && !activeProblem)
-  return <details className="field-crop">
+  return <details id="sprig-companion-care" className="field-crop" open={Boolean(initialTopic)}>
     <summary>Companions, competition and what follows</summary>
     {subject && <p>Advice for {subject}{spot ? ` at ${spot.place.name}` : ''}.</p>}
     <div className="field-actions">
       <button type="button" className="field-button" aria-pressed={topic === 'pair'} onClick={() => setTopic('pair')}>What grows well alongside it?</button>
       <button type="button" className="field-button" aria-pressed={topic === 'compete'} onClick={() => setTopic('compete')}>What competes with it?</button>
       <button type="button" className="field-button" aria-pressed={topic === 'pests'} onClick={() => setTopic('pests')}>Pests and diseases</button>
+      <button type="button" className="field-button" aria-pressed={topic === 'soil'} onClick={() => setTopic('soil')}>Soil care and rotation</button>
       {spot && <button type="button" className="field-button" onClick={onNext}>What should I plant here next?</button>}
     </div>
     {topic === 'pair' && <>
@@ -48,6 +51,8 @@ export default function PlantingCompanions({ plant, plantStoryId, spot, onTrial,
     {topic === 'compete' && <p><strong>Well-supported growing practice.</strong> {separateRoots
       ? 'In a small container, use a separate pot for the companion. Roots draw from the same limited water and nutrients, and crowded leaves dry more slowly.'
       : 'Check mature width, root room and how the taller crop casts shade. Separate heavy feeders or plants with different watering needs into their own pots or rows. Leave enough space for air to move between the mature plants.'}</p>}
+    {topic === 'soil' && (spot ? <PlantingHistory spot={spot} crop={plant} /> :
+      <p>Cover bare soil between crops and check drainage before planting. Select a Growing Place above to see its crop history.</p>)}
     {topic === 'pests' && <>
       <div className="field-controls"><label>What are you concerned about?
         <select value={problem} onChange={event => setProblem(event.target.value)}>
@@ -67,6 +72,6 @@ export default function PlantingCompanions({ plant, plantStoryId, spot, onTrial,
     </>}
     <p><a href={topic === 'pests' ? (problem === 'slugs' ? 'https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/slugs' :
       !activeProblem && caterpillars ? growingSources.prevention : growingSources.pest) :
-      topic === 'compete' ? growingSources.spacing : growingSources.companion} target="_blank" rel="noreferrer">Growing guidance and evidence</a></p>
+      topic === 'soil' ? soilCareSource : topic === 'compete' ? growingSources.spacing : growingSources.companion} target="_blank" rel="noreferrer">Growing guidance and evidence</a></p>
   </details>
 }

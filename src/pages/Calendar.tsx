@@ -1,3 +1,5 @@
+import PlantingSoilCare, { PlantingHistory } from '../components/knowledge/PlantingSoilCare'
+import { describePlantingPlace } from '../utils/placePlanting'
 import SowingGuide from '../components/knowledge/SowingGuide'
 import type { PlantingTrialDraft } from '../components/knowledge/PlantingCompanions'
 import GardenWeek from '../components/knowledge/GardenWeek'
@@ -883,7 +885,8 @@ import FormTemplate from '../components/templates/FormTemplate'
       useRef<HTMLElement | null>(
         null,
       )
-    const [fieldView, setFieldView] = useState<'calendar' | 'sow' | 'week'>(() =>
+    const [fieldView, setFieldView] = useState<'calendar' | 'sow' | 'week' | 'care'>(() =>
+      window.location.hash.startsWith('#sprig-planting-soil-care') ? 'care' :
       window.location.hash === '#sprig-weekly-spread' ? 'week' :
         window.location.hash.startsWith('#sprig-when-to-sow') ? 'sow' : 'calendar',
     )
@@ -902,6 +905,9 @@ import FormTemplate from '../components/templates/FormTemplate'
         }
         if (hash === '#sprig-calendar-home') {
           setFieldView('calendar')
+        } else if (hash.startsWith('#sprig-planting-soil-care')) {
+          setGuideRequest(hash.split('?')[1] ?? '')
+          setFieldView('care')
         } else if (hash.startsWith('#sprig-when-to-sow')) {
           setGuideRequest(hash.split('?')[1] ?? '')
           setFieldView('sow')
@@ -3937,7 +3943,7 @@ import FormTemplate from '../components/templates/FormTemplate'
 
 
         <div id="sprig-field-views" className="field-actions" role="group" aria-label="Calendar view">
-          {([['calendar', 'Calendar'], ['sow', 'When to Sow'], ['week', 'Weekly Spread']] as const).map(([view, label]) => (
+          {([['calendar', 'Calendar'], ['sow', 'When to Sow'], ['care', 'Planting & Soil Care'], ['week', 'Weekly Spread']] as const).map(([view, label]) => (
             <button type="button" key={view} className="field-button" aria-pressed={fieldView === view} onClick={() => setFieldView(view)}>{label}</button>
           ))}
           <button type="button" className="field-button" onClick={() => {
@@ -3948,9 +3954,18 @@ import FormTemplate from '../components/templates/FormTemplate'
             })
           }}>Calculator</button>
         </div>
+        {fieldView === 'care' && <PlantingSoilCare key={guideRequest} places={gardenData.growingPlaces}
+          initialPlaceId={guideParams.get('place') ?? ''} onOpenGuide={(placeId, topic, next) => {
+            const params = new URLSearchParams()
+            if (placeId) params.set('place', placeId)
+            if (topic) params.set('topic', topic)
+            if (next) params.set('next', 'yes')
+            setGuideRequest(params.toString())
+            setFieldView('sow')
+          }} />}
         {fieldView === 'sow' && <SowingGuide key={guideRequest} initialQuery={guideParams.get('plant') ?? ''}
           initialPlaceId={guideParams.get('place') ?? ''} initialStoryId={guideParams.get('story') ?? ''}
-          initialFollowing={guideParams.get('next') === 'yes'}
+          initialFollowing={guideParams.get('next') === 'yes'} initialTopic={guideParams.get('topic') ?? undefined}
           garden={gardenData} forecast={outlook.forecast}
           onCheckForecast={outlook.available ? outlook.request : undefined}
           forecastStatus={outlook.loading ? 'Checking…' : outlook.failed ? 'Forecast unavailable.' : undefined}
@@ -5326,6 +5341,12 @@ import FormTemplate from '../components/templates/FormTemplate'
 
               {isFuturePlantPlan && (
                 <div className="sprig-calendar-plan-field">
+                  {gardenData.growingPlaces.filter(place => selectedPlanPlaceIds.includes(place.id)).map(place =>
+                    <details key={place.id} className="field-crop">
+                      <summary>Crop history and soil care · {place.name}</summary>
+                      <PlantingHistory spot={describePlantingPlace(place, gardenData)} crop={plannedPlantName} />
+                    </details>
+                  )}
                   <p className="section-label">
                     The plant you are planning
                   </p>

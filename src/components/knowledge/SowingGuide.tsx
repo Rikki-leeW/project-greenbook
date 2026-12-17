@@ -5,6 +5,7 @@ import { climates, months, seedStarting, seedStartingSource, sowingRows, sowingS
 import { describePlantingPlace, growingFamily, plantingCategory, recommendPlanting, supportedSowingRegion, type PlaceAnswers } from '../../utils/placePlanting'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import PlacePlantingAdvice, { type PlantingChoice } from './PlacePlantingAdvice'
+import { PlantingHistory } from './PlantingSoilCare'
 import PlantingCompanions, { type PlantingTrialDraft } from './PlantingCompanions'
 import { localDay, plantIllustrationTile, shiftDay } from './fieldGuideUtils'
 import './field-guide.css'
@@ -64,6 +65,7 @@ interface Props {
   initialPlaceId?: string
   initialStoryId?: string
   initialFollowing?: boolean
+  initialTopic?: string
   garden: GardenData
   forecast?: LocalWeatherForecast | null
   onCheckForecast?: () => void
@@ -75,7 +77,7 @@ interface Props {
   onExplore: (question: string) => void
 }
 
-export default function SowingGuide({ initialQuery = '', initialPlaceId = '', initialStoryId = '', initialFollowing = false, garden, forecast, onCheckForecast, forecastStatus, onSavePlans, onSavePlace, onOpenPlant, onPlantingTrial, onExplore }: Props) {
+export default function SowingGuide({ initialQuery = '', initialPlaceId = '', initialStoryId = '', initialFollowing = false, initialTopic, garden, forecast, onCheckForecast, forecastStatus, onSavePlans, onSavePlace, onOpenPlant, onPlantingTrial, onExplore }: Props) {
   const [climate, setClimate] = useState(() => {
     const saved = localStorage.getItem('sprig-sowing-climate')
     return climates.find(zone => zone === saved) ?? ''
@@ -274,7 +276,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       {following && <p>{priorFamily && `The shortlist skips known ${priorFamily} choices so you can consider a different family. `}
         If the space will sit empty, compare a locally suitable cover crop with planting another crop right away. Allow time for the cover crop to finish before the next planting.</p>}
     </>}
-    {(chosen || spot) && <PlantingCompanions key={chosen?.name ?? placeId} plant={chosen?.name} plantStoryId={originStory?.id ?? previous?.id} spot={spot} onTrial={onPlantingTrial}
+    {(chosen || spot || initialTopic) && <PlantingCompanions initialTopic={initialTopic} key={chosen?.name ?? placeId} plant={chosen?.name || (initialTopic ? initialQuery || undefined : undefined)} plantStoryId={originStory?.id ?? previous?.id} spot={spot} onTrial={onPlantingTrial}
       onNext={() => {
         showFollowing(true)
       }} />}
@@ -367,6 +369,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         batch.length === 1 ? 'Plan added to Calendar.' : 'Both sowings were added to Calendar.')
     }}>
       <h3 id="field-sowing-plan-title">Plan {plan.name}</h3>
+      {plan.successor && spot && <PlantingHistory spot={spot} crop={plan.name} />}
       {plan.placeId && <p>Growing Place: {garden.growingPlaces.find(item => item.id === plan.placeId)?.name}</p>}
       <div className="field-controls"><label>{plan.successor ? 'When do you hope to plant?' : 'Date'}<input type="date" required value={date} onChange={event => setDate(event.target.value)} /></label>
       {plan.kind === 'sow' && <label>Second sowing in days (optional)<input type="number" min="1" max="365" value={followUp} onChange={event => setFollowUp(event.target.value)} /></label>}</div>

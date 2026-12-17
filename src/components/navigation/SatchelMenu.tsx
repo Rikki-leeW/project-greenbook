@@ -303,8 +303,8 @@ export default function SatchelMenu({
                               item.page ===
                                 'calendar'
                             ) {
-                              if (item.calendarView === 'sowing-guide') {
-                                window.location.hash = 'sprig-when-to-sow'
+                              if (item.calendarView === 'sowing-guide' || item.calendarView === 'planting-soil-care') {
+                                window.location.hash = item.calendarView === 'sowing-guide' ? 'sprig-when-to-sow' : 'sprig-planting-soil-care'
                                 handleNavigate('calendar')
                                 return
                               }

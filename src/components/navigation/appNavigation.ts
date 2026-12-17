@@ -19,6 +19,7 @@ export const gardenMapHash = '#sprig-garden-map'
 
 export type SprigCalendarView =
   | 'sowing-guide'
+  | 'planting-soil-care'
   | 'calculator'
 
 
@@ -330,6 +331,15 @@ export const sprigNavigation:
           note: 'Browse the plant encyclopedia and plan a sowing',
         },
 
+        {
+          id: 'planting-soil-care',
+          label: 'Planting & Soil Care',
+          icon: '🌿',
+          status: 'live',
+          page: 'calendar',
+          calendarView: 'planting-soil-care',
+          note: 'Companions, succession planting, pests and healthy soil',
+        },
         {
           id:
             'sowing-harvest-calculator',

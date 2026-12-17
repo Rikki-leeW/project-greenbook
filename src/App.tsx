@@ -1658,9 +1658,10 @@ function App() {
     setCompostBatchId(null);
   }
 
-  function openPlantingAdvice(placeId: string, following = false) {
+  function openPlantingAdvice(placeId: string, following = false, topic?: 'pair' | 'soil') {
     const parameters = new URLSearchParams({ place: placeId });
     if (following) parameters.set('next', 'yes');
+    if (topic) parameters.set('topic', topic);
     window.location.hash = 'sprig-when-to-sow?' + parameters.toString();
     handleNavigate('calendar');
   }

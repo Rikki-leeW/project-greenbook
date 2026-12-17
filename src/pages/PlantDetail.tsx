@@ -1690,6 +1690,12 @@ export default function PlantDetail({
                         window.location.hash = 'sprig-when-to-sow?' + parameters.toString();
                         onNavigate('calendar');
                     }}>Find in When to Sow</button>
+                    <button type="button" className="field-button" onClick={() => {
+                        const parameters = new URLSearchParams({ plant: plant.plantName, story: plant.id, topic: 'pests' });
+                        if (plant.currentGrowingPlaceId) parameters.set('place', plant.currentGrowingPlaceId);
+                        window.location.hash = 'sprig-when-to-sow?' + parameters.toString();
+                        onNavigate('calendar');
+                    }}>Companions, pests and soil care</button>
                     <WeatherRangeView label="View weather for this Plant Story"
                         {...weatherPeriodDefaults(plant.sownDate ?? plant.plantedDate, plant.completedAt)}
                         since={{ label: 'Since planting', from: (plant.plantedOutDate ?? plant.plantedDate).slice(0, 10),
