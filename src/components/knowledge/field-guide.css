@@ -87,6 +87,38 @@
   overflow-wrap: anywhere;
 }
 .field-history { border-top: 1px solid var(--field-edge); margin-top: 1rem; padding-top: .75rem; }
+.field-planting-context { margin-block: .75rem; }
+.field-planting-context > summary { color: var(--field-green); cursor: pointer; font-weight: 650; }
+.field-planting-results-heading {
+  border-top: 2px solid #9dab8e;
+  margin-block: 1.25rem .9rem;
+  padding-top: .85rem;
+}
+.field-planting-results-heading h4 { font-size: 1.2rem; }
+.field-planting-results-heading p { margin: .3rem 0 0; }
+.field-planting-card {
+  margin-block: .8rem;
+  border: 1px solid var(--field-edge);
+  border-radius: .9rem;
+  background: #fffdf5;
+}
+.field-planting-card-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  background: #e6edd8;
+  border-bottom: 1px solid var(--field-edge);
+  border-radius: calc(.9rem - 1px) calc(.9rem - 1px) 0 0;
+  padding: .65rem .85rem;
+  color: #253e2d;
+}
+.field-planting-card-heading h5 { margin: 0; font: inherit; font-size: 1.15rem; font-weight: 750; }
+.field-planting-card-heading span { font-size: .85rem; }
+.field-planting-card-body { padding: .6rem .85rem; }
+.field-planting-card-body > p { margin-block: .38rem; }
+.field-planting-card-body > details { margin-block: .6rem; }
 .field-months { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.25rem, 1fr)); gap: .3rem; }
 .field-months span { text-align: center; background: #eee9d9; border-radius: .45rem; padding: .35rem .1rem; font-size: .84rem; }
 .field-months span[data-in-season='true'] { background: #d6e4bd; font-weight: 700; }

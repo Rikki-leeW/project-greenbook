@@ -56,46 +56,56 @@ export default function PlacePlantingAdvice({
     {forecastDays.length > 0 && <p><strong>Regional forecast:</strong> {cold ? 'A cold night is possible. Delay planting out frost-sensitive seedlings or provide suitable protection. ' : ''}
       {heat ? 'Hot days are possible. Check water and shade and consider delaying transplanting. ' : ''}
       {!cold && !heat ? 'Check the forecast again before planting out. ' : ''}Conditions in this spot may differ.</p>}
-    <h4>{seasonalLabel ? `Planting suggestions · ${seasonalLabel}` : 'Planting suggestions for this place'}</h4>
-    <p role="status">Showing {choices.length} of {totalChoices} suggestions for {spot.place.name}.</p>
+    <details className="field-planting-context">
+      <summary>How Sprig chose these suggestions</summary>
+      {spot.usingAreaContainers ? <p><strong>Advice for pots and grow bags here.</strong> Sprig uses this spot’s light and shelter, and the container details if you enter them. The lawn or ground’s drainage isn’t used.</p> :
+        spot.containerSurface ? <p>These suggestions are for containers on this surface. Open a specific pot to use its size, drainage and conditions.</p> :
+        spot.canChooseGrowingMode && !spot.growingMode && <p>By default this list considers planting in the ground or a bed. Choose pots or grow bags above if that’s how you grow here.</p>}
+      {(spot.usingAreaContainers || spot.growingMode === 'both') && <p>Past records for the area don’t always say whether plants were grown in containers or in the ground.</p>}
+      {spot.parent && (spot.inheritedLight || spot.inheritedShelter) && <p>
+        Using {spot.inheritedLight && spot.inheritedShelter ? 'light and shelter' : spot.inheritedLight ? 'light' : 'shelter'} recorded for {spot.parent.name}. Update this container if its conditions differ.
+      </p>}
+      {notAssessedCount > 0 && <p>
+        Sprig assessed {assessedCount} {assessedCount === 1 ? 'plant' : 'plants'} for this spot.
+        {' '}{notAssessedCount} {notAssessedCount === 1 ? 'other plant is' : 'other plants are'} in the filtered catalogue below,
+        but Sprig doesn’t have enough growing information to assess {notAssessedCount === 1 ? 'it' : 'them'} for this spot.
+      </p>}
+      {choices.length > 0 && <p>These suggestions use the conditions you’ve entered and published growing guidance. They are not a prediction of how the crop will do.</p>}
+    </details>
+    <header className="field-planting-results-heading">
+      <h4>{seasonalLabel ? `Planting suggestions · ${seasonalLabel}` : 'Planting suggestions for this place'}</h4>
+      <p role="status">Showing {choices.length} of {totalChoices} suggestions for {spot.place.name}.</p>
+    </header>
     {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
       assessedCount === 0 && notAssessedCount > 0
         ? 'No place-specific assessment is available for the plants in this filter. Check the regional catalogue below.'
         : 'No assessed matches for the current light, season and filters. Check which part of this place gets direct sun, or change the month to see what could fit later.'}</p>}
-    {spot.usingAreaContainers ? <p><strong>Advice for pots and grow bags here.</strong> Sprig uses this spot’s light and shelter, and the container details if you enter them. The lawn or ground’s drainage isn’t used.</p> :
-      spot.containerSurface ? <p>These suggestions are for containers on this surface. Open a specific pot to use its size, drainage and conditions.</p> :
-      spot.canChooseGrowingMode && !spot.growingMode && <p>By default this list considers planting in the ground or a bed. Choose pots or grow bags above if that’s how you grow here.</p>}
-    {(spot.usingAreaContainers || spot.growingMode === 'both') && <p>Past records for the area don’t always say whether plants were grown in containers or in the ground.</p>}
-    {spot.parent && (spot.inheritedLight || spot.inheritedShelter) && <p>
-      Using {spot.inheritedLight && spot.inheritedShelter ? 'light and shelter' : spot.inheritedLight ? 'light' : 'shelter'} recorded for {spot.parent.name}. Update this container if its conditions differ.
-    </p>}
-    {notAssessedCount > 0 && <p>
-      Sprig assessed {assessedCount} {assessedCount === 1 ? 'plant' : 'plants'} for this spot.
-      {' '}{notAssessedCount} {notAssessedCount === 1 ? 'other plant is' : 'other plants are'} in the filtered catalogue below,
-      but Sprig doesn’t have enough growing information to assess {notAssessedCount === 1 ? 'it' : 'them'} for this spot.
-    </p>}
-    {choices.length > 0 && <p>These suggestions use the conditions you’ve entered and published growing guidance. They are not a prediction of how the crop will do.</p>}
-    {choices.map(choice => <article key={choice.entry.name} className="field-history">
-      <h4>{choice.entry.name} <small>· {plantingCategory(choice.entry)}</small></h4>
-      <p><strong>Place fit:</strong> {choice.fit}.</p>
-      <p><strong>When:</strong> {choice.timing}</p>
-      <p><strong>Why here:</strong> {choice.reasons[0] ?? 'There isn’t enough recorded about this spot to confirm a good fit yet.'}</p>
-      {choice.checks[0] && <p><strong>Check first:</strong> {choice.checks[0]}</p>}
-      <PlantingCapacity key={spot.place.id + ':' + spot.containerSurface} entry={choice.entry}
-        place={spot.place} usingAreaContainers={spot.containerSurface} />
-      <p><strong>Your garden records:</strong> {choice.evidence.summary}</p>
-      {(choice.reasons.length > 1 || choice.checks.length > 1 || choice.evidence.details.length > 0) && <details>
-        <summary>More about {choice.entry.name}</summary>
-        {choice.reasons.slice(1).map((reason, index) => <p key={index}>{reason}</p>)}
-        {choice.checks.slice(1).map((check, index) => <p key={index}><strong>Check:</strong> {check}</p>)}
-        {choice.evidence.details.length > 0 && <p><strong>What the records tell us:</strong> {choice.evidence.details.join(' ')}</p>}
-      </details>}
-      {choice.source && <a href={choice.source} target="_blank" rel="noreferrer">{choice.entry.name} growing guidance</a>}
-      <div className="field-actions">
-        <button className="field-button" type="button" onClick={() => onChoose(choice)}>See {choice.entry.name} guide</button>
-        <button className="field-button" type="button" onClick={() => onPlan(choice)}>
-          {choice.window.length && !choice.inWindow ? 'Plan for later' : `Plan: ${choice.action}`}
-        </button>
+    {choices.map(choice => <article key={choice.entry.name} className="field-planting-card">
+      <header className="field-planting-card-heading">
+        <h5>{choice.entry.name}</h5>
+        <span>{plantingCategory(choice.entry)}</span>
+      </header>
+      <div className="field-planting-card-body">
+        <p><strong>Place fit:</strong> {choice.fit}.</p>
+        <p><strong>When:</strong> {choice.timing}</p>
+        <p><strong>Why here:</strong> {choice.reasons[0] ?? 'There isn’t enough recorded about this spot to confirm a good fit yet.'}</p>
+        {choice.checks[0] && <p><strong>Check first:</strong> {choice.checks[0]}</p>}
+        <PlantingCapacity key={spot.place.id + ':' + spot.containerSurface} entry={choice.entry}
+          place={spot.place} usingAreaContainers={spot.containerSurface} />
+        <p><strong>Your garden records:</strong> {choice.evidence.summary}</p>
+        {(choice.reasons.length > 1 || choice.checks.length > 1 || choice.evidence.details.length > 0) && <details>
+          <summary>More about {choice.entry.name}</summary>
+          {choice.reasons.slice(1).map((reason, index) => <p key={index}>{reason}</p>)}
+          {choice.checks.slice(1).map((check, index) => <p key={index}><strong>Check:</strong> {check}</p>)}
+          {choice.evidence.details.length > 0 && <p><strong>What the records tell us:</strong> {choice.evidence.details.join(' ')}</p>}
+        </details>}
+        {choice.source && <a href={choice.source} target="_blank" rel="noreferrer">{choice.entry.name} growing guidance</a>}
+        <div className="field-actions">
+          <button className="field-button" type="button" onClick={() => onChoose(choice)}>See {choice.entry.name} guide</button>
+          <button className="field-button" type="button" onClick={() => onPlan(choice)}>
+            {choice.window.length && !choice.inWindow ? 'Plan for later' : `Plan: ${choice.action}`}
+          </button>
+        </div>
       </div>
     </article>
     )}
