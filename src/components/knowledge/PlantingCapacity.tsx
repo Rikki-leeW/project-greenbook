@@ -12,6 +12,7 @@ function CapacityResult({ result }: { result: CapacityEstimate }) {
   return <>
     <p><strong>How many fit:</strong> {result.count === 0 ? 'No full spacing position fits these measurements.'
       : 'About ' + count + ' ' + unit + (result.model === 'one-row' ? ' in one row.' : result.model === 'bed-grid' ? ' in an empty patch.' : ' by surface spacing.')}</p>
+    {(result.model === 'box' || result.model === 'round-pot') && <p>Spacing only. Check the variety’s soil depth and volume needs before planting.</p>}
     <details>
       <summary>How this was estimated</summary>
       <p>{result.basis} {result.note}</p>

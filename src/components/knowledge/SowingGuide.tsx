@@ -6,6 +6,8 @@ import { assessPlantingCandidates, describePlantingPlace, growingFamily, plantin
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import PlacePlantingAdvice, { type PlantingChoice } from './PlacePlantingAdvice'
 import { PlantingHistory } from './PlantingHistory'
+import PlantingCapacity from './PlantingCapacity'
+import { spacingForCrop } from '../../utils/plantingCapacity'
 import PlantingCompanions, { type PlantingTrialDraft } from './PlantingCompanions'
 import { localDay, plantIllustrationTile, shiftDay } from './fieldGuideUtils'
 import { canonicalCropKey, cropMatchesQuery, sameCrop } from '../../data/cropIdentity'
@@ -149,6 +151,12 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   const chosenKey = key(chosen?.name ?? '')
   const chartDetails = chosen ? seedStarting[chosenKey] ?? chosen.aliases.map(alias => seedStarting[key(alias)]).find(Boolean) : undefined
   const guidance = growingTips[chosenKey]
+  const hasCapacitySpacing = chosen ? Boolean(spacingForCrop(chosen)) : false
+  const startingNotes = chartDetails ? [
+    !hasCapacitySpacing && chartDetails[1] ? chartDetails[1] + ' cm between plants' : '',
+    chartDetails[2] ? 'Germinates in about ' + chartDetails[2] + ' days' : '',
+    chartDetails[3] ? 'Flowers in about ' + chartDetails[3] + ' days' : '',
+  ].filter(Boolean).join(' · ') : ''
   const previous = chosen && garden.plantStories.filter(story =>
     [chosen.name, ...chosen.aliases].some(name => key(name) === key(story.plantName) ||
       key(name) === key(`${story.variety ?? ''} ${story.plantName}`)),
@@ -333,9 +341,11 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
           const max = Math.round(estimate.daysMax / scale)
           return <tr key={label}><th scope="row">{label}</th><td><strong>{min}{min !== max && `–${max}`} {estimate.unit === 'months' ? 'months' : 'days'}</strong><small>{estimate.mode === 'production-start' ? 'To first picking or production' : 'To harvest maturity'}</small></td></tr>
         })}</tbody></table></div>}
+      <PlantingCapacity key={chosen.name + ':' + (place?.id ?? '') + ':' + Boolean(spot?.containerSurface)}
+        entry={chosen} place={place} usingAreaContainers={spot?.containerSurface} />
       {(guidance || chartDetails) && <div><h4>How to grow it</h4>
-        {chartDetails && <p>{chartDetails[1]} cm between plants{chartDetails[2] && ` · Germinates in about ${chartDetails[2]} days`}{chartDetails[3] && ` · Flowers in about ${chartDetails[3]} days`} </p>}
-        {guidance && <><p>{!chartDetails && `${guidance.spacing} between plants · `}{guidance.light} · {guidance.container}</p><p>{guidance.harvest}</p></>}
+        {startingNotes && <p>{startingNotes}</p>}
+        {guidance && <><p>{!chartDetails && !hasCapacitySpacing && `${guidance.spacing} between plants · `}{guidance.light} · {guidance.container}</p><p>{guidance.harvest}</p></>}
       </div>}
       {readiness && <p>{readiness.text} </p>}
       {previous && <div className="field-history"><h4>Last time in your garden</h4>

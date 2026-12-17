@@ -1,5 +1,6 @@
 import type { GrowingPlace } from '../../types'
 import PlaceConditions from './PlaceConditions'
+import PlantingCapacity from './PlantingCapacity'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import {
   directSunLabels, growingSources, plantingCategory, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
@@ -80,6 +81,8 @@ export default function PlacePlantingAdvice({
       <p><strong>When:</strong> {choice.timing}</p>
       <p><strong>Why here:</strong> {choice.reasons[0] ?? 'There isn’t enough recorded about this spot to confirm a good fit yet.'}</p>
       {choice.checks[0] && <p><strong>Check first:</strong> {choice.checks[0]}</p>}
+      <PlantingCapacity key={spot.place.id + ':' + spot.containerSurface} entry={choice.entry}
+        place={spot.place} usingAreaContainers={spot.containerSurface} />
       <p><strong>Your garden records:</strong> {choice.evidence.summary}</p>
       {(choice.reasons.length > 1 || choice.checks.length > 1 || choice.evidence.details.length > 0) && <details>
         <summary>More about {choice.entry.name}</summary>
