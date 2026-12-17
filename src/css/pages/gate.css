@@ -234,3 +234,25 @@
   width: fit-content;
   max-width: 100%;
 }
+
+
+.gate-page .quick-observation-action {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 5px;
+}
+
+.gate-page .quick-observation-action p {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.quick-observation-photos {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}

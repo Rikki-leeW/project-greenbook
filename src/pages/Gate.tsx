@@ -69,6 +69,7 @@ interface GateProps {
     () => void
 
   onRecordHarvest: () => void
+  onQuickObservation: () => void
 
   onNavigate:
     (
@@ -555,6 +556,7 @@ export default function Gate({
   onAddEntry,
 
   onRecordHarvest,
+  onQuickObservation,
 
   onNavigate,
 }: GateProps) {
@@ -798,6 +800,14 @@ export default function Gate({
             <span aria-hidden="true">🗺️</span>
             Map your garden
           </button>
+
+          <div className="quick-observation-action">
+            <button type="button" className="quick-action" onClick={onQuickObservation} aria-describedby="quick-observation-help">
+              <span aria-hidden="true">📷</span>
+              Save a photo or note
+            </button>
+            <p id="quick-observation-help">Not sure when it happened or which plant it belongs to? Save it anyway. You can add the details later.</p>
+          </div>
         </section>
 
 

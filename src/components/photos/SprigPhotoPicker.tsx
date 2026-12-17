@@ -60,6 +60,8 @@ interface SprigPhotoPickerProps {
     )[],
   ) => void
 
+  onProcessingChange?: (processing: boolean) => void
+
   title?: string
 
   helperText?: string
@@ -216,6 +218,7 @@ export default function SprigPhotoPicker({
 
   photoMetadata,
   onPhotoMetadataChange,
+  onProcessingChange,
 
   title =
     'Photographs',
@@ -814,6 +817,7 @@ export default function SprigPhotoPicker({
     setIsProcessing(
       true,
     )
+    onProcessingChange?.(true)
 
     setProcessingMessage(
       selectedFiles.length ===
@@ -944,6 +948,7 @@ export default function SprigPhotoPicker({
       setIsProcessing(
         false,
       )
+      onProcessingChange?.(false)
 
       setProcessingMessage(
         '',

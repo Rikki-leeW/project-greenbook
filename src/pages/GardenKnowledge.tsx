@@ -2800,10 +2800,7 @@ export default function GardenKnowledge({
 
         setEditNoteDate(
             note.noteDate ??
-            note.createdAt.slice(
-                0,
-                10,
-            ),
+            (note.kind === 'observation' ? '' : note.createdAt.slice(0, 10)),
         );
 
         setEditNotePhotoUrls(

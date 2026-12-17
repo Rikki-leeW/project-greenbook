@@ -21,6 +21,7 @@ import AddGrowingPlaceForm from './components/forms/AddGrowingPlaceForm';
 import AddIngredientForm from './components/forms/AddIngredientForm';
 import AddProductForm from './components/forms/AddProductForm';
 import AddHarvestForm from './components/forms/AddHarvestForm';
+import QuickObservationForm from './components/forms/QuickObservationForm';
 
 import PurchaseEditor from './components/purchases/PurchaseEditor';
 
@@ -89,6 +90,7 @@ import type {
   GardenData,
   GardenEvent,
   GardenInvestigation,
+  GardenNote,
   GardenImportSource,
   GardenWeatherReading,
   HistoricalWeatherDay,
@@ -396,6 +398,8 @@ function App() {
       false,
     );
 
+
+  const [isQuickObservationOpen, setIsQuickObservationOpen] = useState(false);
 
   const [sprigJournalNotes, setSprigJournalNotes] = useState<string>();
 
@@ -9041,11 +9045,26 @@ if (
         }}
 
         onRecordHarvest={() => handleOpenNewHarvest()}
+        onQuickObservation={() => setIsQuickObservationOpen(true)}
 
         onNavigate={
           handleNavigate
         }
       />
+
+      {isQuickObservationOpen && (
+        <QuickObservationForm
+          onClose={() => setIsQuickObservationOpen(false)}
+          onSave={async (note: GardenNote) => {
+            const next = { ...gardenData, gardenNotes:[...(gardenData.gardenNotes ?? []), note] };
+            if (!await saveGardenData(next)) return false;
+            setGardenData(next);
+            setIsQuickObservationOpen(false);
+            handleOpenKnowledgeRecord('garden-note', note.id);
+            return true;
+          }}
+        />
+      )}
 
       {isAddHarvestOpen && (
         <AddHarvestForm
