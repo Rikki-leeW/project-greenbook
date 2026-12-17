@@ -634,7 +634,7 @@ export default function GrowingPlaceDetail({
         </div>
         <GrowingPlaceLayout ref={layoutRef} key={growingPlace.id} place={growingPlace} plants={plantsHere} onSave={onSaveLayout} onOpenPlant={onOpenPlant} />
         {compostSection}
-        <GrowingPlaceHistory key={growingPlace.id} entries={placeHistory} onOpen={onOpenPlaceHistoryRecord} />
+        <GrowingPlaceHistory key={'history:' + growingPlace.id} entries={placeHistory} onOpen={onOpenPlaceHistoryRecord} />
         <WeatherRangeView label="View weather assigned to this Growing Place" readings={weatherReadings}
           start={shiftWeatherDate(localWeatherDate(), -30)} end={localWeatherDate()}
           places={[growingPlace]} onOpen={onOpenWeatherReading} />

@@ -1,5 +1,6 @@
 import type { GardenData, GardenEvent, GrowingPlace } from '../types'
 import { isCalendarDate } from './recordDate'
+import { harvestBelongsToPlace } from './placePlantingEvidence'
 
 export type PlaceHistoryTarget = { kind: 'journal' | 'note' | 'plant' | 'harvest' | 'compost'; id: string }
 type HistoryKind = 'Physical move' | 'Journal' | 'Place change' | 'Observation' | 'Garden note' | 'Plant Story' | 'Harvest' | 'Compost'
@@ -50,7 +51,7 @@ export function buildGrowingPlaceHistory(garden: GardenData, place: GrowingPlace
     })
   }
   for (const harvest of garden.harvests ?? []) {
-    if (harvest.growingPlaceId !== placeId) continue
+    if (!harvestBelongsToPlace(harvest, placeId, plants)) continue
     const plantNames = [...new Set((harvest.plantStoryIds ?? []).map(nameFor).filter(Boolean))].join(', ')
     const amount = harvest.measurementAmount === undefined ? undefined : [
       harvest.measurementAmount, harvest.customMeasurementUnitLabel || harvest.measurementUnit?.replaceAll('-', ' '),
