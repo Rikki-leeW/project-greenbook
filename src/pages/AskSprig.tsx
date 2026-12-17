@@ -21,6 +21,7 @@ import {
 } from '../utils/sprigInsights'
 
 interface AskSprigProps {
+  initialHelpQuestion?: string
   onSaveToJournal: (notes: string) => void
   gardenData: GardenData
   onNavigate: (page: AppPage) => void
@@ -155,10 +156,10 @@ function runAction(action: SprigInsightAction, props: AskSprigProps) {
 }
 
 export default function AskSprig(props: AskSprigProps) {
-  const [mode, setMode] = useState<'records' | 'guidance'>(() => readSprigTrialLink() ? 'guidance' : 'records')
+  const [mode, setMode] = useState<'records' | 'guidance'>(() => props.initialHelpQuestion || readSprigTrialLink() ? 'guidance' : 'records')
   const [question, setQuestion] = useState('')
   const [askedQuestion, setAskedQuestion] = useState('')
-  const [helpQuestion, setHelpQuestion] = useState('')
+  const [helpQuestion, setHelpQuestion] = useState(props.initialHelpQuestion ?? '')
   const result = useMemo(() => buildSprigInsights(props.gardenData), [props.gardenData])
   const answers = useMemo(
     () => chooseAnswer(askedQuestion, result.insights, props.gardenData),

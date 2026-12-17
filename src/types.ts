@@ -107,7 +107,8 @@ export type SunlightLevel =
   | 'part-sun'
   | 'dappled-light'
   | 'mostly-shade'
-  | 'deep-shade';
+  | 'deep-shade'
+  | 'mixed';
 
 export type ShelterLevel =
   | 'very-exposed'
@@ -245,6 +246,12 @@ export interface GrowingSetup {
 
 export interface GrowingPlace {
   id: string;
+  plantingConditions?: {
+    reviewedMoveId?: string;
+    space?: 'compact' | 'roomy' | 'mixed';
+    drainage?: 'free-draining' | 'stays-wet';
+    water?: 'regular' | 'limited';
+  };
   mapPosition?: { x: number; y: number };
   mapFootprint?: MapFootprint;
   layoutMarkers?: { id: string; label: string; kind: 'plant' | 'orchard' | 'forage' | 'trellis' | 'building' | 'round' | 'text'; plantId?: string; x: number; y: number; size?: number; color?: string; seedBatch?: boolean; footprint?: MapFootprint; rowId?: string; spread?: { x: number; y: number }[] }[];
@@ -1348,6 +1355,7 @@ export interface GardenWeatherReading {
 
 export interface GardenWeatherLocation {
   label: string;
+  countryCode?: string;
   latitude: number;
   longitude: number;
   autoLoad?: boolean;

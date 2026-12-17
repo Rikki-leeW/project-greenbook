@@ -28,6 +28,7 @@ interface GrowingPlaceDetailProps {
   onSaveLayout: (place: GrowingPlace, newStories?: PlantStory[]) => void
   weatherReadings: GardenWeatherReading[]
   onOpenWeatherReading: (id: string) => void
+  onPlantingAdvice: (id: string, following?: boolean) => void
   growingPlace:
     GrowingPlace
 
@@ -316,6 +317,7 @@ export default function GrowingPlaceDetail({
   growingPlace,
   weatherReadings,
   onOpenWeatherReading,
+  onPlantingAdvice,
   plants,
   events,
   growingSetups,
@@ -608,6 +610,10 @@ export default function GrowingPlaceDetail({
     >
 
 
+        <div className="field-actions">
+          <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id)}>What can I plant here?</button>
+          <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, true)}>Plan what goes here next</button>
+        </div>
         <GrowingPlaceLayout key={growingPlace.id} place={growingPlace} plants={plantsHere} onSave={onSaveLayout} onOpenPlant={onOpenPlant} />
         {compostSection}
         <PlaceMoveHistory place={growingPlace} />

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { GrowingPlace, LayoutBoundary as Boundary, PlantStory } from '../../types'
 import LayoutBoundary from './LayoutBoundary'
-import { FieldIllustration, plantIllustrationTile } from './SowingGuide'
+import { FieldIllustration } from './SowingGuide'
+import { plantIllustrationTile } from './fieldGuideUtils'
 import MapFootprintControls, { areaFromCorners, defaultFootprint, footprintStyle } from './MapFootprintControls'
 import './field-guide.css'
 

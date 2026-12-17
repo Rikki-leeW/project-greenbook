@@ -50,6 +50,7 @@ import Calendar from './pages/Calendar';
 import GlobalSearch from './pages/GlobalSearch';
 import GardenKnowledge from './pages/GardenKnowledge';
 import GardenTrials from './pages/GardenTrials';
+import type { PlantingTrialDraft } from './components/knowledge/PlantingCompanions';
 import GardenGallery from './pages/GardenGallery';
 import AskSprig from './pages/AskSprig';
 import SprigSmart from './pages/SprigSmart';
@@ -236,7 +237,6 @@ function App() {
     >(
       null,
     );
-
   const gardenSync = useGardenSync(gardenData, isGardenDatabaseReady && !gardenDatabaseError, setGardenData);
 
   const [automaticWeatherError, setAutomaticWeatherError] = useState(false);
@@ -605,6 +605,8 @@ function App() {
   const [investigationNoteId, setInvestigationNoteId] = useState<string | null>(null);
   const [trialInvestigationId, setTrialInvestigationId] = useState<string | null>(null);
   const [trialObservationId, setTrialObservationId] = useState<string>();
+  const [plantingTrialDraft, setPlantingTrialDraft] = useState<PlantingTrialDraft>();
+  const [plantingHelpQuestion, setPlantingHelpQuestion] = useState('');
 
   const [
     selectedPurchase,
@@ -1656,6 +1658,13 @@ function App() {
     setCompostBatchId(null);
   }
 
+  function openPlantingAdvice(placeId: string, following = false) {
+    const parameters = new URLSearchParams({ place: placeId });
+    if (following) parameters.set('next', 'yes');
+    window.location.hash = 'sprig-when-to-sow?' + parameters.toString();
+    handleNavigate('calendar');
+  }
+
   function handleNavigate(
     page:
       AppPage,
@@ -1666,6 +1675,8 @@ function App() {
         null
       >,
   ) {
+    if (page !== 'ask-sprig' || activePage !== 'ask-sprig') setPlantingHelpQuestion('');
+    if (page !== 'garden-trials' || activePage !== 'garden-trials') setPlantingTrialDraft(undefined);
     const hasOpenRecord =
       Boolean(
         (activePage === 'compost' && compostBatchId) ||
@@ -6528,6 +6539,7 @@ function App() {
     return (
       <>
         <GrowingPlaceDetail
+          onPlantingAdvice={openPlantingAdvice}
           compostSection={compostApplications({ bedId: selectedGrowingPlace.id })}
           onSaveLayout={handleUpdateGrowingPlace}
           weatherReadings={(gardenData.weatherReadings ?? []).filter(reading => reading.growingPlaceId === selectedGrowingPlace.id)}
@@ -7472,6 +7484,7 @@ if (
     return (
       <>
         <GardenPlaces
+          onPlantingAdvice={openPlantingAdvice}
           onUpdatePlace={handleUpdateGrowingPlace}
           gardenPlaces={
             gardenData.growingPlaces
@@ -7941,9 +7954,11 @@ if (
 
         initialInvestigation={(gardenData.gardenInvestigations ?? []).find(item => item.id === trialInvestigationId)}
         initialObservation={(gardenData.gardenNotes ?? []).find(note => note.id === trialObservationId)}
+        initialPlantingTrial={plantingTrialDraft}
         onInvestigationDraftClose={() => {
           setTrialInvestigationId(null);
           setTrialObservationId(undefined);
+          setPlantingTrialDraft(undefined);
         }}
 
         journeyBackLabel={
@@ -8223,6 +8238,26 @@ if (
     return (
       <>
         <Calendar
+          onSavePlace={async place => {
+            const updatedGarden = {
+              ...gardenData,
+              growingPlaces: gardenData.growingPlaces.map(saved => saved.id === place.id ? place : saved),
+            };
+            if (!await saveGardenData(updatedGarden)) return false;
+            setGardenData(current => ({
+              ...current,
+              growingPlaces: current.growingPlaces.map(saved => saved.id === place.id ? place : saved),
+            }));
+            return true;
+          }}
+          onPlantingTrial={draft => {
+            handleNavigate('garden-trials');
+            setPlantingTrialDraft(draft);
+          }}
+          onExplorePlanting={question => {
+            handleNavigate('ask-sprig');
+            setPlantingHelpQuestion(question);
+          }}
           onOpenCompostBatch={openCompostBatch}
           onAddPlans={handleAddGardenPlans}
           onOpenWeatherReading={handleOpenWeatherReading}
@@ -8654,6 +8689,7 @@ if (
   ) {
     return (
       <AskSprig
+        initialHelpQuestion={plantingHelpQuestion}
         onSaveToJournal={notes => {
           handleNavigate('journal');
           setSprigJournalNotes(notes);

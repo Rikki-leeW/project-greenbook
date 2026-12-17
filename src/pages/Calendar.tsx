@@ -1,4 +1,5 @@
 import SowingGuide from '../components/knowledge/SowingGuide'
+import type { PlantingTrialDraft } from '../components/knowledge/PlantingCompanions'
 import GardenWeek from '../components/knowledge/GardenWeek'
 import {
   useEffect,
@@ -25,6 +26,7 @@ import FormTemplate from '../components/templates/FormTemplate'
     GardenPlanStatus,
     GardenPlanTimingReference,
     HarvestRecord,
+    GrowingPlace,
     PlantStory,
     PurchaseRecord,
   } from '../types'
@@ -57,6 +59,9 @@ import FormTemplate from '../components/templates/FormTemplate'
   interface CalendarProps {
     onOpenCompostBatch?: (id: string) => void
     onAddPlans: (plans: GardenPlan[]) => void
+    onSavePlace: (place: GrowingPlace) => Promise<boolean>
+    onPlantingTrial: (draft: PlantingTrialDraft) => void
+    onExplorePlanting: (question: string) => void
     gardenData: GardenData
     onOpenWeatherReading: (id: string) => void
     onSaveWeatherReadings: (readings: GardenWeatherReading[]) => void
@@ -854,6 +859,9 @@ import FormTemplate from '../components/templates/FormTemplate'
   function Calendar({
     gardenData,
     onAddPlans,
+    onSavePlace,
+    onPlantingTrial,
+    onExplorePlanting,
     onOpenWeatherReading,
     onSaveWeatherReadings,
     initialDate,
@@ -879,7 +887,8 @@ import FormTemplate from '../components/templates/FormTemplate'
       window.location.hash === '#sprig-weekly-spread' ? 'week' :
         window.location.hash.startsWith('#sprig-when-to-sow') ? 'sow' : 'calendar',
     )
-    const [guideQuery, setGuideQuery] = useState(() => new URLSearchParams(window.location.hash.split('?')[1]).get('plant') ?? '')
+    const [guideRequest, setGuideRequest] = useState(() => window.location.hash.split('?')[1] ?? '')
+    const guideParams = new URLSearchParams(guideRequest)
     useEffect(() => {
       const openGuide = () => {
         const hash = window.location.hash
@@ -894,7 +903,7 @@ import FormTemplate from '../components/templates/FormTemplate'
         if (hash === '#sprig-calendar-home') {
           setFieldView('calendar')
         } else if (hash.startsWith('#sprig-when-to-sow')) {
-          setGuideQuery(new URLSearchParams(hash.split('?')[1]).get('plant') ?? '')
+          setGuideRequest(hash.split('?')[1] ?? '')
           setFieldView('sow')
         } else return
         window.history.replaceState(null, '', window.location.pathname + window.location.search)
@@ -3939,7 +3948,13 @@ import FormTemplate from '../components/templates/FormTemplate'
             })
           }}>Calculator</button>
         </div>
-        {fieldView === 'sow' && <SowingGuide key={guideQuery} initialQuery={guideQuery} garden={gardenData} onSavePlans={onAddPlans} onOpenPlant={onOpenPlant} />}
+        {fieldView === 'sow' && <SowingGuide key={guideRequest} initialQuery={guideParams.get('plant') ?? ''}
+          initialPlaceId={guideParams.get('place') ?? ''} initialStoryId={guideParams.get('story') ?? ''}
+          initialFollowing={guideParams.get('next') === 'yes'}
+          garden={gardenData} forecast={outlook.forecast}
+          onCheckForecast={outlook.available ? outlook.request : undefined}
+          forecastStatus={outlook.loading ? 'Checking…' : outlook.failed ? 'Forecast unavailable.' : undefined}
+          onSavePlans={onAddPlans} onSavePlace={onSavePlace} onOpenPlant={onOpenPlant} onPlantingTrial={onPlantingTrial} onExplore={onExplorePlanting} />}
         {fieldView === 'week' && <GardenWeek day={selectedDate} garden={gardenData} items={calendarItems} onSelectDay={showCalendarDate}
           onOpenPlan={openExistingPlan} onOpenEvent={onOpenJournalEntry} onOpenHarvest={onOpenHarvest}
           onOpenPlant={onOpenPlant} onOpenPurchase={onOpenPurchase} />}

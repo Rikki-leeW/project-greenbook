@@ -1685,7 +1685,9 @@ export default function PlantDetail({
                 navigationAriaLabel="Plant Story navigation"
             >
                     <button type="button" className="field-button" onClick={() => {
-                        window.location.hash = `sprig-when-to-sow?plant=${encodeURIComponent(plant.plantName)}`;
+                        const parameters = new URLSearchParams({ plant: plant.plantName, story: plant.id });
+                        if (plant.currentGrowingPlaceId) parameters.set('place', plant.currentGrowingPlaceId);
+                        window.location.hash = 'sprig-when-to-sow?' + parameters.toString();
                         onNavigate('calendar');
                     }}>Find in When to Sow</button>
                     <WeatherRangeView label="View weather for this Plant Story"

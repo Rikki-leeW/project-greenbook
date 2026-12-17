@@ -1,0 +1,84 @@
+import type { GrowingPlace } from '../../types'
+import PlaceConditions from './PlaceConditions'
+import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
+import {
+  growingSources, plantingCategory, plantingCompanion, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
+} from '../../utils/placePlanting'
+
+export type PlantingChoice = NonNullable<ReturnType<typeof recommendPlanting>>
+
+export default function PlacePlantingAdvice({
+  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, canShowMore, offset, forecast, following, onFollow, onExplore,
+}: {
+  spot: PlantingPlace
+  choices: PlantingChoice[]
+  answers: PlaceAnswers
+  onAnswers: (answers: PlaceAnswers) => void
+  onSavePlace: (place: GrowingPlace) => Promise<boolean>
+  onPlan: (choice: PlantingChoice) => void
+  onChoose: (choice: PlantingChoice) => void
+  onMore: () => void
+  canShowMore: boolean
+  offset: number
+  forecast?: LocalWeatherForecast | null
+  following: boolean
+  onFollow: () => void
+  onExplore: () => void
+}) {
+  const companion = choices[0] && plantingCompanion(spot.occupied[0]?.plantName ?? choices[0].entry.name, spot)
+  const forecastDays = forecast?.days ?? []
+  const cold = forecastDays.some(day => day.min !== undefined && day.min <= 2)
+  const heat = forecastDays.some(day => day.max !== undefined && day.max >= 35)
+  return <section className="field-crop" aria-label="Place planting advice">
+    <h3 id="place-planting-title" tabIndex={-1}>{following ? `What could go in ${spot.place.name} next?` : `What can I plant in ${spot.place.name}?`}</h3>
+    {following && <p>Plan for after the current planting has finished and the space is free. Choose the month you expect to have room.</p>}
+    {spot.large && <p>Use the shortlist for a patch or row with matching conditions. Sun, drainage and shelter can vary across this place.</p>}
+    <button type="button" className="field-button" onClick={onFollow}>
+      {following ? 'See what can grow here now' : 'Plan what goes here next'}
+    </button>
+    <PlaceConditions key={spot.place.id} spot={spot} answers={answers} onAnswers={onAnswers} onSave={onSavePlace} />
+    <p><strong>Recorded here:</strong> {[
+      spot.place.sunlight && spot.place.sunlight.replaceAll('-', ' '), spot.place.aspect && `${spot.place.aspect.replaceAll('-', ' ')} aspect`,
+      spot.place.shelter && spot.place.shelter !== 'not-sure' && spot.place.shelter.replaceAll('-', ' '),
+      spot.setup?.name, spot.place.plantingConditions?.drainage?.replaceAll('-', ' '), spot.water && `${spot.water} water access`,
+    ].filter(Boolean).join(' · ') || 'No growing conditions saved yet.'}</p>
+    <p>{spot.occupied.length ? `Plants recorded as growing here: ${spot.occupied.map(story => story.displayName || story.plantName).join(', ')}.` :
+      'There are no current plants recorded here. Check what’s actually in the space.'}</p>
+    {spot.previous.length > 0 && <p><strong>Garden history:</strong> {spot.previous.slice(0, 4).map(story => story.displayName || story.plantName).join(', ')} previously recorded at this place.</p>}
+    {forecastDays.length > 0 && <p><strong>Regional forecast:</strong> {cold ? 'A cold night is possible. Delay planting out frost-sensitive seedlings or provide suitable protection. ' : ''}
+      {heat ? 'Hot days are possible. Check water and shade and consider delaying transplanting. ' : ''}
+      {!cold && !heat ? 'Check the forecast again before planting out. ' : ''}Conditions in this spot may differ.</p>}
+    <h4>{offset ? 'More options' : 'Sprig’s shortlist'}</h4>
+    {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
+      'No strong match with these choices. Try another plant type, or check an area with different conditions.'}</p>}
+    {choices.map(choice => <article key={choice.entry.name} className="field-history">
+      <h4>{choice.entry.name} <small>· {plantingCategory(choice.entry)}</small></h4>
+      <p>{choice.reasons[0] || 'A possibility if this spot meets the growing needs below.'} {choice.timing}</p>
+      {choice.recordedHarvest && <p><strong>Garden history:</strong> A harvest of this crop was recorded at this place.</p>}
+      {choice.checks[0] && <p>{choice.checks[0]}</p>}
+      {(choice.checks.length > 1 || choice.reasons.length > 1) && <details>
+        <summary>More about this spot</summary>
+        <p>{[...choice.reasons.slice(1), ...choice.checks.slice(1)].join(' ')}</p>
+      </details>}
+      {choice.source && <a href={choice.source} target="_blank" rel="noreferrer">{choice.entry.name} growing guidance</a>}
+      <div className="field-actions">
+        <button className="field-button" type="button" onClick={() => onChoose(choice)}>See {choice.entry.name} guide</button>
+        <button className="field-button" type="button" onClick={() => onPlan(choice)}>
+          {choice.window.length && !choice.inWindow ? 'Plan for later' : `Plan: ${choice.action}`}
+        </button>
+      </div>
+    </article>)}
+    {companion && <p><strong>One pairing or spacing check:</strong> {companion.text}</p>}
+    <div className="field-actions">
+      {(canShowMore || offset > 0) && <button type="button" className="field-button" onClick={onMore}>{canShowMore ? 'Show alternatives' : 'Back to first choices'}</button>}
+      <button type="button" className="field-button" onClick={onExplore}>Explore with Ask Sprig</button>
+    </div>
+    <details><summary>Sources and assumptions</summary>
+      <p>Sprig ranks plants with published growing guidance. Missing details stay uncertain. A map marker or a harvest record doesn’t establish current conditions or available space.</p>
+      {spot.place.notes && <p><strong>Your place notes:</strong> {spot.place.notes}</p>}
+      <ul><li><a href={growingSources.containers} target="_blank" rel="noreferrer">RHS container growing</a></li>
+        <li><a href={growingSources.spacing} target="_blank" rel="noreferrer">RHS siting and spacing</a></li>
+        <li><a href={growingSources.native} target="_blank" rel="noreferrer">Native daisy growing conditions</a></li></ul>
+    </details>
+  </section>
+}

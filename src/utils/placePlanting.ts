@@ -1,0 +1,194 @@
+import type { GardenData, GardenWeatherLocation, GrowingPlace } from '../types'
+import { windowMonths } from '../data/sowingWindows'
+
+export const growingSources = {
+  containers: 'https://www.rhs.org.uk/vegetables/containers',
+  spacing: 'https://www.rhs.org.uk/advice/beginners-guide/vegetable-basics/seed-sowing-techniques/planning-a-vegetable-garden',
+  companion: 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/companion-planting-in-home-gardens',
+  prevention: 'https://hort.extension.wisc.edu/articles/floating-row-cover/',
+  pest: 'https://extension.wsu.edu/pnw-gardeners-handbook/chapter-21-plant-health-care-and-integrated-pest-management/',
+  native: 'https://www.yarraranges.vic.gov.au/PlantDirectory/Herbs-Groundcovers/Brachyscome-multifida',
+  apples: 'https://www.rhs.org.uk/fruit/apples/grow-your-own',
+  pears: 'https://www.rhs.org.uk/fruit/pears/grow-your-own',
+  impatiens: 'https://www.rhs.org.uk/plants/impatiens/growing-guide',
+}
+
+export function supportedSowingRegion(location?: GardenWeatherLocation) {
+  if (!location) return true
+  if (location.countryCode) return location.countryCode === 'AU'
+  // Garden Weather formerly saved Australian search results without a country.
+  // Treat an unrecognised older location as unknown and suppress dated advice.
+  return /,\s*(?:Queensland|New South Wales|Victoria|Tasmania|South Australia|Western Australia|Northern Territory|Australian Capital Territory|Australia|QLD|NSW|VIC|TAS|SA|WA|NT|ACT)$/i.test(location.label)
+}
+
+export const plantKey = (name: string) => name.trim().toLowerCase().replace(/[-’']/g, ' ').replace(/\s+/g, ' ')
+
+type Method = 'direct' | 'trays' | 'nursery' | 'plant'
+type Profile = {
+  method: Method
+  light: 'sun' | 'part' | 'shade'
+  space: 'compact' | 'large' | 'spreads'
+  water: 'regular' | 'lower'
+  family?: string
+  needsShelter?: boolean
+  tree?: boolean
+  category?: string
+}
+const profiles: Record<string, Profile> = {
+  tomato: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'nightshade', needsShelter: true },
+  capsicum: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'nightshade', needsShelter: true },
+  potato: { method: 'plant', light: 'sun', space: 'large', water: 'regular', family: 'nightshade' },
+  cucumber: { method: 'direct', light: 'sun', space: 'large', water: 'regular', family: 'cucurbit', needsShelter: true },
+  pumpkin: { method: 'direct', light: 'sun', space: 'spreads', water: 'regular', family: 'cucurbit' },
+  zucchini: { method: 'direct', light: 'sun', space: 'spreads', water: 'regular', family: 'cucurbit' },
+  lettuce: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  spinach: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  parsley: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  basil: { method: 'trays', light: 'sun', space: 'compact', water: 'regular', needsShelter: true },
+  radish: { method: 'direct', light: 'part', space: 'compact', water: 'regular', family: 'brassica' },
+  carrot: { method: 'direct', light: 'sun', space: 'compact', water: 'regular' },
+  broccoli: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'brassica' },
+  cauliflower: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'brassica' },
+  cabbage: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'brassica' },
+  peas: { method: 'direct', light: 'sun', space: 'compact', water: 'regular', family: 'legume', needsShelter: true },
+  'bush beans': { method: 'direct', light: 'sun', space: 'compact', water: 'regular', family: 'legume' },
+  strawberry: { method: 'plant', light: 'sun', space: 'compact', water: 'regular', category: 'Perennials' },
+  rosemary: { method: 'nursery', light: 'sun', space: 'large', water: 'lower', category: 'Perennials' },
+  calendula: { method: 'direct', light: 'sun', space: 'compact', water: 'regular', category: 'Flowers' },
+  alyssum: { method: 'direct', light: 'part', space: 'compact', water: 'regular', category: 'Flowers' },
+  lavender: { method: 'nursery', light: 'sun', space: 'large', water: 'lower', category: 'Ornamentals' },
+  impatiens: { method: 'nursery', light: 'shade', space: 'compact', water: 'regular', category: 'Ornamentals' },
+  brachyscome: { method: 'nursery', light: 'part', space: 'compact', water: 'regular', category: 'Australian natives' },
+  apple: { method: 'nursery', light: 'sun', space: 'large', water: 'regular', tree: true, category: 'Perennials' },
+  pear: { method: 'nursery', light: 'sun', space: 'large', water: 'regular', tree: true, needsShelter: true, category: 'Perennials' },
+}
+
+export type PlantingEntry = { name: string; category: string; aliases: readonly string[]; windows?: readonly string[] }
+const plantProfile = (entry: PlantingEntry) =>
+  [entry.name, ...entry.aliases].map(name => profiles[plantKey(name)]).find(Boolean)
+export const plantingCategory = (entry: PlantingEntry) => plantProfile(entry)?.category ?? entry.category
+export type GuideSun = GrowingPlace['sunlight']
+export type PlaceAnswers = {
+  sunlight?: GuideSun
+  room?: 'available' | 'occupied'
+  space?: NonNullable<GrowingPlace['plantingConditions']>['space']
+  drainage?: NonNullable<GrowingPlace['plantingConditions']>['drainage']
+  shelter?: GrowingPlace['shelter']
+}
+export type PlantingPlace = ReturnType<typeof describePlantingPlace>
+
+const containerKinds = new Set(['pot', 'grow-bag', 'planter-box', 'windowsill'])
+const largeKinds = new Set(['garden-area', 'orchard', 'food-forest', 'grass-area'])
+const sunLevels: Partial<Record<NonNullable<GuideSun>, number>> = {
+  'full-sun': 3, 'mostly-sun': 3, 'part-sun': 2, 'dappled-light': 2, 'mostly-shade': 1, 'deep-shade': 0,
+}
+const plantIsAt = (plant: GardenData['plantStories'][number], place: GrowingPlace) =>
+  plant.currentGrowingPlaceId === place.id || (!plant.currentGrowingPlaceId && plant.currentGrowingSpaceId === place.id)
+
+export function describePlantingPlace(place: GrowingPlace, garden: GardenData, answers: PlaceAnswers = {}) {
+  const container = containerKinds.has(place.kind)
+  const large = largeKinds.has(place.kind) || /orchard|paddock|\brow\b|block/i.test(place.customKindLabel ?? '')
+  const current = garden.plantStories.filter(story => plantIsAt(story, place))
+  const occupied = current.filter(story => ['growing', 'harvesting'].includes(story.status) && story.currentQuantity !== 0)
+  const previous = garden.plantStories.filter(story => (
+    (plantIsAt(story, place) && !occupied.includes(story) && ['finished', 'failed'].includes(story.status)) ||
+    story.previousGrowingPlaceIds?.includes(place.id)
+  ))
+  const setup = garden.growingSetups?.find(item => item.id === place.growingSetupId)
+  const sunlight = answers.sunlight ?? place.sunlight
+  const space = answers.space ?? place.plantingConditions?.space
+  const question = !sunlight ? 'sunlight' : occupied.length && !answers.room ? 'room' : container && !space ? 'space' : undefined
+  const localHarvests = (garden.harvests ?? []).filter(harvest => harvest.growingPlaceId === place.id)
+  const harvestNames = new Set(localHarvests.flatMap(harvest => [
+    harvest.cropDescription,
+    ...garden.plantStories.filter(story => harvest.plantStoryIds.includes(story.id)).map(story => story.plantName),
+  ]).filter((name): name is string => Boolean(name)).map(plantKey))
+  return { place, container, large, occupied, previous, setup, sunlight, space, question, room: answers.room, harvestNames,
+    drainage: answers.drainage ?? place.plantingConditions?.drainage,
+    shelter: answers.shelter ?? place.shelter, water: place.plantingConditions?.water }
+}
+
+export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zoneIndex: number, month: string, following = false) {
+  const profile = plantProfile(entry)
+  if (!profile) return undefined
+  const reasons: string[] = []
+  const checks: string[] = []
+  let score = 0
+  let unsuitable = false
+  const reject = (reason: string) => { unsuitable = true; checks.push(reason); score -= 20 }
+  const light = spot.sunlight && sunLevels[spot.sunlight]
+  if (light === undefined) checks.push(spot.sunlight === 'mixed' ? 'Choose a patch with the right light and check it through the day.' : 'Check direct light before planting.')
+  else if (light === 0 || (profile.light === 'sun' && light < 3) || (profile.light === 'part' && light < 2) || (profile.light === 'shade' && light === 3)) {
+    if (spot.large) { checks.push('Only use a part of this place with suitable light.'); score -= 7 }
+    else reject('The recorded light is a poor match.')
+  } else {
+    score += (profile.light === 'part' && light === 2) || (profile.light === 'shade' && light === 1) ? 8 : 5
+    reasons.push(`The recorded ${spot.sunlight?.replaceAll('-', ' ')} suits it.`)
+  }
+  if (spot.space === 'compact' && profile.space !== 'compact') reject('It needs more mature root or canopy space.')
+  else if (spot.container && profile.space === 'spreads') reject('A spreading plant needs ground space beyond this container.')
+  else if (spot.container && profile.space === 'compact') { score += 5; reasons.push('A compact planting can suit a container.') }
+  else if (spot.container && !spot.space) { score -= 4; checks.push('Confirm that the container is wide and deep enough at maturity.') }
+  if (spot.container && plantKey(entry.name) === 'carrot') checks.push('Choose a deep pot with loose mix, or a short-rooted variety.')
+  if (profile.tree) {
+    if (spot.place.kind === 'orchard') score += 8
+    else if (!spot.large) score -= 5
+    checks.push('Check the cultivar’s winter chill, mature rootstock size and need for a compatible polliniser.')
+    if (spot.container) checks.push('Use a dwarfing rootstock and confirm the pot size with the nursery.')
+  }
+  if (spot.drainage === 'stays-wet') reject('Improve drainage or choose another position before planting.')
+  else if (spot.drainage === 'free-draining') { reasons.push('The saved drainage suits it.'); score += 2 }
+  else if (spot.container) checks.push('Check the container has drainage holes.')
+  if (spot.water === 'limited' && profile.water === 'regular') { score -= 5; checks.push('It needs regular water, especially while establishing.') }
+  else if (spot.water === 'limited' && profile.water === 'lower') { score += 5; reasons.push('Lower water needs once established suit this spot.') }
+  if (profile.water === 'regular' && spot.place.aspect?.includes('west')) checks.push('At a west-facing spot, check afternoon heat and how quickly the soil dries.')
+  if (spot.shelter === 'very-exposed' && profile.needsShelter) { score -= 5; checks.push('Choose shelter or provide support in this exposed position.') }
+  if (spot.setup?.groundType === 'seed-raising-mix' && profile.method !== 'trays') checks.push('Seed-raising mix is for establishment. Check the final growing setup.')
+  if (spot.setup?.growingSystemType === 'hydroponic' || spot.setup?.growingSystemType === 'aquaponic') checks.push('Check the crop with your system-specific guidance before planting.')
+  if (spot.large) checks.push('Apply this to a suitable patch or row with enough room and water.')
+  if (spot.occupied.length && spot.room !== 'available' && !following) checks.push('Plants are recorded here. Check that there is room before planting.')
+  if (spot.room === 'occupied' && !following) reject('Wait until there is room or start elsewhere.')
+  const window = windowMonths(entry.windows?.[zoneIndex] ?? '')
+  const inWindow = window.includes(month)
+  // A seed chart cannot establish a nursery transplant window.
+  if (profile.method !== 'nursery') score += inWindow ? 5 : window.length ? -5 : 0
+  const action = profile.method === 'direct' ? 'Sow directly' : profile.method === 'trays' ? 'Start in trays' :
+    profile.method === 'nursery' ? 'Plant a nursery plant' : 'Plant in place'
+  const timing = profile.method === 'nursery' ? 'Check the nursery label and local conditions for planting out.' :
+    !window.length ? 'Local dates are unavailable. Check local guidance or the seed packet.' :
+    inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`
+  const recordedHarvest = [entry.name, ...entry.aliases].some(name => spot.harvestNames.has(plantKey(name)))
+  if (recordedHarvest) score += 2
+  const source = plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
+    plantKey(entry.name) === 'impatiens' ? growingSources.impatiens : undefined
+  return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, recordedHarvest, source }
+}
+
+export function growingFamily(name: string) {
+  return profiles[plantKey(name)]?.family
+}
+
+export function plantingCompanion(name: string, spot?: PlantingPlace) {
+  const plant = plantKey(name)
+  const cramped = spot?.space === 'compact' || (spot?.container && spot.space !== 'roomy') || spot?.room === 'occupied'
+  const roomy = spot && !cramped && (spot.space === 'roomy' || spot.room === 'available')
+  if (plant === 'tomato' || plant === 'basil') return {
+    title: 'Tomato with basil', evidence: 'Context-dependent',
+    text: cramped ? 'Put basil in a separate pot nearby. Both want sun and regular water, and a mature tomato can crowd basil’s roots and shade it.' :
+      roomy && !spot.container ? 'Try basil at the sunny bed edge. Give both plants their mature spacing and leave airflow around the tomato.' :
+        'Use a separate pot unless you have verified room for both plants at mature size. Give both sun and regular water.',
+    extra: 'Shared growing conditions make this a practical pairing. A yield or pest benefit depends on conditions and is worth testing.',
+  }
+  if (growingFamily(plant) === 'brassica') return {
+    title: 'Alyssum near brassicas', evidence: 'Context-dependent',
+    text: cramped ? 'Try alyssum in a separate pot near the brassica. Keep the crop’s root space, light and airflow clear.' :
+      'Try alyssum along a sunny edge or between roomy rows, with space around the mature crop. Its flowers can feed some beneficial insects.',
+    extra: 'Flowering companions are habitat. Inspect the crop and use a suitable barrier where pest prevention is the goal.',
+  }
+  return {
+    title: 'Compare mature size and growing needs', evidence: 'Well-supported growing practice',
+    text: cramped ? 'Keep a second plant in its own pot unless both will fit at mature size with room for roots and airflow.' :
+      'Use the edge, a separate pot, or another row if the two plants need different light, soil, water or feeding.',
+    extra: 'Check the mature spread for both varieties. Tall plants can shade low neighbours, and dense growth restricts airflow.',
+  }
+}

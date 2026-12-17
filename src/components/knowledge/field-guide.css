@@ -55,6 +55,13 @@
   font: inherit;
 }
 .field-controls .field-check { display: flex; flex-direction: row; align-items: center; }
+.field-condition-inputs {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.field-condition-inputs .field-controls:empty { display: none; }
 .field-button, .field-index-entry, .field-marker {
   color: #284632;
   font: inherit;

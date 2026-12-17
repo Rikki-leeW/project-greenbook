@@ -97,6 +97,7 @@ interface GrowingPlacesProps {
   onOpenPlace: (
     growingPlaceId: string,
   ) => void;
+  onPlantingAdvice: (id: string) => void;
 
   onOpenSetup: (
     growingSetupId: string,
@@ -842,6 +843,7 @@ export default function GrowingPlaces({
   onAddIngredient,
   onAddProduct,
   onOpenPlace,
+  onPlantingAdvice,
   onOpenSetup,
   onOpenIngredient,
   onOpenProduct,
@@ -2786,7 +2788,7 @@ return (
         <button type="button" className="field-button" aria-pressed={placeView === 'map'} onClick={() => setPlaceView('map')}>Map</button>
       </div>}
       {section === 'places' && placeView === 'map'
-        ? <GrowingPlaceMap places={gardenPlaces} onUpdate={onUpdatePlace} onOpen={onOpenPlace} />
+        ? <GrowingPlaceMap places={gardenPlaces} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
         : <div className="growing-browser-layout">
         <aside className="collection-search-panel growing-browser-tools">
           <div className="collection-search-heading growing-browser-tools-heading">

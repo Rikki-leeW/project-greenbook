@@ -215,6 +215,7 @@ const SUNLIGHT_OPTIONS:
       value: 'deep-shade',
       label: 'Deep Shade',
     },
+    { value: 'mixed', label: 'Varies by patch' },
   ]
 
 
@@ -360,6 +361,9 @@ export default function AddGrowingPlaceForm({
     )
 
 
+  const [plantingConditions, setPlantingConditions] = useState<NonNullable<GrowingPlace['plantingConditions']>>(
+    placeToEdit?.plantingConditions ?? {},
+  )
   const [
     notes,
     setNotes,
@@ -440,6 +444,7 @@ export default function AddGrowingPlaceForm({
       const updatedPlace:
         GrowingPlace = {
           ...placeToEdit,
+          plantingConditions,
 
           name:
             trimmedName,
@@ -491,6 +496,7 @@ export default function AddGrowingPlaceForm({
 
     const newPlace:
       GrowingPlace = {
+        plantingConditions,
         id:
           createGrowingPlaceId(
             trimmedName,
@@ -795,6 +801,27 @@ export default function AddGrowingPlaceForm({
             </label>
 
 
+            <label>Planting space (optional)
+              <select value={plantingConditions.space ?? ''} onChange={event => setPlantingConditions({
+                ...plantingConditions, space: (event.target.value || undefined) as typeof plantingConditions.space,
+              })}>
+                <option value="">Unknown</option><option value="compact">Compact</option><option value="roomy">Roomy</option><option value="mixed">Varies by patch</option>
+              </select>
+            </label>
+            <label>Drainage (optional)
+              <select value={plantingConditions.drainage ?? ''} onChange={event => setPlantingConditions({
+                ...plantingConditions, drainage: (event.target.value || undefined) as typeof plantingConditions.drainage,
+              })}>
+                <option value="">Unknown</option><option value="free-draining">Drains freely</option><option value="stays-wet">Stays wet</option>
+              </select>
+            </label>
+            <label>Water access (optional)
+              <select value={plantingConditions.water ?? ''} onChange={event => setPlantingConditions({
+                ...plantingConditions, water: (event.target.value || undefined) as typeof plantingConditions.water,
+              })}>
+                <option value="">Unknown</option><option value="regular">Regular water available</option><option value="limited">Limited water</option>
+              </select>
+            </label>
             <label>
               Notes about this place
 

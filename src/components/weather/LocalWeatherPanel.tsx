@@ -97,7 +97,7 @@ export default function LocalWeatherPanel({ bomUrl, location, automaticWeatherEr
       {!location && <p>Choose an Open-Meteo location to get local weather. Your saved BOM link is separate.</p>}
       <p>GOM remembers your chosen location. Suburb search sends your search term to Open-Meteo. Forecasts use approximate coordinates.</p>
       <form className="garden-weather-fields" onSubmit={event => { event.preventDefault(); void search() }}>
-        <label>Australian suburb or postcode<input disabled={busy} value={query} maxLength={80}
+        <label>Suburb, town or postcode<input disabled={busy} value={query} maxLength={80}
           onChange={event => setQuery(event.target.value)} /></label>
         <div className="garden-weather-actions">
           <button type="submit" className="secondary-button" disabled={busy || query.trim().length < 2}>Find location</button>

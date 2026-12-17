@@ -33,6 +33,7 @@ export function isWeatherLocation(value: unknown): value is GardenWeatherLocatio
   const lat = numeric(value.latitude)
   const lon = numeric(value.longitude)
   return typeof value.label === 'string' && Boolean(value.label.trim()) &&
+    (value.countryCode === undefined || (typeof value.countryCode === 'string' && /^[A-Z]{2}$/.test(value.countryCode))) &&
     (value.autoLoad === undefined || typeof value.autoLoad === 'boolean') &&
     lat !== undefined && Math.abs(lat) <= 90 && lon !== undefined && Math.abs(lon) <= 180
 }
@@ -58,14 +59,15 @@ async function getJson(url: URL, signal?: AbortSignal): Promise<unknown> {
 export async function findWeatherLocations(query: string): Promise<GardenWeatherLocation[]> {
   const url = new URL('https://geocoding-api.open-meteo.com/v1/search')
   const name = query.trim()
-  if (name.length < 2 || name.length > 80) throw new Error('Enter an Australian suburb or postcode.')
-  url.search = new URLSearchParams({ name, count: '8', countryCode: 'AU', language: 'en' }).toString()
+  if (name.length < 2 || name.length > 80) throw new Error('Enter a suburb, town or postcode.')
+  url.search = new URLSearchParams({ name, count: '8', language: 'en' }).toString()
   const response = await getJson(url)
   if (!record(response) || !Array.isArray(response.results)) return []
   return response.results.flatMap(value => {
     if (!record(value) || typeof value.name !== 'string') return []
-    const label = [value.name, value.admin1].filter((part): part is string => typeof part === 'string').join(', ')
-    const location = { label, latitude: value.latitude, longitude: value.longitude }
+    const label = [...new Set([value.name, value.admin1, value.country].filter((part): part is string => typeof part === 'string'))].join(', ')
+    const location = { label, latitude: value.latitude, longitude: value.longitude,
+      countryCode: typeof value.country_code === 'string' ? value.country_code.toUpperCase() : undefined }
     if (!isWeatherLocation(location)) return []
     return [{ ...location, latitude: Number(location.latitude.toFixed(3)), longitude: Number(location.longitude.toFixed(3)) }]
   })

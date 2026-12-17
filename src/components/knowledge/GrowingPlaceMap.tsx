@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import type { GrowingPlace } from '../../types'
-import { FieldIllustration, localDay } from './SowingGuide'
+import { FieldIllustration } from './SowingGuide'
+import { localDay } from './fieldGuideUtils'
 import MapFootprintControls, { areaFromCorners, footprintStyle } from './MapFootprintControls'
 
 type Position = NonNullable<GrowingPlace['mapPosition']>
@@ -20,9 +21,10 @@ interface Props {
   places: GrowingPlace[]
   onUpdate: (place: GrowingPlace) => void
   onOpen: (id: string) => void
+  onPlantingAdvice: (id: string) => void
 }
 
-export default function GrowingPlaceMap({ places, onUpdate, onOpen }: Props) {
+export default function GrowingPlaceMap({ places, onUpdate, onOpen, onPlantingAdvice }: Props) {
   const [editing, setEditing] = useState(false)
   const [showLabels, setShowLabels] = useState(false)
   const [outlining, setOutlining] = useState(false)
@@ -107,6 +109,7 @@ export default function GrowingPlaceMap({ places, onUpdate, onOpen }: Props) {
       <h4>{selected.name}</h4>
       <div className="field-actions">
         <button type="button" className="field-button" onClick={() => onOpen(selected.id)}>Open Growing Place</button>
+        <button type="button" className="field-button" onClick={() => onPlantingAdvice(selected.id)}>What can I plant here?</button>
         <button type="button" className="field-button" onClick={() => { setMoving(!moving); setLocation(''); setDate(localDay()) }}>Record a real move</button>
       </div>
       {editing && <div className="field-actions" aria-label="Move marker">

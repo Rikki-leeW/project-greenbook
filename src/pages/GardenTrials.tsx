@@ -52,6 +52,7 @@ interface GardenTrialsProps {
     initialTrialId?: string | null;
     initialInvestigation?: GardenInvestigation;
     initialObservation?: import('../types').GardenNote;
+    initialPlantingTrial?: import('../components/knowledge/PlantingCompanions').PlantingTrialDraft;
     onInvestigationDraftClose?: () => void;
     journeyBackLabel?: string | null;
     onJourneyBack?: () => void;
@@ -3093,6 +3094,7 @@ export default function GardenTrials({
         null,
     initialInvestigation,
     initialObservation,
+    initialPlantingTrial,
     onInvestigationDraftClose,
     journeyBackLabel,
     onJourneyBack,
@@ -3107,6 +3109,7 @@ export default function GardenTrials({
 
     const creationDraft = useMemo<TrialDraft>(() => {
         const empty = makeEmptyDraft();
+        if (initialPlantingTrial) return { ...empty, title: initialPlantingTrial.title, question: initialPlantingTrial.question };
         if (!initialInvestigation) return initialObservation ? {
             ...empty,
             title: initialObservation.title ?? '',
@@ -3124,7 +3127,7 @@ export default function GardenTrials({
                 plantStoryIds: [plant.id],
             })),
         };
-    }, [initialInvestigation, initialObservation, gardenData.plantStories]);
+    }, [initialInvestigation, initialObservation, initialPlantingTrial, gardenData.plantStories]);
 
     const [
         selectedTrialId,
@@ -3142,7 +3145,7 @@ export default function GardenTrials({
         setIsCreating,
     ] =
         useState(
-            Boolean(initialInvestigation || initialObservation),
+            Boolean(initialInvestigation || initialObservation || initialPlantingTrial),
         );
 
     const [
@@ -3613,6 +3616,7 @@ export default function GardenTrials({
         if (initialObservation) {
             trial.relationships = [{ targetType: 'garden-note', targetId: initialObservation.id }];
         }
+        if (initialPlantingTrial) trial.relationships = initialPlantingTrial.relationships;
 
         save({
             ...gardenData,

@@ -1,6 +1,6 @@
 import type { GardenData, GardenPlan } from '../../types'
 import type { CalendarItem } from '../../utils/calendarUtils'
-import { shiftDay } from './SowingGuide'
+import { shiftDay } from './fieldGuideUtils'
 
 interface Props {
   day: string
