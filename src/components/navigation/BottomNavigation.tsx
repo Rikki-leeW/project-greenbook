@@ -11,11 +11,13 @@ interface BottomNavigationProps {
   ) => void
 
   onOpenSatchel: () => void
+  onOpenMap: () => void
+  gardenMapActive: boolean
 }
 
 
 interface BottomNavItem {
-  page: AppPage
+  page: AppPage | 'map'
 
   label: string
 
@@ -43,6 +45,8 @@ const bottomItems:
         '📖',
     },
 
+    { page: 'map', label: 'Map', icon: '\u{1F5FA}\uFE0F' },
+
     {
       page:
         'gate',
@@ -58,6 +62,8 @@ export default function BottomNavigation({
   activePage,
   onNavigate,
   onOpenSatchel,
+  onOpenMap,
+  gardenMapActive,
 }: BottomNavigationProps) {
   return (
     <nav
@@ -90,7 +96,7 @@ export default function BottomNavigation({
           'grid',
 
         gridTemplateColumns:
-          'repeat(4, 1fr)',
+          'repeat(5, minmax(0, 1fr))',
 
         gap:
           0,
@@ -116,8 +122,7 @@ export default function BottomNavigation({
           item,
         ) => {
           const isActive =
-            activePage ===
-            item.page
+            item.page === 'map' ? gardenMapActive : activePage === item.page
 
 
           return (
@@ -128,11 +133,7 @@ export default function BottomNavigation({
 
               type="button"
 
-              onClick={() =>
-                onNavigate(
-                  item.page,
-                )
-              }
+              onClick={() => item.page === 'map' ? onOpenMap() : onNavigate(item.page)}
 
               aria-current={
                 isActive

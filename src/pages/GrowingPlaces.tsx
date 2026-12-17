@@ -865,11 +865,13 @@ export default function GrowingPlaces({
 }: GrowingPlacesProps) {
   const [placeView, setPlaceView] = useState<'list' | 'map'>(() => window.location.hash.split('?')[0] === gardenMapHash ? 'map' : 'list');
   const [mapPlaceId, setMapPlaceId] = useState('');
+  const [mapOpenRequest, setMapOpenRequest] = useState(0);
   useEffect(() => {
     function openMap() {
       const [hash, query] = window.location.hash.split('?');
       if (hash !== gardenMapHash) return;
       setMapPlaceId(new URLSearchParams(query).get('place') ?? '');
+      setMapOpenRequest(request => request + 1);
       if (section !== 'places') onSectionChange('places');
       setPlaceView('map');
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -2692,6 +2694,7 @@ function renderResults() {
 
 return (
   <MultiPageTemplate
+    gardenMapActive={section === 'places' && placeView === 'map'}
       activePage="growing-places"
       onNavigate={
       onNavigate
@@ -2804,7 +2807,7 @@ return (
         <button type="button" className="field-button" aria-pressed={placeView === 'map'} onClick={() => setPlaceView('map')}>Map</button>
       </div>}
       {section === 'places' && placeView === 'map'
-        ? <GrowingPlaceMap key={mapPlaceId} initialPlaceId={mapPlaceId} places={gardenPlaces} plants={mapPlants} plans={mapPlans} mapFeatures={gardenMapFeatures} onSaveFeatures={onSaveMapFeatures} onCreatePlace={onCreateMapPlace} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
+        ? <GrowingPlaceMap key={mapPlaceId + ':' + mapOpenRequest} initialPlaceId={mapPlaceId} places={gardenPlaces} plants={mapPlants} plans={mapPlans} mapFeatures={gardenMapFeatures} onSaveFeatures={onSaveMapFeatures} onCreatePlace={onCreateMapPlace} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
         : <div className="growing-browser-layout">
         <aside className="collection-search-panel growing-browser-tools">
           <div className="collection-search-heading growing-browser-tools-heading">

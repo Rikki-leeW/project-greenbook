@@ -9,6 +9,7 @@ import type {
 } from '../../types/navigation'
 
 import BottomNavigation from '../navigation/BottomNavigation'
+import { gardenMapHash } from '../navigation/appNavigation'
 
 import SatchelMenu from '../navigation/SatchelMenu'
 
@@ -24,6 +25,7 @@ interface GardenLayoutProps {
   children: ReactNode
 
   activePage: AppPage
+  gardenMapActive?: boolean
 
   onNavigate: (
     page: AppPage,
@@ -35,6 +37,7 @@ interface GardenLayoutProps {
 export default function GardenLayout({
   children,
   activePage,
+  gardenMapActive = false,
   onNavigate,
 }: GardenLayoutProps) {
 
@@ -116,6 +119,11 @@ export default function GardenLayout({
       ======================================= */}
 
       <BottomNavigation
+        gardenMapActive={gardenMapActive}
+        onOpenMap={() => {
+          window.location.hash = gardenMapHash
+          handleNavigate('growing-places')
+        }}
         activePage={
           activePage
         }

@@ -13,6 +13,7 @@ import type { AppPage } from '../../types/navigation'
 interface MultiPageTemplateProps {
   children: ReactNode
   activePage: AppPage
+  gardenMapActive?: boolean
   onNavigate: (page: AppPage) => void
   pageId: string
   className?: string
@@ -35,6 +36,7 @@ interface MultiPageTemplateProps {
 export default function MultiPageTemplate({
   children,
   activePage,
+  gardenMapActive,
   onNavigate,
   pageId,
   className,
@@ -62,6 +64,7 @@ export default function MultiPageTemplate({
   return (
     <GardenLayout
       activePage={activePage}
+      gardenMapActive={gardenMapActive}
       onNavigate={onNavigate}
     >
       <GardenPage
