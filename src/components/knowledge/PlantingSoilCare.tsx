@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { GrowingPlace } from '../../types'
-import { growingFamily, growingSources, type PlantingPlace } from '../../utils/placePlanting'
+import { cropCare, growingFamily, growingSources, type PlantingPlace } from '../../utils/placePlanting'
 
 export const soilCareSource = 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/living-soil-healthy-garden'
 const diseaseSource = 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/yard-and-garden-problems/preventing-plant-diseases-in-the-garden'
@@ -10,11 +10,13 @@ export function PlantingHistory({ spot, crop }: { spot: PlantingPlace; crop?: st
   const previous = [...spot.previous].sort((a, b) =>
     (b.completedAt || b.plantedDate).localeCompare(a.completedAt || a.plantedDate))
   const family = crop && growingFamily(crop)
-  const related = family && [...spot.occupied, ...previous].find(story => growingFamily(story.plantName) === family)
+  const related = family && [...previous, ...spot.occupied].find(story => growingFamily(story.plantName) === family)
+  const care = crop && cropCare(crop)
   return <div>
     <p><strong>Growing now:</strong> {[...new Set(spot.occupied.map(story => story.plantName))].join(', ') || 'No current crops recorded'}</p>
     <p><strong>Previously recorded:</strong> {[...new Set(previous.map(story => story.plantName))].slice(0, 3).join(', ') || 'No earlier crops recorded'}</p>
-    {related && <p>{crop} and {related.plantName} are in the same crop family. If this family had a soil-borne disease here, consider a different crop family or another place.</p>}
+    {related && <p>This place has a record of {related.displayName || related.plantName} in the {family} family. For the next planting, compare a different crop family, especially if disease affected this patch.</p>}
+    {care && care.soil && <p>{care.soil} <a href={care.source} target="_blank" rel="noreferrer">Crop care guide</a></p>}
     <p>Before planting, check for space, drainage and soil cover. Keep bare soil covered between crops where practical.</p>
   </div>
 }

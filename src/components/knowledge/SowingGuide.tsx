@@ -124,18 +124,19 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       requestAnimationFrame(() => document.getElementById('place-planting-title')?.focus())
     }
   }
-  const matches = guide.filter(entry => {
-    const searchMatch = [entry.name, ...entry.aliases].some(name => key(name).includes(key(query)))
-    return searchMatch && (!selectedTypes.length || selectedTypes.includes(entry.category) || selectedTypes.includes(plantingCategory(entry)))
-      && (!onlyNow || zoneIndex < 0 || windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month))
-  })
-  const ranked = spot ? matches.flatMap(entry => {
+  const eligible = guide.filter(entry => (!selectedTypes.length || selectedTypes.includes(entry.category) || selectedTypes.includes(plantingCategory(entry)))
+      && (!onlyNow || zoneIndex < 0 || windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month)))
+  const matches = eligible.filter(entry => [entry.name, ...entry.aliases].some(name => key(name).includes(key(query))))
+  const ranked = spot ? (following ? eligible : matches).flatMap(entry => {
     const result = recommendPlanting(entry, spot, zoneIndex, month, following)
     return result ? [result] : []
   }).sort((a, b) => b.score - a.score) : []
   const recentAtPlace = spot?.previous.slice().sort((a, b) => (b.completedAt ?? b.plantedDate).localeCompare(a.completedAt ?? a.plantedDate))[0]
-  const priorFamily = growingFamily(spot?.occupied[0]?.plantName ?? recentAtPlace?.plantName ?? '')
-  const choices = ranked.filter(item => !item.unsuitable && (!following || !priorFamily || item.profile.family !== priorFamily))
+  const priorFamily = [...(spot?.occupied ?? []), ...(recentAtPlace ? [recentAtPlace] : [])]
+    .map(story => growingFamily(story.plantName)).find(Boolean)
+  const choices = ranked.filter(item => !item.unsuitable && (!following || !priorFamily ||
+    (item.profile.family ?? growingFamily(item.entry.name)) !== priorFamily))
+  if (following) choices.sort((a, b) => Number(b.inWindow) - Number(a.inWindow) || b.score - a.score)
   const ranks = new Map(ranked.map(item => [item.entry.name, item.score]))
   if (spot) matches.sort((a, b) => (ranks.get(b.name) ?? -100) - (ranks.get(a.name) ?? -100))
   const chosenKey = key(chosen?.name ?? '')

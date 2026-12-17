@@ -165,7 +165,53 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
 }
 
 export function growingFamily(name: string) {
-  return profiles[plantKey(name)]?.family
+  const key = plantKey(name)
+  if (/\bsweet potatoes?\b/.test(key)) return 'morning glory'
+  if (/\b(potatoes?|sebago|dutch cream)\b/.test(key)) return 'nightshade'
+  if (/\b(tomato(es)?|capsicum|eggplant|chilli)\b/.test(key)) return 'nightshade'
+  if (/\b(squash|pumpkin|zucchini|cucumber|melon)\b/.test(key)) return 'cucurbit'
+  return profiles[key]?.family
+}
+
+export function cropCare(name: string) {
+  const key = plantKey(name)
+  if (growingFamily(name) === 'nightshade' && /\b(potatoes?|sebago|dutch cream)\b/.test(key)) return {
+    competition: 'Keep sprawling squash and pumpkin runners out of the potato row. Leave the sides clear so you can hill the stems and dig the tubers without disturbing another crop.',
+    prevention: 'Use certified seed potatoes, cover exposed tubers as they grow, and water the soil evenly. Potato and tomato can share early blight.',
+    inspect: 'Look for brown spots with rings on older leaves and check whether they are spreading. Early blight is one possibility. Check both sides of several leaves before deciding.',
+    soil: 'After lifting potatoes, collect missed tubers and watch for volunteers. Check soil moisture and use a soil test before adding more fertiliser. Choose a different crop family for the next planting.',
+    source: 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-potatoes',
+  }
+  if (/\btomato(es)?\b/.test(key)) return {
+    competition: 'Put basil on the sunny side of the tomato and keep pumpkin runners outside the cage. Use a separate pot if the tomato would shade the basil or crowd its roots.',
+    prevention: 'Stake or cage the tomato, mulch beneath it and water at the base. Start checking older lower leaves for spots after wet weather.',
+    inspect: 'Check where spotting began and whether it is moving up the plant. Several tomato leaf diseases start on lower leaves. Compare the spots and their spread before choosing a treatment.',
+    soil: 'If potatoes or other nightshades grew in this patch, consider putting the tomato in a different patch or a pot with fresh mix.',
+    source: 'https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-tomatoes',
+  }
+  if (growingFamily(name) === 'cucurbit') return {
+    competition: 'Give squash and pumpkin runners a clear direction away from short crops. Trellis suitable cucumbers to keep paths and neighbouring rows open.',
+    prevention: 'Leave room around the canopy and water at soil level. Check older leaves for powdery patches and compare both sides before treating.',
+    inspect: 'Check older and newer leaves separately. Record whether the marks rub off, spread or also appear on stems.',
+    soil: 'If disease affected this cucurbit, check the history for cucumber, squash and pumpkin before using the same patch again.',
+    source: growingSources.pest,
+  }
+  if (growingFamily(name) === 'brassica') return {
+    competition: 'Keep tall neighbours from shading the developing head and leave access to inspect the undersides of leaves.',
+    prevention: 'Inspect seedlings for caterpillars and eggs before fitting fine insect mesh. Seal the edges of the mesh.',
+    inspect: 'Look inside the head and under leaves for caterpillars, eggs or droppings. Look for slime trails if the chewing happens overnight.',
+    soil: 'Check for broccoli, cauliflower, cabbage and radish in the same patch before repeating a brassica. If roots were swollen and distorted, identify the cause before planting another brassica there.',
+    source: growingSources.prevention,
+  }
+  if (profiles[key]) return {
+    competition: profiles[key].space === 'compact'
+      ? 'Check where nearby taller crops cast shade and keep room to reach this crop at harvest.'
+      : 'Reserve its mature footprint before filling the edges with shorter plants.',
+    prevention: profiles[key].water === 'lower'
+      ? 'Compare drainage and irrigation with neighbouring crops before sharing a pot or watering zone.'
+      : 'Check moisture at the roots during establishment and compare watering needs before sharing a pot.',
+    source: growingSources.spacing,
+  }
 }
 
 export function plantingCompanion(name: string, spot?: PlantingPlace) {
@@ -179,6 +225,19 @@ export function plantingCompanion(name: string, spot?: PlantingPlace) {
         'Use a separate pot unless you have verified room for both plants at mature size. Give both sun and regular water.',
     extra: 'Shared growing conditions make this a practical pairing. A yield or pest benefit depends on conditions and is worth testing.',
   }
+  if (cropCare(name)?.source.endsWith('/growing-potatoes')) return {
+    title: 'Bush beans in a separate row',
+    evidence: 'Well-supported growing practice',
+    text: cramped ? 'Keep the potatoes in their own bag and put bush beans in another container if they are in season.' :
+      'Try bush beans in a nearby row if they are in season. Leave a clear strip along the potato row for hilling and lifting.',
+    extra: 'Use the two rows to share space while keeping access to the tubers. For the next crop after lifting, compare beans in When to Sow.',
+  }
+  if (growingFamily(plant) === 'cucurbit') return {
+    title: 'Flowering edge for pollinators',
+    evidence: 'Context-dependent',
+    text: 'Try a pot or edge planting of alyssum where runners will leave it exposed. Keep it clear of the path used to pick cucumbers or squash.',
+    extra: 'The flowers provide insect habitat. Check flowers and fruit set on the crop separately.',
+  }
   if (growingFamily(plant) === 'brassica') return {
     title: 'Alyssum near brassicas', evidence: 'Context-dependent',
     text: cramped ? 'Try alyssum in a separate pot near the brassica. Keep the crop’s root space, light and airflow clear.' :
@@ -186,7 +245,7 @@ export function plantingCompanion(name: string, spot?: PlantingPlace) {
     extra: 'Flowering companions are habitat. Inspect the crop and use a suitable barrier where pest prevention is the goal.',
   }
   return {
-    title: 'Compare mature size and growing needs', evidence: 'Well-supported growing practice',
+    title: name ? 'No verified companion pairing for this crop yet' : 'Choose a plant to look for companions', evidence: 'Well-supported growing practice',
     text: cramped ? 'Keep a second plant in its own pot unless both will fit at mature size with room for roots and airflow.' :
       'Use the edge, a separate pot, or another row if the two plants need different light, soil, water or feeding.',
     extra: 'Check the mature spread for both varieties. Tall plants can shade low neighbours, and dense growth restricts airflow.',
