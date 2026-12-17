@@ -29,7 +29,7 @@ assert.equal(counts.gardenNotes, 1)
 assert.equal(counts.mapFeatures, 2)
 assert.equal(counts.mappedPlaces, 1)
 
-function fixture({ local = baseGarden, incoming, rejectCommit = false, interruptReceive = false, failFetch = false, holdFetch = false, automatic = false, unlinked = false } = {}) {
+function fixture({ local = baseGarden, incoming, rejectCommit = false, interruptReceive = false, failFetch = false, failSend = false, holdFetch = false, automatic = false, unlinked = false } = {}) {
   let cursor = 0
   let displayed = local
   let link = unlinked ? undefined : { id:'link', code:'fixture-not-a-real-code', revision:'"1"', fingerprint:'base' }
@@ -79,7 +79,13 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
         }
         return {garden:incoming,revision:'"2"'}
       },
-      sendLinkedGarden: async () => '"2"',
+      sendLinkedGarden: async (_code, _revision, _data, _fingerprint, _pilotCode, progress, retry) => {
+        retry({stage:'part',part:1,nextAttempt:2})
+        if (failSend) throw new TypeError('Offline')
+        progress(1)
+        retry({stage:'finish',part:1,nextAttempt:2})
+        return '"2"'
+      },
       commitGardenSync: async (_stamp, _old, next, data) => {
         if (rejectCommit) return false
         commits.push({next,data}); link = next; return true
@@ -120,6 +126,16 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
   assert.equal(sent.render().link.lastSent.gardenNotes,2)
   assert.equal(sent.render().link.lastSent.photoAttachments,4)
   assert.equal(sent.render().link.lastReceived,undefined)
+
+  assert.ok(sent.statuses.some(value => /Sending garden changes.*0 of 1 parts sent/.test(value)))
+  assert.ok(sent.statuses.some(value => /Retrying upload part 1.*0 of 1 parts sent/.test(value)))
+  assert.ok(sent.statuses.some(value => /All parts sent.*1 of 1 parts sent/.test(value)))
+  assert.ok(sent.statuses.some(value => /Retrying the final sync step.*1 of 1 parts sent/.test(value)))
+  const failedSend = fixture({local:changedGarden,failSend:true})
+  await failedSend.render().syncNow()
+  assert.equal(failedSend.displayed(),changedGarden)
+  assert.equal(failedSend.render().link.lastSent,undefined)
+  assert.match(failedSend.render().status,/0 of 1 parts sent.*Your changes are still saved here/)
 
   const received = fixture({incoming:changedGarden})
   await received.render().syncNow()

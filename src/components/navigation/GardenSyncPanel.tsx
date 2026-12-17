@@ -70,7 +70,10 @@ export default function GardenSyncPanel({
       </div>}
     </> : sync.joinConflict ? <div className="garden-imports-fields" role="region" aria-labelledby="garden-sync-conflict-title">
       <h3 id="garden-sync-conflict-title">This browser already has a different garden</h3>
-      <p>Nothing has been replaced. You can keep this browser’s garden, or back it up and replace it with the linked garden. Replacing it here won’t change the garden on your other device.</p>
+      <p>The other garden arrived. Nothing has been replaced.</p>
+      {sync.joinConflict.backupRequested
+        ? <p>Once the backup has finished downloading, choose <strong>Replace this browser's garden</strong> to use the linked garden here. Your other device won't change.</p>
+        : <p>To use the garden from your other device here, click <strong>Download a backup</strong> first. Then <strong>Replace this browser's garden</strong> will appear. Replacing this copy won't change your other device.</p>}
       <div className="garden-imports-actions">
         <button type="button" className="secondary-button" disabled={sync.busy} onClick={sync.keepBrowserGarden}>Keep this browser’s garden</button>
         <button type="button" className="secondary-button" disabled={sync.busy} onClick={sync.backupBrowserGarden}>Download a backup</button>

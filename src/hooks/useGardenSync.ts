@@ -213,7 +213,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     }
 
     if (interactive) setStatus('Checking for a newer garden. Keep this app open.')
-    const { current, displayed, updatedAt, fingerprint } = await savedGarden(signal)
+    const { current, displayed, updatedAt, fingerprint, partCount } = await savedGarden(signal)
     const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision, receiveCallbacks(signal))
     signal.throwIfAborted()
     setLastChecked(new Date().toISOString())
@@ -235,7 +235,25 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       nextFingerprint = remoteFingerprint
       if (fingerprint !== remoteFingerprint) incoming = remote.garden
     } else if (!unchanged) {
-      const updated = await sendLinkedGarden(currentLink.code, revision, current, fingerprint, undefined, undefined, undefined, signal)
+      beginTransfer()
+      let sentParts = 0
+      const countLabel = () => `${sentParts} of ${partCount} parts sent.`
+      setStatus(`Sending garden changes. ${countLabel()} Keep this app open.`)
+      let updated: string | null
+      try {
+        updated = await sendLinkedGarden(currentLink.code, revision, current, fingerprint, undefined, count => {
+          if (signal.aborted || unlinkRequested.current) return
+          sentParts = count
+          setStatus(`${count === partCount ? 'All parts sent. Finishing sync.' : 'Sending garden changes.'} ${countLabel()} Keep this app open.`)
+        }, ({ stage, part }) => {
+          if (signal.aborted || unlinkRequested.current) return
+          setStatus(`${stage === 'finish' ? 'Retrying the final sync step.' : `Retrying upload part ${part}.`} ${countLabel()} Keep this app open.`)
+        }, signal)
+      } catch (error) {
+        signal.throwIfAborted()
+        const detail = error instanceof Error && !(error instanceof TypeError) ? error.message : 'Connection interrupted.'
+        throw new Error(`Could not finish sending this garden. ${countLabel()} Your changes are still saved here. ${detail}`, { cause: error })
+      }
       signal.throwIfAborted()
       if (!updated) {
         resetRetryWait()
