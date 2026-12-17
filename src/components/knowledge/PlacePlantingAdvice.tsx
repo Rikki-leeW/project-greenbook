@@ -2,13 +2,13 @@ import type { GrowingPlace } from '../../types'
 import PlaceConditions from './PlaceConditions'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import {
-  growingSources, plantingCategory, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
+  directSunLabels, growingSources, plantingCategory, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
 } from '../../utils/placePlanting'
 
 export type PlantingChoice = NonNullable<ReturnType<typeof recommendPlanting>>
 
 export default function PlacePlantingAdvice({
-  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, seasonalLabel, forecast, following, onFollow, onExplore,
+  spot, choices, answers, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, seasonalLabel, onIncludeLater, forecast, following, onFollow, onExplore,
 }: {
   spot: PlantingPlace
   choices: PlantingChoice[]
@@ -20,11 +20,17 @@ export default function PlacePlantingAdvice({
   onMore: () => void
   totalChoices: number
   seasonalLabel?: string
+  onIncludeLater: () => void
   forecast?: LocalWeatherForecast | null
   following: boolean
   onFollow: () => void
   onExplore: () => void
 }) {
+  const notesFor = (choice: PlantingChoice) => [...choice.reasons, ...choice.checks]
+  const commonNotes = choices.length > 1 ? notesFor(choices[0]).filter(note =>
+    choices.every(choice => notesFor(choice).includes(note))) : []
+  const sharedTiming = choices.length > 1 && choices.every(choice => choice.timing === choices[0].timing)
+    ? choices[0].timing : undefined
   const forecastDays = forecast?.days ?? []
   const cold = forecastDays.some(day => day.min !== undefined && day.min <= 2)
   const heat = forecastDays.some(day => day.max !== undefined && day.max >= 35)
@@ -37,7 +43,8 @@ export default function PlacePlantingAdvice({
     </button>
     <PlaceConditions key={spot.place.id} spot={spot} answers={answers} onAnswers={onAnswers} onSave={onSavePlace} />
     <p><strong>Recorded here:</strong> {[
-      spot.place.sunlight && spot.place.sunlight.replaceAll('-', ' '), spot.place.aspect && `${spot.place.aspect.replaceAll('-', ' ')} aspect`,
+      spot.place.plantingConditions?.directSun ? directSunLabels[spot.place.plantingConditions.directSun] : spot.place.sunlight?.replaceAll('-', ' '),
+      spot.place.plantingConditions?.directSunHours && `about ${spot.place.plantingConditions.directSunHours} h direct sun`, spot.place.aspect && `${spot.place.aspect.replaceAll('-', ' ')} aspect`,
       spot.place.shelter && spot.place.shelter !== 'not-sure' && spot.place.shelter.replaceAll('-', ' '),
       spot.setup?.name, spot.place.plantingConditions?.drainage?.replaceAll('-', ' '), spot.water && `${spot.water} water access`,
     ].filter(Boolean).join(' · ') || 'No growing conditions saved yet.'}</p>
@@ -51,14 +58,18 @@ export default function PlacePlantingAdvice({
     <p role="status">Showing {choices.length} of {totalChoices} suggestions for {spot.place.name}.</p>
     {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
       'No matches for the current light, season and filters. Check which part of the bed gets direct sun, or change the month to see what could fit later.'}</p>}
-    {choices.map(choice => <article key={choice.entry.name} className="field-history">
+    {choices.length > 0 && <p>These are possibilities for this place. {sharedTiming} {commonNotes.join(' ')}</p>}
+    {choices.map(choice => {
+      const notes = notesFor(choice).filter(note => !commonNotes.includes(note))
+      const timing = choice.timing !== sharedTiming ? choice.timing : ''
+      return <article key={choice.entry.name} className="field-history">
       <h4>{choice.entry.name} <small>· {plantingCategory(choice.entry)}</small></h4>
-      <p>{choice.reasons[0] || 'A possibility if this spot meets the growing needs below.'} {choice.timing}</p>
+      {timing && <p>{timing}</p>}
       {choice.recordedHarvest && <p><strong>Garden history:</strong> A harvest of this crop was recorded at this place.</p>}
-      {choice.checks[0] && <p>{choice.checks[0]}</p>}
-      {(choice.checks.length > 1 || choice.reasons.length > 1) && <details>
-        <summary>More about this spot</summary>
-        <p>{[...choice.reasons.slice(1), ...choice.checks.slice(1)].join(' ')}</p>
+      {notes.slice(0, 2).map(note => <p key={note}>{note}</p>)}
+      {notes.length > 2 && <details>
+        <summary>More about {choice.entry.name}</summary>
+        <p>{notes.slice(2).join(' ')}</p>
       </details>}
       {choice.source && <a href={choice.source} target="_blank" rel="noreferrer">{choice.entry.name} growing guidance</a>}
       <div className="field-actions">
@@ -67,11 +78,13 @@ export default function PlacePlantingAdvice({
           {choice.window.length && !choice.inWindow ? 'Plan for later' : `Plan: ${choice.action}`}
         </button>
       </div>
-    </article>)}
+    </article>
+    })}
     <div className="field-actions">
       {choices.length < totalChoices && <button type="button" className="field-button" onClick={onMore}>
         Show {Math.min(6, totalChoices - choices.length)} more suggestions
       </button>}
+      {seasonalLabel && <button type="button" className="field-button" onClick={onIncludeLater}>Include plants for other months</button>}
       <button type="button" className="field-button" onClick={onExplore}>Explore with Ask Sprig</button>
     </div>
     <details><summary>Sources and assumptions</summary>

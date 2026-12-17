@@ -287,6 +287,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         onPlan={choice => begin(choice.entry.name, ['plant', 'nursery'].includes(choice.profile.method) ? 'plant' : 'sow', undefined, choice)}
         totalChoices={choices.length} seasonalLabel={seasonalFilter ? `${monthLabel} · ${climate}` : undefined}
         onMore={() => setMoreChoices(count => count + 6)}
+        onIncludeLater={() => { setOnlyNow(false); setMoreChoices(0) }}
         forecast={useLocality && month === months[new Date().getMonth()] ? forecast : undefined}
         following={following} onFollow={() => showFollowing(!following)}
         onExplore={() => onExplore(`Help me choose what to plant in a ${spot.place.kind.replaceAll('-', ' ')}. ${spot.sunlight ? `Light: ${spot.sunlight}. ` : ''}${spot.space ? `Space: ${spot.space}. ` : ''}Explain options and when to plant, flag any missing facts, and distinguish general advice from more uncertain ideas.`)}

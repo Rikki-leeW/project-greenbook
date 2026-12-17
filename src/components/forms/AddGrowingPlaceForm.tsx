@@ -5,6 +5,7 @@ import {
   type FormEvent,
 } from 'react'
 
+import { directSunLabels } from '../../utils/placePlanting'
 import FormTemplate from '../templates/FormTemplate'
 
 
@@ -762,6 +763,25 @@ export default function AddGrowingPlaceForm({
               </select>
             </label>
 
+
+            <label>When does it get direct sun?
+              <select value={plantingConditions.directSun ?? ''} onChange={event => setPlantingConditions({
+                ...plantingConditions, directSun: (event.target.value || undefined) as typeof plantingConditions.directSun,
+                directSunHours: event.target.value === 'none' ? undefined : plantingConditions.directSunHours,
+              })}>
+                <option value="">Not recorded</option>
+                {Object.entries(directSunLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+
+            {plantingConditions.directSun !== 'none' && <label>Hours of direct sun (optional)
+              <select value={plantingConditions.directSunHours ?? ''} onChange={event => setPlantingConditions({
+                ...plantingConditions, directSunHours: event.target.value ? Number(event.target.value) : undefined,
+              })}>
+                <option value="">Not sure</option>
+                {Array.from({ length: 16 }, (_, index) => index + 1).map(hours => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>)}
+              </select>
+            </label>}
 
             <label>
               Shelter

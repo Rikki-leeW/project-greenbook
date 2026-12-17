@@ -248,6 +248,8 @@ export interface GrowingPlace {
   id: string;
   plantingConditions?: {
     reviewedMoveId?: string;
+    directSun?: 'morning' | 'midday' | 'afternoon' | 'morning-midday' | 'morning-afternoon' | 'midday-afternoon' | 'all-day' | 'dappled' | 'none' | 'varies';
+    directSunHours?: number;
     space?: 'compact' | 'roomy' | 'mixed';
     drainage?: 'free-draining' | 'stays-wet';
     water?: 'regular' | 'limited';

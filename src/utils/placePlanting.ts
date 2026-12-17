@@ -53,8 +53,20 @@ const profiles: Record<string, Profile> = {
   chilli: { method: 'trays', light: 'sun', space: 'compact', water: 'regular', family: 'nightshade' },
   spinach: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
   parsley: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
-  basil: { method: 'trays', light: 'sun', space: 'compact', water: 'regular', needsShelter: true },
-  radish: { method: 'direct', light: 'part', space: 'compact', water: 'regular', family: 'brassica' },
+  basil: { method: 'trays', light: 'part', space: 'compact', water: 'regular', needsShelter: true },
+  radish: { method: 'direct', light: 'part', space: 'compact', water: 'regular', family: 'brassica', toleratesBrightShade: true },
+  'garden cress': { method: 'direct', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
+  rocket: { method: 'direct', light: 'part', space: 'compact', water: 'regular', family: 'brassica' },
+  kale: { method: 'trays', light: 'part', space: 'large', water: 'regular', family: 'brassica' },
+  mizuna: { method: 'direct', light: 'part', space: 'compact', water: 'regular', family: 'brassica' },
+  'chinese cabbage': { method: 'trays', light: 'part', space: 'large', water: 'regular', family: 'brassica' },
+  beetroot: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  endive: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  sorrel: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  coriander: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  chervil: { method: 'direct', light: 'part', space: 'compact', water: 'regular' },
+  mint: { method: 'nursery', light: 'part', space: 'compact', water: 'regular', toleratesBrightShade: true },
+  'lemon balm': { method: 'nursery', light: 'part', space: 'compact', water: 'regular' },
   carrot: { method: 'direct', light: 'sun', space: 'compact', water: 'regular' },
   broccoli: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'brassica' },
   cauliflower: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'brassica' },
@@ -77,8 +89,23 @@ const plantProfile = (entry: PlantingEntry) =>
   [entry.name, ...entry.aliases].map(name => profiles[plantKey(name)]).find(Boolean)
 export const plantingCategory = (entry: PlantingEntry) => plantProfile(entry)?.category ?? entry.category
 export type GuideSun = GrowingPlace['sunlight']
+type DirectSun = NonNullable<NonNullable<GrowingPlace['plantingConditions']>['directSun']>
+export const directSunLabels: Record<DirectSun, string> = {
+  morning: 'Morning only',
+  midday: 'Middle of the day only',
+  afternoon: 'Afternoon only',
+  'morning-midday': 'Morning and midday',
+  'morning-afternoon': 'Morning and afternoon, with shade at midday',
+  'midday-afternoon': 'Midday and afternoon',
+  'all-day': 'Morning, midday and afternoon',
+  dappled: 'Dappled light',
+  none: 'No direct sun',
+  varies: 'Varies by season or patch',
+}
 export type PlaceAnswers = {
   sunlight?: GuideSun
+  directSun?: DirectSun | ''
+  directSunHours?: number | ''
   room?: 'available' | 'occupied'
   space?: NonNullable<GrowingPlace['plantingConditions']>['space']
   drainage?: NonNullable<GrowingPlace['plantingConditions']>['drainage']
@@ -104,7 +131,13 @@ export function describePlantingPlace(place: GrowingPlace, garden: GardenData, a
     story.previousGrowingPlaceIds?.includes(place.id)
   ))
   const setup = garden.growingSetups?.find(item => item.id === place.growingSetupId)
-  const sunlight = answers.sunlight ?? place.sunlight
+  const directSun = (answers.directSun ?? place.plantingConditions?.directSun) || undefined
+  const recordedLight = answers.sunlight ?? place.sunlight
+  const directSunHours = directSun === 'none' ? undefined :
+    (answers.directSunHours ?? place.plantingConditions?.directSunHours)
+  const sunlight = directSun === 'none' ? 'deep-shade' :
+    typeof directSunHours === 'number' ? directSunHours >= 6 ? 'full-sun' : directSunHours >= 3 ? 'part-sun' : 'mostly-shade' :
+    directSun === 'dappled' ? 'dappled-light' : recordedLight
   const space = answers.space ?? place.plantingConditions?.space
   const question = !sunlight ? 'sunlight' : occupied.length && !answers.room ? 'room' : container && !space ? 'space' : undefined
   const localHarvests = (garden.harvests ?? []).filter(harvest => harvest.growingPlaceId === place.id)
@@ -112,7 +145,7 @@ export function describePlantingPlace(place: GrowingPlace, garden: GardenData, a
     harvest.cropDescription,
     ...garden.plantStories.filter(story => harvest.plantStoryIds.includes(story.id)).map(story => story.plantName),
   ]).filter((name): name is string => Boolean(name)).map(plantKey))
-  return { place, container, large, occupied, previous, setup, sunlight, space, question, room: answers.room, harvestNames,
+  return { place, container, large, occupied, previous, setup, sunlight, recordedLight, directSun, directSunHours, space, question, room: answers.room, harvestNames,
     drainage: answers.drainage ?? place.plantingConditions?.drainage,
     shelter: answers.shelter ?? place.shelter, water: place.plantingConditions?.water }
 }
@@ -136,7 +169,9 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
     else reject('The recorded light is a poor match.')
   } else {
     score += (profile.light === 'part' && light === 2) || (profile.light === 'shade' && light === 1) ? 8 : 5
-    reasons.push(`The recorded ${spot.sunlight?.replaceAll('-', ' ')} suits it.`)
+    reasons.push(spot.directSun === 'morning' && profile.light === 'part'
+      ? 'Morning sun and afternoon shade can suit this crop.'
+      : `The recorded ${spot.sunlight?.replaceAll('-', ' ')} suits it.`)
   }
   if (spot.space === 'compact' && profile.space !== 'compact') reject('It needs more mature root or canopy space.')
   else if (spot.container && profile.space === 'spreads') reject('A spreading plant needs ground space beyond this container.')
@@ -154,7 +189,11 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   else if (spot.container) checks.push('Check the container has drainage holes.')
   if (spot.water === 'limited' && profile.water === 'regular') { score -= 5; checks.push('It needs regular water, especially while establishing.') }
   else if (spot.water === 'limited' && profile.water === 'lower') { score += 5; reasons.push('Lower water needs once established suit this spot.') }
-  if (profile.water === 'regular' && spot.place.aspect?.includes('west')) checks.push('At a west-facing spot, check afternoon heat and how quickly the soil dries.')
+  if (profile.water === 'regular' && (spot.directSun?.includes('afternoon') || spot.directSun === 'all-day' ||
+    (!spot.directSun && spot.place.aspect?.includes('west')))) checks.push('Check afternoon heat and how quickly the soil dries.')
+  if (plantKey(entry.name) === 'mint') checks.push('Use its own pot to contain spreading roots.')
+  if (light === 2 && plantKey(entry.name) === 'basil') checks.push('Try Thai basil in the brightest part of the bed.')
+  if (light === 2 && plantKey(entry.name) === 'radish') checks.push('Use the brightest edge and allow extra time for roots to size up.')
   if (spot.shelter === 'very-exposed' && profile.needsShelter) { score -= 5; checks.push('Choose shelter or provide support in this exposed position.') }
   if (spot.setup?.groundType === 'seed-raising-mix' && profile.method !== 'trays') checks.push('Seed-raising mix is for establishment. Check the final growing setup.')
   if (spot.setup?.growingSystemType === 'hydroponic' || spot.setup?.growingSystemType === 'aquaponic') checks.push('Check the crop with your system-specific guidance before planting.')

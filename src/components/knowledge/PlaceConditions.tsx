@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { GrowingPlace } from '../../types'
-import type { PlaceAnswers, PlantingPlace } from '../../utils/placePlanting'
+import { directSunLabels, type PlaceAnswers, type PlantingPlace } from '../../utils/placePlanting'
 
 export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
   spot: PlantingPlace
@@ -17,6 +17,8 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
   const reviewMove = lastMove && lastMove.id !== saved?.reviewedMoveId
   const changed = Boolean(
     (answers.sunlight && answers.sunlight !== place.sunlight) ||
+    (answers.directSunHours !== undefined && (answers.directSunHours === '' ? undefined : answers.directSunHours) !== saved?.directSunHours) ||
+    (answers.directSun !== undefined && (answers.directSun || undefined) !== saved?.directSun) ||
     (answers.space && answers.space !== saved?.space) ||
     (answers.drainage && answers.drainage !== saved?.drainage) ||
     (answers.shelter && answers.shelter !== place.shelter),
@@ -33,10 +35,11 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
     try {
       const completed = await onSave({
         ...place,
-        sunlight: spot.sunlight,
+        sunlight: spot.recordedLight,
         shelter: spot.shelter,
         plantingConditions: {
-          ...saved, space: spot.space, drainage: spot.drainage,
+          ...saved, space: spot.space, drainage: spot.drainage, directSun: spot.directSun,
+          directSunHours: typeof spot.directSunHours === 'number' ? spot.directSunHours : undefined,
           reviewedMoveId: showAll && reviewMove ? lastMove.id : saved?.reviewedMoveId,
         },
         updatedAt: new Date().toISOString(),
@@ -57,12 +60,26 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
     <fieldset className="field-condition-inputs" disabled={saving}>
       <div className="field-controls">
         {(showAll || spot.question === 'sunlight' || answers.sunlight) && <label>How much direct light does this spot get?
-          <select value={spot.sunlight ?? ''} onChange={event => update({ sunlight: (event.target.value || undefined) as PlaceAnswers['sunlight'] })}>
+          <select value={spot.recordedLight ?? ''} onChange={event => update({ sunlight: (event.target.value || undefined) as PlaceAnswers['sunlight'] })}>
             <option value="">{place.sunlight ? 'Use saved light' : 'I’m not sure yet'}</option>
             <option value="full-sun">Full sun</option><option value="mostly-sun">Mostly sun</option>
             <option value="part-sun">Part sun</option><option value="dappled-light">Dappled light</option>
             <option value="mostly-shade">Mostly shade</option><option value="deep-shade">Deep shade</option>
             <option value="mixed">Varies by patch</option>
+          </select>
+        </label>}
+        {showAll && <label>When does it get direct sun?
+          <select value={spot.directSun ?? ''} onChange={event => update({ directSun: event.target.value as PlaceAnswers['directSun'], ...(event.target.value === 'none' ? { directSunHours: '' } : {}) })}>
+            <option value="">Not recorded</option>
+            {Object.entries(directSunLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>}
+        {showAll && spot.directSun !== 'none' && <label>Hours of direct sun (optional)
+          <select value={spot.directSunHours ?? ''} onChange={event => update({
+            directSunHours: event.target.value ? Number(event.target.value) : '',
+          })}>
+            <option value="">Not sure</option>
+            {Array.from({ length: 16 }, (_, index) => index + 1).map(hours => <option key={hours} value={hours}>{hours} {hours === 1 ? 'hour' : 'hours'}</option>)}
           </select>
         </label>}
         {(spot.question === 'room' || answers.room) && <label>Is there room to plant now?
