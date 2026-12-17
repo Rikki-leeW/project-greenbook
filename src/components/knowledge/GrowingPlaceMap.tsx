@@ -74,7 +74,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
   const features = safeMapFeatures(mapFeatures)
   const areas = features.filter(f => f.kind === 'area')
   const [editing, setEditing] = useState(false)
-  const [showLabels, setShowLabels] = useState(false)
+  const [showLabels, setShowLabels] = useState(true)
   const [layer, setLayer] = useState<'all' | 'growing' | 'planned' | 'conditions'> ('all')
   const [areaId, setAreaId] = useState(() => {
     const place = places.find(p => p.id === initialPlaceId)
@@ -314,7 +314,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       <button type="button" className="field-button" aria-pressed={editing} onClick={() => {
         setEditing(!editing);setDraft(undefined);setCorner(undefined);setLabelMove(undefined)
       }}>{editing ? 'Done arranging' : 'Arrange map'}</button>
-      <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
+      <button type="button" className="field-button field-label-toggle" onClick={() => setShowLabels(visible => !visible)}>{showLabels ? 'Hide map names' : 'Show map names'}</button>
       {surface && <button type="button" className="field-button" onClick={() => {
         setSurfaceId(undefined); setSelectedFeatureId(''); setDraft(undefined); setCorner(undefined); setLabelMove(undefined)
       }}>Back from {surface.name}</button>}

@@ -49,7 +49,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
   const [selectedId, setSelectedId] = useState('')
   const [action, setAction] = useState<'add' | 'move' | 'duplicate' | 'draw' | 'row' | 'outline'>()
   const [outlineStart, setOutlineStart] = useState<{ x: number; y: number }>()
-  const [showLabels, setShowLabels] = useState(false)
+  const [showLabels, setShowLabels] = useState(true)
   const [copyStories, setCopyStories] = useState(false)
   const [grouping, setGrouping] = useState(false)
   const [groupIds, setGroupIds] = useState<string[]>([])
@@ -329,7 +329,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
         setNotice('Previous boundary restored on both maps.')
       }}>Undo last boundary change</button>}
       <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={featureEditing || !!boundaryDraft || !!spreadDraft || !!action || !!chosenStory || !!hoveredDrop} />
-      <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
+      <button type="button" className="field-button field-label-toggle" onClick={() => setShowLabels(visible => !visible)}>{showLabels ? 'Hide map names' : 'Show map names'}</button>
       {(editing || !!undo) && !spreadDraft && !boundaryDraft && !chosenStory && !featureEditing && <button type="button" className="field-button" disabled={!undo} onClick={undoMarkerChange}>Undo marker changes</button>}
     </div>
     {boundaryDraft && <div className="field-boundary-tools">
