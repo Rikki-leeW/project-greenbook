@@ -1268,6 +1268,12 @@ export default function HarvestDetail({
                     </button>
 
 
+                    {!harvest.plantStoryIds.length && plants.length > 0 && (
+                        <button type="button" className="secondary-button" onClick={() => onEdit(harvest)}>
+                            Link a Plant Story
+                        </button>
+                    )}
+
                     <div className="harvest-export-actions">
                         <button
                             type="button"

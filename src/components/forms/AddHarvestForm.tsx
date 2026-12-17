@@ -54,6 +54,7 @@ interface AddHarvestFormProps {
 
   initialPlantStoryIds?: string[]
   initialCropDescription?: string
+  quick?: boolean
 
   /*
    * Optional source intention.
@@ -432,10 +433,13 @@ export default function AddHarvestForm({
   harvest = null,
   initialPlantStoryIds = [],
   initialCropDescription = '',
+  quick = false,
   planToRecord,
   onSaveHarvest,
   onClose,
 }: AddHarvestFormProps) {
+  const [showFullForm, setShowFullForm] = useState(false)
+  const isQuick = quick && !showFullForm
   const [cropDescription, setCropDescription] = useState(harvest?.cropDescription ?? initialCropDescription)
   const [growingPlaceId, setGrowingPlaceId] = useState(harvest?.growingPlaceId ?? '')
   const today =
@@ -1248,7 +1252,7 @@ export default function AddHarvestForm({
               ? 'Edit Harvest'
               : isRecordingPlan
                 ? 'Record what happened'
-                : 'Gather a Harvest'}
+                : isQuick ? 'Record a harvest' : 'Gather a Harvest'}
           </h2>
 
           <button
@@ -1296,8 +1300,52 @@ export default function AddHarvestForm({
             <label>
               Crop or description {plantStoryIds.length > 0 && '(optional)'}
               <input value={cropDescription} onChange={event => setCropDescription(event.target.value)}
-                required={plantStoryIds.length === 0} placeholder="e.g. Volunteer cherry tomatoes" />
+                required={plantStoryIds.length === 0} placeholder="e.g. Potatoes or cherry tomatoes" />
             </label>
+            {isQuick ? (
+              <>
+                <p className="form-whisper">Saved for today. No Plant Story needed; you can link one later.</p>
+                <div className="form-row">
+                  <label>
+                    Amount (optional)
+                    <input type="number" min="0" step={measurementUnit ? '0.01' : '1'}
+                      inputMode={measurementUnit ? 'decimal' : 'numeric'}
+                      value={measurementUnit ? measurementAmount : count}
+                      onChange={event => measurementUnit
+                        ? setMeasurementAmount(event.target.value)
+                        : setCount(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Unit
+                    <select value={measurementUnit ?? 'count'} onChange={event => {
+                      const unit = event.target.value
+                      if (unit === 'count') {
+                        setCount(measurementAmount)
+                        setMeasurementAmount('')
+                        setMeasurementUnit(undefined)
+                      } else {
+                        if (!measurementUnit) {
+                          setMeasurementAmount(count)
+                          setCount('')
+                        }
+                        setMeasurementUnit(unit as HarvestMeasurementUnit)
+                      }
+                    }}>
+                      <option value="count">Count</option>
+                      {MEASUREMENT_UNIT_OPTIONS.filter(unit => unit.value !== 'other').map(unit => (
+                        <option key={unit.value} value={unit.value}>{unit.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div>
+                  <button type="button" className="text-button" onClick={() => setShowFullForm(true)}>
+                    Add more details or link a Plant Story
+                  </button>
+                </div>
+              </>
+            ) : <>
             <label>
               Growing place (optional)
               <select value={growingPlaceId} onChange={event => setGrowingPlaceId(event.target.value)}>
@@ -1420,7 +1468,7 @@ export default function AddHarvestForm({
                               ? 'Plant Story'
                               : 'Plant Stories'
                           } selected`
-                        : 'Choose at least one Plant Story.'}
+                        : 'Optional. Link a Plant Story if you have one.'}
                     </p>
                   </div>
 
@@ -2169,6 +2217,8 @@ export default function AddHarvestForm({
                 PHOTOGRAPHS
             ======================================= */}
 
+            </>}
+
             <SprigPhotoPicker
               photoUrls={
                 photoUrls
@@ -2186,17 +2236,17 @@ export default function AddHarvestForm({
                 setPhotoMetadata
               }
 
-              showPhotoContext
+              showPhotoContext={!isQuick}
 
               defaultNewPhotosToToday={
                 true
               }
 
-              title="Harvest photographs"
+              title={isQuick ? "Photo (optional)" : "Harvest photographs"}
 
-              helperText="Add photographs naturally. Sprig already knows the Harvest, its Plant Stories and its date. Any extra photograph details are optional."
+              helperText={isQuick ? '' : "Add photographs naturally. Sprig already knows the Harvest, its Plant Stories and its date. Any extra photograph details are optional."}
 
-              addButtonText="Add harvest photographs"
+              addButtonText={isQuick ? "Add a photo" : "Add harvest photographs"}
 
               photoAltPrefix="Harvest photograph"
 
@@ -2239,7 +2289,7 @@ export default function AddHarvestForm({
                   ? 'Saving…'
                   : isEditing
                     ? 'Save harvest changes'
-                    : 'Gather this harvest'}
+                    : isQuick ? 'Save harvest' : 'Gather this harvest'}
               </button>
             </div>
           </form>

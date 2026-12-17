@@ -68,6 +68,8 @@ interface GateProps {
   onAddEntry:
     () => void
 
+  onRecordHarvest: () => void
+
   onNavigate:
     (
       page:
@@ -552,6 +554,8 @@ export default function Gate({
 
   onAddEntry,
 
+  onRecordHarvest,
+
   onNavigate,
 }: GateProps) {
   /*
@@ -778,12 +782,7 @@ export default function Gate({
           <button
             type="button"
             className="quick-action"
-            onClick={
-              () =>
-                onNavigate(
-                  'harvest',
-                )
-            }
+            onClick={onRecordHarvest}
           >
             <span>
               🧺

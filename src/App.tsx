@@ -9040,10 +9040,30 @@ if (
           );
         }}
 
+        onRecordHarvest={() => handleOpenNewHarvest()}
+
         onNavigate={
           handleNavigate
         }
       />
+
+      {isAddHarvestOpen && (
+        <AddHarvestForm
+          quick
+          plants={gardenData.plantStories}
+          growingPlaces={gardenData.growingPlaces}
+          events={gardenData.events}
+          harvests={gardenData.harvests}
+          products={gardenData.products ?? []}
+          onSaveHarvest={harvest => {
+            handleAddHarvest(harvest);
+            handleCloseHarvestEditor();
+            handleOpenHarvestRecord(harvest.id);
+          }}
+          onClose={handleCloseHarvestEditor}
+        />
+      )}
+
 
 
       {isAddPlantOpen && (
