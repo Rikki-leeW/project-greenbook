@@ -29,14 +29,21 @@ assert.equal(counts.gardenNotes, 1)
 assert.equal(counts.mapFeatures, 2)
 assert.equal(counts.mappedPlaces, 1)
 
-function fixture({ local = baseGarden, incoming, rejectCommit = false, interruptReceive = false } = {}) {
+function fixture({ local = baseGarden, incoming, rejectCommit = false, interruptReceive = false, failFetch = false, holdFetch = false, automatic = false, unlinked = false } = {}) {
   let cursor = 0
   let displayed = local
-  let link = { id:'link', code:'fixture-not-a-real-code', revision:'"1"', fingerprint:'base' }
+  let link = unlinked ? undefined : { id:'link', code:'fixture-not-a-real-code', revision:'"1"', fingerprint:'base' }
   let focused = false
   const slots = []
   const commits = []
   const statuses = []
+  let calls = 0
+  let unlinks = 0
+  let aborts = 0
+  let interval
+  let effectStarted = false
+  let now = Date.now()
+  class FixtureDate extends Date { static now() { return now } }
   const mockReact = {
     useRef(value) { const pos = cursor++; return slots[pos] ?? (slots[pos] = {current:value}) },
     useState(value) {
@@ -44,7 +51,8 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
       const slot = slots[pos] ?? (slots[pos] = {value:typeof value === 'function' ? value() : value})
       return [slot.value, next => { slot.value = next; if (typeof next === 'string') statuses.push(next) }]
     },
-    useLayoutEffect(fn) { fn() }, useEffect() {},
+    useLayoutEffect(fn) { fn() },
+    useEffect(fn) { if (automatic && !effectStarted) { effectStarted = true; fn() } },
   }
   const mocked = {
     react: mockReact,
@@ -56,6 +64,12 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
       describeGardenSyncSnapshot: async data => ({fingerprint:data.tag,partCount:1}),
       matchesGardenSyncBaseline: async (_data, fp, baseline) => fp === baseline,
       fetchLinkedGarden: async (_code, _revision, callbacks) => {
+        calls++
+        if (failFetch) throw new Error('The garden download stopped.')
+        if (holdFetch) return new Promise((_, reject) => callbacks.signal.addEventListener('abort', () => {
+          aborts++
+          reject(callbacks.signal.reason)
+        }, { once:true }))
         if (!incoming) return null
         if (interruptReceive) {
           callbacks.onProgress(0, 2)
@@ -72,7 +86,7 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
       },
     },
     '../services/sprigDatabase': {
-      sprigDatabase: {gardenLinks:{get:async () => link},gardenSnapshots:{get:async () => ({gardenData:local,updatedAt:'initial'})}},
+      sprigDatabase: {gardenLinks:{get:async () => link, delete:async () => { unlinks++; link = undefined }},gardenSnapshots:{get:async () => ({gardenData:local,updatedAt:'initial'})}},
     },
     '../services/storage': { waitForPendingGardenSaves: async () => {} },
   }
@@ -81,11 +95,16 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
   })
   const context = {
     exports: {}, require: name => mocked[name], navigator:{onLine:true},
-    localStorage:{getItem:() => null}, document:{hidden:false,querySelector:() => null,activeElement:{matches:() => focused}},
+    AbortController, Date:FixtureDate,
+    window:{setInterval:fn=>{interval=fn;return 1},addEventListener:()=>{},removeEventListener:()=>{}},
+    clearInterval:()=>{},
+    localStorage:{getItem:() => null,setItem:()=>{}}, document:{hidden:false,querySelector:() => null,activeElement:{matches:() => focused},
+      addEventListener:()=>{},removeEventListener:()=>{}},
   }
   vm.runInNewContext(outputText, context)
   const render = () => { cursor = 0; return context.exports.default(displayed, true, next => { displayed = next }) }
-  return { render, commits, statuses, focus:() => {focused=true}, displayed:() => displayed }
+  return { render, commits, statuses, focus:() => {focused=true}, displayed:() => displayed,
+    stats:()=>({calls,unlinks,aborts}), advance:ms=>{now+=ms}, tick:()=>interval() }
 }
 
 ;(async () => {
@@ -125,5 +144,46 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
   await editing.render().syncNow()
   assert.equal(editing.render().lastChecked,undefined)
   assert.match(editing.render().status,/Finish editing/)
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const backoff = fixture({ automatic:true, failFetch:true })
+  backoff.render()
+  await settle()
+  assert.equal(backoff.stats().calls,1)
+  assert.match(backoff.render().status,/Automatic retry in about 1 minute/)
+  backoff.advance(15_000)
+  backoff.tick()
+  await settle()
+  assert.equal(backoff.stats().calls,1)
+  await backoff.render().syncNow()
+  assert.equal(backoff.stats().calls,2)
+  assert.match(backoff.render().status,/Automatic retry in about 2 minutes/)
+
+  const stopping = fixture({ holdFetch:true })
+  const transfer = stopping.render().syncNow()
+  await settle()
+  assert.equal(stopping.stats().calls,1)
+  stopping.render().disconnect()
+  await transfer
+  assert.equal(stopping.stats().aborts,1)
+  assert.equal(stopping.stats().unlinks,1)
+  assert.equal(stopping.commits.length,0)
+  assert.equal(stopping.displayed(),baseGarden)
+  assert.match(stopping.render().status,/unlinked.*still here/)
+
+  const conflict = fixture({ automatic:true, local:changedGarden, incoming:{...baseGarden,tag:'linked-edits'} })
+  conflict.render()
+  await settle()
+  assert.equal(conflict.stats().calls,1)
+  assert.match(conflict.render().status,/Both devices changed/)
+  conflict.advance(15000)
+  conflict.tick()
+  await settle()
+  assert.equal(conflict.stats().calls,1)
+
+  const wrongCode = fixture({ unlinked:true })
+  await wrongCode.render().connect('start','gom1-'+'a'.repeat(64))
+  assert.match(wrongCode.render().status,/That is a garden link code/)
+  assert.equal(wrongCode.stats().calls,0)
+  console.log('Unlink cancellation, retry backoff, conflict pause, and startup link-code checks passed.')
   console.log('Sync receipt checks passed: no-op check, sent, committed receive, failed commit, editing guard and attachment counts.')
 })().catch(err => {console.error(err);process.exitCode=1})

@@ -20,6 +20,7 @@ export default function GardenSyncPanel({
   sync: ReturnType<typeof useGardenSync>
 }) {
   const [showCode, setShowCode] = useState(false)
+  const [setupForm, setSetupForm] = useState<'start' | 'join'>()
   const [copyNotice, setCopyNotice] = useState('')
   const [updating, setUpdating] = useState(false)
   const [updateNotice, setUpdateNotice] = useState('')
@@ -46,10 +47,11 @@ export default function GardenSyncPanel({
           onClick={() => void sync.syncNow()}>Sync now</button>
         <button type="button" className="secondary-button" aria-expanded={showCode}
           onClick={() => { setCopyNotice(''); setShowCode(value => !value) }}>{showCode ? 'Hide link code' : 'Show link code'}</button>
-        <button type="button" className="text-button" disabled={sync.busy} onClick={() => {
+        <button type="button" className="text-button" disabled={sync.unlinking} onClick={() => {
           setShowCode(false)
-          void sync.disconnect()
-        }}>Unlink this device</button>
+          setSetupForm(undefined)
+          sync.disconnect()
+        }}>{sync.unlinking ? 'Unlinking this device' : 'Unlink this device'}</button>
       </div>
       {showCode && <div className="garden-imports-fields">
         <label>Garden link code
@@ -78,16 +80,19 @@ export default function GardenSyncPanel({
       <form className="garden-imports-fields" onSubmit={event => {
         event.preventDefault()
         const code = String(new FormData(event.currentTarget).get('pilotCode') ?? '')
+        setSetupForm('start')
         void sync.connect('start', code)
       }}>
         <h3>Start on the device with your garden</h3>
         <p>Enter the pilot code here. This creates a garden link code for your other device.</p>
         <label>Pilot code<input type="password" name="pilotCode" autoComplete="off" required /></label>
         <div><button type="submit" className="secondary-button" disabled={sync.busy}>Start a linked garden</button></div>
+        {setupForm === 'start' && <p role="status">{sync.status || (sync.busy ? 'Preparing your garden.' : '')}</p>}
       </form>
       <form className="garden-imports-fields" onSubmit={event => {
         event.preventDefault()
         const code = String(new FormData(event.currentTarget).get('linkCode') ?? '').trim().toLowerCase()
+        setSetupForm('join')
         void sync.connect('join', code)
       }}>
         <h3>Join from your other device</h3>
@@ -98,9 +103,10 @@ export default function GardenSyncPanel({
             placeholder="gom1-…" />
         </label>
         <div><button className="secondary-button" disabled={sync.busy}>Join a linked garden</button></div>
+        {setupForm === 'join' && <p role="status">{sync.status || (sync.busy ? 'Checking the linked garden.' : '')}</p>}
       </form>
     </>}
-    <p role="status">{sync.status || (sync.busy ? 'Checking garden sync…' : '')}</p>
+    {(link || sync.joinConflict || !setupForm) && <p role="status">{sync.status || (sync.busy ? 'Checking garden sync…' : '')}</p>}
     <button type="button" className="text-button" disabled={sync.busy || updating} onClick={async () => {
       if (!navigator.onLine) { setUpdateNotice('Connect to the internet to check for an app update.'); return }
       setUpdating(true)

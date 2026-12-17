@@ -56,11 +56,17 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
   const latest = useRef(garden)
   const active = useRef(false)
   const transferActive = useRef(false)
+  const syncController = useRef<AbortController | null>(null)
+  const unlinkRequested = useRef(false)
+  const automaticRetryAfter = useRef(0)
+  const consecutiveSyncErrors = useRef(0)
+  const pausedConflict = useRef<{ code:string; revision:string } | null>(null)
   const receiveProgress = useRef({ count:0, total:0 })
   const [link, setLink] = useState<SprigGardenLink>()
   const [status, setStatus] = useState(previousSetup)
   const [busy, setBusy] = useState(false)
   const [transferring, setTransferring] = useState(false)
+  const [unlinking, setUnlinking] = useState(false)
   const [lastChecked, setLastChecked] = useState<string>()
   const [joinConflict, setJoinConflict] = useState<JoinConflict>()
   useLayoutEffect(() => { latest.current = garden }, [garden])
@@ -71,12 +77,14 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     setTransferring(true)
   }
 
-  function receiveCallbacks() {
+  function receiveCallbacks(signal?: AbortSignal) {
     let received = 0
     let total = 0
     const counter = () => total ? ' ' + received + ' of ' + total + (total === 1 ? ' part received.' : ' parts received.') : ''
     return {
+      signal,
       onProgress(count: number, partCount: number) {
+        if (signal?.aborted || unlinkRequested.current) return
         beginTransfer()
         received = count
         total = partCount
@@ -84,6 +92,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
         setStatus((received === total ? 'Download complete. Checking before saving.' : 'Receiving garden. Keep this app open.') + counter())
       },
       onRetry({ stage, part }: { stage: 'manifest' | 'part' | 'legacy'; part?: number; nextAttempt: number }) {
+        if (signal?.aborted || unlinkRequested.current) return
         beginTransfer()
         const message = stage === 'part' && part ? 'Connection interrupted. Retrying download part ' + part + '.' :
           stage === 'manifest' ? 'Connection interrupted. Retrying the garden check.' : 'Connection interrupted. Retrying the download.'
@@ -92,7 +101,44 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     }
   }
 
-  async function run(task: () => Promise<void>, interactive = false, setup = false) {
+  function resetRetryWait() {
+    consecutiveSyncErrors.current = 0
+    automaticRetryAfter.current = 0
+  }
+
+  async function finishUnlink() {
+    if (active.current || !unlinkRequested.current) return
+    active.current = true
+    try {
+      await sprigDatabase.gardenLinks.delete('link')
+      resetRetryWait()
+      pausedConflict.current = null
+      setLink(undefined)
+      setLastChecked(undefined)
+      setStatus('This device is unlinked. Its garden is still here.')
+    } catch {
+      setStatus('Could not unlink this device. Your garden is unchanged. Please try again.')
+    } finally {
+      active.current = false
+      unlinkRequested.current = false
+      setUnlinking(false)
+    }
+  }
+
+  function disconnect() {
+    if (unlinkRequested.current) return
+    if (!ready) {
+      setStatus('The garden is still loading. Try unlinking again in a moment.')
+      return
+    }
+    unlinkRequested.current = true
+    setUnlinking(true)
+    setStatus('Stopping sync and unlinking. Your garden will stay on this device.')
+    syncController.current?.abort()
+    if (!active.current) void finishUnlink()
+  }
+
+  async function run(task: () => Promise<void>, interactive = false, setup = false, syncCheck = false) {
     if (active.current || !ready || !gardenSyncEnabled) {
       if (interactive && !transferActive.current) setStatus(active.current ? 'A garden sync check is already running.' : 'Garden of Mine is still getting ready. Please try again in a moment.')
       return
@@ -103,6 +149,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     try {
       await task()
     } catch (error) {
+      if (unlinkRequested.current) return
       const detail = error instanceof Error && !(error instanceof TypeError)
         ? error.message : 'Garden sync is unavailable. Your local copy is still here.'
       const progress = receiveProgress.current
@@ -110,7 +157,12 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
         ? detail + ' ' + progress.count + ' of ' + progress.total + (progress.total === 1 ? ' part received.' : ' parts received.')
         : detail
       if (setup) rememberSetup(message)
-      setStatus(message)
+      if (syncCheck) {
+        const minutes = Math.min(5, 2 ** consecutiveSyncErrors.current)
+        consecutiveSyncErrors.current = Math.min(3, consecutiveSyncErrors.current + 1)
+        automaticRetryAfter.current = Date.now() + minutes * 60_000
+        setStatus(message + ' Automatic retry in about ' + minutes + (minutes === 1 ? ' minute.' : ' minutes.') + ' Tap Sync now to retry sooner.')
+      } else setStatus(message)
     } finally {
       active.current = false
       if (transferActive.current) {
@@ -118,27 +170,38 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
         setTransferring(false)
       }
       if (interactive) setBusy(false)
+      if (unlinkRequested.current) await finishUnlink()
     }
   }
 
-  async function savedGarden() {
+  async function savedGarden(signal?: AbortSignal) {
     await waitForPendingGardenSaves()
+    signal?.throwIfAborted()
     const snapshot = await sprigDatabase.gardenSnapshots.get('current')
+    signal?.throwIfAborted()
     const current = snapshot?.gardenData
     const displayed = latest.current
     if (!snapshot || !current) throw new Error('The saved garden is still loading. Try again in a moment.')
-    const displayedFingerprint = await gardenSyncFingerprint(displayed)
-    const { fingerprint, partCount } = await describeGardenSyncSnapshot(current)
+    const displayedFingerprint = await gardenSyncFingerprint(displayed, signal)
+    const { fingerprint, partCount } = await describeGardenSyncSnapshot(current, signal)
+    signal?.throwIfAborted()
     if (displayed !== latest.current || displayedFingerprint !== fingerprint) {
       throw new Error('This tab and the saved garden differ. Reopen the app before syncing.')
     }
     return { current, displayed, updatedAt: snapshot.updatedAt, fingerprint, partCount }
   }
 
-  async function reconcile(interactive = false) {
+  async function reconcile(interactive: boolean, signal: AbortSignal) {
     const currentLink = await sprigDatabase.gardenLinks.get('link')
+    signal.throwIfAborted()
     setLink(currentLink)
     if (!currentLink) return
+    const paused = pausedConflict.current
+    if (paused?.code === currentLink.code && paused.revision === currentLink.revision) {
+      if (!interactive) return
+    } else if (paused) {
+      pausedConflict.current = null
+    }
     if (!navigator.onLine) {
       setStatus('Offline. Changes stay in this app until you reconnect.')
       return
@@ -150,17 +213,21 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     }
 
     if (interactive) setStatus('Checking for a newer garden. Keep this app open.')
-    const { current, displayed, updatedAt, fingerprint } = await savedGarden()
-    const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision, receiveCallbacks())
+    const { current, displayed, updatedAt, fingerprint } = await savedGarden(signal)
+    const remote = await fetchLinkedGarden(currentLink.code, currentLink.revision, receiveCallbacks(signal))
+    signal.throwIfAborted()
     setLastChecked(new Date().toISOString())
     let sent = false
-    const unchanged = await matchesGardenSyncBaseline(current, fingerprint, currentLink.fingerprint)
+    const unchanged = await matchesGardenSyncBaseline(current, fingerprint, currentLink.fingerprint, signal)
     let revision = currentLink.revision
     let incoming: GardenData | undefined
     let nextFingerprint = fingerprint
     if (remote) {
-      const remoteFingerprint = await gardenSyncFingerprint(remote.garden)
+      const remoteFingerprint = await gardenSyncFingerprint(remote.garden, signal)
+      signal.throwIfAborted()
       if (!unchanged && fingerprint !== remoteFingerprint) {
+        resetRetryWait()
+        pausedConflict.current = { code:currentLink.code, revision:currentLink.revision }
         setStatus('Both devices changed this garden. Sync paused and both copies are preserved. Export a backup on each device.')
         return
       }
@@ -168,18 +235,23 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       nextFingerprint = remoteFingerprint
       if (fingerprint !== remoteFingerprint) incoming = remote.garden
     } else if (!unchanged) {
-      const updated = await sendLinkedGarden(currentLink.code, revision, current, fingerprint)
+      const updated = await sendLinkedGarden(currentLink.code, revision, current, fingerprint, undefined, undefined, undefined, signal)
+      signal.throwIfAborted()
       if (!updated) {
+        resetRetryWait()
         setStatus('A newer copy is available. Sync will check both gardens again.')
         return
       }
       revision = updated
       sent = true
     } else {
+      resetRetryWait()
+      pausedConflict.current = null
       setStatus('Garden is up to date.')
       return
     }
 
+    signal.throwIfAborted()
     if (incoming && (latest.current !== displayed ||
       document.querySelector('.form-backdrop, [aria-modal="true"]') ||
       document.activeElement?.matches('input, textarea, select, [contenteditable="true"]'))) {
@@ -192,22 +264,42 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       ...(sent ? { lastSent: makeGardenSyncReceipt(current, revision, syncedAt) } : {}),
       ...(incoming ? { lastReceived: makeGardenSyncReceipt(incoming, revision, syncedAt) } : {}),
     }
-    if (await commitGardenSync(updatedAt, currentLink, next, incoming)) {
+    if (await commitGardenSync(updatedAt, currentLink, next, incoming, signal)) {
+      // If a database commit had already finished, show the committed copy.
+      // An unlink requested earlier aborts before the transaction can save it.
+      resetRetryWait()
+      pausedConflict.current = null
       if (incoming && latest.current === displayed) {
         latest.current = incoming
         applyGarden(incoming)
       }
       setLink(next)
+      if (unlinkRequested.current) return
       setStatus(incoming ? 'Linked garden received and saved here.' : sent ? 'Garden sent from this device.' : 'Garden is up to date.')
     } else {
       setStatus('Couldn’t record this sync check. The app will check both gardens again.')
     }
   }
 
+  function runSync(interactive = false) {
+    if (unlinkRequested.current || (!interactive && Date.now() < automaticRetryAfter.current)) return
+    return run(async () => {
+      const controller = new AbortController()
+      syncController.current = controller
+      try {
+        await reconcile(interactive, controller.signal)
+      } catch (error) {
+        if (!controller.signal.aborted) throw error
+      } finally {
+        syncController.current = null
+      }
+    }, interactive, false, true)
+  }
+
   // Reuse the current App callbacks without restarting the timer on every edit.
   const synchronize = useRef<() => void>(() => {})
   useLayoutEffect(() => {
-    synchronize.current = () => { void run(reconcile) }
+    synchronize.current = () => { void runSync() }
   })
   useEffect(() => {
     if (!ready || !gardenSyncEnabled) return
@@ -230,6 +322,9 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     setStatus(preparing)
     if (await sprigDatabase.gardenLinks.get('link')) throw new Error('This app already has a linked garden.')
     if (!navigator.onLine) throw new Error('Connect to the internet to link this garden. Your records are still here.')
+    if (mode === 'start' && /^gom1-/i.test(enteredCode.trim())) {
+      throw new Error('That is a garden link code. To start a new link, enter the reusable sync pilot code instead.')
+    }
     const { current, displayed, updatedAt, fingerprint, partCount } = await savedGarden()
     const code = mode === 'start' ? pendingCode() : enteredCode.trim()
     let revision: string
@@ -356,15 +451,10 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
 
   return {
     enabled: gardenSyncEnabled,
-    link, status, busy: busy || transferring, connect, lastChecked,
+    link, status, busy: busy || transferring || unlinking, unlinking, connect, lastChecked,
     joinConflict: joinConflict ? { backupRequested: joinConflict.backupRequested } : undefined,
     keepBrowserGarden, backupBrowserGarden, replaceBrowserGarden,
-    syncNow: () => run(() => reconcile(true), true),
-    disconnect: () => run(async () => {
-      await sprigDatabase.gardenLinks.delete('link')
-      setLink(undefined)
-      setLastChecked(undefined)
-      setStatus('This device is unlinked. Its garden is still here.')
-    }, true),
+    syncNow: () => runSync(true),
+    disconnect,
   }
 }
