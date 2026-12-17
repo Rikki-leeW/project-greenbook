@@ -1,5 +1,6 @@
 import { PlaceMoveHistory } from '../components/knowledge/GrowingPlaceMap'
-import GrowingPlaceLayout from '../components/knowledge/GrowingPlaceLayout'
+import GrowingPlaceLayout, { type GrowingPlaceLayoutHandle } from '../components/knowledge/GrowingPlaceLayout'
+import { useRef } from 'react'
 import { BackToTop } from '../components/layout/GardenPage'
 import type {
   CSSProperties,
@@ -50,6 +51,8 @@ interface GrowingPlaceDetailProps {
 
   onOpenGrowingPlaces:
     () => void
+
+  onOpenGardenMap: () => void
 
   onEdit:
     () => void
@@ -177,6 +180,7 @@ function makeSafeFileName(
   return value
     .trim()
     .replace(
+      // eslint-disable-next-line no-control-regex -- Download filenames cannot contain control characters.
       /[<>:"/\\|?*\u0000-\u001F]/g,
       '',
     )
@@ -324,6 +328,7 @@ export default function GrowingPlaceDetail({
   journeyBackLabel,
   onBack,
   onOpenGrowingPlaces,
+  onOpenGardenMap,
   onEdit,
   onDelete,
   onOpenPlant,
@@ -331,6 +336,7 @@ export default function GrowingPlaceDetail({
   onOpenRecipe,
   onNavigate,
 }: GrowingPlaceDetailProps) {
+  const layoutRef = useRef<GrowingPlaceLayoutHandle>(null)
 
   const plantsHere =
     plants
@@ -611,12 +617,13 @@ export default function GrowingPlaceDetail({
 
 
         <div className="field-actions">
+          <button type="button" className="secondary-button" onClick={onOpenGardenMap}>Back to Garden Map</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id)}>What can I plant here?</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, true)}>Plan what goes here next</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, false, 'pair')}>Companion planting</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, false, 'soil')}>Soil care and rotation</button>
         </div>
-        <GrowingPlaceLayout key={growingPlace.id} place={growingPlace} plants={plantsHere} onSave={onSaveLayout} onOpenPlant={onOpenPlant} />
+        <GrowingPlaceLayout ref={layoutRef} key={growingPlace.id} place={growingPlace} plants={plantsHere} onSave={onSaveLayout} onOpenPlant={onOpenPlant} />
         {compostSection}
         <PlaceMoveHistory place={growingPlace} />
         <WeatherRangeView label="View weather assigned to this Growing Place" readings={weatherReadings}
@@ -809,14 +816,10 @@ export default function GrowingPlaceDetail({
             <div>
               {plantsHere.map(
                 plant => (
+                  <div key={plant.id} className="field-actions">
                   <button
-                    key={
-                      plant.id
-                    }
                     type="button"
-                    style={
-                      relationshipRowStyle
-                    }
+                    style={{ ...relationshipRowStyle, flex: '1 1 15rem', width: 'auto' }}
                     onClick={() =>
                       onOpenPlant(
                         plant.id,
@@ -856,6 +859,9 @@ export default function GrowingPlaceDetail({
                       →
                     </span>
                   </button>
+                  <button type="button" className="field-button" aria-label={`Place ${getPlantLabel(plant)} on map`}
+                    onClick={() => layoutRef.current?.placeStory(plant.id)}>Place on map</button>
+                  </div>
                 ),
               )}
             </div>

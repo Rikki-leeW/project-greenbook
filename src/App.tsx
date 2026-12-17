@@ -41,6 +41,7 @@ import GardenPlaces, {
 
 import Compost, { CompostApplicationForm, CompostHistory } from './pages/Compost';
 import GrowingPlaceDetail from './pages/GrowingPlaceDetail';
+import { gardenMapHash } from './components/navigation/appNavigation';
 import BackupRestore from './pages/BackupRestore';
 import GardenSyncPanel from './components/navigation/GardenSyncPanel';
 import useGardenSync from './hooks/useGardenSync';
@@ -6572,6 +6573,11 @@ function App() {
               'growing-places',
             )
           }
+
+          onOpenGardenMap={() => {
+            window.location.hash = gardenMapHash + '?' + new URLSearchParams({ place: selectedGrowingPlace.id });
+            handleNavigate('growing-places');
+          }}
 
           onOpenGrowingPlaces={() =>
             handleNavigate(

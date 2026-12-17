@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import type { GrowingPlace, LayoutBoundary as Boundary, PlantStory } from '../../types'
 import LayoutBoundary from './LayoutBoundary'
 import MapPrintButton from './MapPrintButton'
@@ -12,18 +12,30 @@ import './field-guide.css'
 
 type Marker = NonNullable<GrowingPlace['layoutMarkers']>[number]
 type Stroke = NonNullable<GrowingPlace['layoutStrokes']>[number]
+type Point = { x: number; y: number }
+export type GrowingPlaceLayoutHandle = { placeStory: (id: string) => void }
+const storyName = (plant: PlantStory) => plant.displayName || plant.variety || plant.plantName || 'Plant Story'
 const markerLabels = { plant: '', orchard: '', forage: '', trellis: 'Trellis', building: 'Building', round: 'Round feature', text: '' }
 
 interface Props {
+  ref?: Ref<GrowingPlaceLayoutHandle>
   place: GrowingPlace
   plants: PlantStory[]
   onSave: (place: GrowingPlace, newStories?: PlantStory[]) => void
   onOpenPlant: (id: string) => void
 }
 
-export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant }: Props) {
+export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenPlant }: Props) {
   const savedBoundary = boundaryForLayout(place)
   const [editing, setEditing] = useState(false)
+  const [chosenStory, setChosenStory] = useState('')
+  const [storySearch, setStorySearch] = useState('')
+  const [storyPage, setStoryPage] = useState(0)
+  const [keyboardPosition, setKeyboardPosition] = useState<Point>()
+  const [hoveredDrop, setHoveredDrop] = useState<{ id: string; x: number; y: number; over: boolean }>()
+  const storyDrag = useRef<{ id: string; pointer: number; x: number; y: number }>(null)
+  const skipStoryClick = useRef(false)
+  const layout = useRef<HTMLElement>(null)
   const [boundaryDraft, setBoundaryDraft] = useState<Boundary>()
   const [traceBoundary, setTraceBoundary] = useState(false)
   const [spreadDraft, setSpreadDraft] = useState<NonNullable<Marker['spread']>>()
@@ -64,6 +76,41 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
     onSave({ ...place, layoutMarkers: next }, stories)
     setNotice(stories.length ? 'Layout and Plant Stories saved.' : 'Layout saved.')
   }
+  const withinBoard = (x: number, y: number) => {
+    const rect = board.current?.getBoundingClientRect()
+    return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+  }
+  const bounded = (value: number) => Math.max(0, Math.min(100, value))
+  function placeExistingStory(id: string, point: Point) {
+    const plant = plants.find(p => p.id === id)
+    if (!plant) return
+    const already = markers.find(marker => marker.plantId === id)
+    const name = storyName(plant)
+    const marker: Marker = already ? {
+      ...already, ...point,
+      ...(already.spread?.length ? { spread: already.spread.map(p => ({
+        x:bounded(p.x + point.x - already.x), y:bounded(p.y + point.y - already.y),
+      })) } : {}),
+    } : { ...point, id:crypto.randomUUID(), label:name, kind:'plant', plantId:id }
+    save(already ? markers.map(m => m.id === already.id ? marker : m) : [...markers, marker])
+    setSelectedId(marker.id)
+    setChosenStory('')
+    setKeyboardPosition(undefined)
+    setNotice(already ? name + ' marker moved. The Plant Story stays here.' : name + ' is on the map and stays in Plant Stories.')
+  }
+  function chooseExistingStory(id: string, scroll = false) {
+    const plant = plants.find(p => p.id === id)
+    if (!plant || boundaryDraft || spreadDraft) return
+    setAction(undefined)
+    setGrouping(false)
+    setGroupIds([])
+    setChosenStory(id)
+    setKeyboardPosition(undefined)
+    setNotice('Choose where to place ' + storyName(plant) + '.')
+    if (scroll) layout.current?.scrollIntoView({ block:'start' })
+    board.current?.focus({ preventScroll:true })
+  }
+  useImperativeHandle(ref, () => ({ placeStory: id => chooseExistingStory(id, true) }))
   const clamp = (value: number) => Math.min(89, Math.max(11, Math.round(value)))
   const position = (clientX: number, clientY: number, margin = 11) => {
     const rect = board.current!.getBoundingClientRect()
@@ -183,21 +230,39 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
     setAction(action === next ? undefined : next)
   }
 
-  return <section id="sprig-place-layout" className="field-guide" aria-label="Planting layout">
+  const chosenPlant = plants.find(story => story.id === chosenStory)
+  const draggedPlant = plants.find(story => story.id === hoveredDrop?.id)
+  const nameCount = new Map<string, number>()
+  for (const story of plants) nameCount.set(storyName(story), (nameCount.get(storyName(story)) ?? 0) + 1)
+  const nameSequence = new Map<string, number>()
+  const storyLabels = new Map(plants.map(plant => {
+    const name = storyName(plant), number = (nameSequence.get(name) ?? 0) + 1
+    nameSequence.set(name, number)
+    const date = plant.sownDate || plant.plantedDate || plant.enteredDate?.slice(0, 10)
+    return [plant.id, (nameCount.get(name) ?? 0) > 1 ? name + ' (' + number + (date ? ', ' + date : '') + ')' : name]
+  }))
+  const filteredStories = plants.filter(plant => storyLabels.get(plant.id)?.toLowerCase().includes(storySearch.trim().toLowerCase()))
+  const pageCount = Math.max(1, Math.ceil(filteredStories.length / 8))
+  const visiblePage = Math.min(storyPage, pageCount - 1)
+  const trayStories = filteredStories.slice(visiblePage * 8, (visiblePage + 1) * 8)
+
+  return <section ref={layout} id="sprig-place-layout" className="field-guide" aria-label="Planting layout">
     <div className="field-heading"><div><p className="section-label">Inside {place.name}</p><h3>Planting layout</h3></div></div>
     <div className="field-actions">
-      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" aria-pressed={editing} onClick={() => { setEditing(!editing); setAction(undefined); setGrouping(false); setGroupIds([]) }}>{editing ? 'Done editing' : 'Edit layout'}</button>}
+      {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" aria-pressed={editing} onClick={() => { setEditing(!editing); setAction(undefined); setGrouping(false); setGroupIds([]); setChosenStory(''); setKeyboardPosition(undefined) }}>{editing ? 'Done editing' : 'Edit layout'}</button>}
       {!boundaryDraft && !spreadDraft && <button type="button" className="field-button" onClick={() => {
         setEditing(false)
         setAction(undefined)
         setGrouping(false)
         setGroupIds([])
         setTraceBoundary(false)
+        setChosenStory('')
+        setKeyboardPosition(undefined)
         setBoundaryDraft(savedBoundary ?? { shape: 'rectangle' })
       }}>Edit boundary</button>}
-      <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={!!boundaryDraft || !!spreadDraft || !!action} />
+      <MapPrintButton getMap={() => board.current} title={place.name + ' planting layout'} disabled={!!boundaryDraft || !!spreadDraft || !!action || !!chosenStory || !!hoveredDrop} />
       <button type="button" className="field-button field-label-toggle" aria-pressed={showLabels} onClick={() => setShowLabels(!showLabels)}>Show all labels</button>
-      {editing && !spreadDraft && <button type="button" className="field-button" disabled={!undo} onClick={() => {
+      {(editing || !!undo) && !spreadDraft && !boundaryDraft && !chosenStory && <button type="button" className="field-button" disabled={!undo} onClick={() => {
         if (!undo) return
         onSave({ ...place, layoutMarkers: undo })
         setUndo(undefined)
@@ -242,7 +307,7 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
         <button type="button" className="field-button" onClick={() => setSpreadDraft(undefined)}>Cancel</button>
       </div>
     </div>}
-    {editing && !grouping && !spreadDraft && <>
+    {editing && !grouping && !spreadDraft && !chosenStory && <>
       <div className="field-controls">
         <label>Marker type<select value={kind} onChange={event => { setKind(event.target.value as Marker['kind']); setLabel(''); setAction(undefined) }}><option value="plant">Plant</option><option value="orchard">Orchard block</option><option value="forage">Forage patch</option><option value="trellis">Trellis</option><option value="building">Building</option><option value="round">Round feature</option><option value="text">Text</option></select></label>
         {kind === 'plant' && plants.length > 0 && <label>Plant Story<select value={plantId} onChange={event => { setPlantId(event.target.value); setAction(undefined) }}>
@@ -292,7 +357,89 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
       <button type="button" className="field-button" disabled={groupIds.length < 2} onClick={groupExistingRow}>Save row</button>
       <button type="button" className="field-button" onClick={() => { setGrouping(false); setGroupIds([]) }}>Cancel</button>
     </div>}
-    <div className="field-bed" ref={board} data-editing={editing} data-action={boundaryDraft && traceBoundary ? 'draw' : action} data-show-labels={showLabels}
+    {!boundaryDraft && !spreadDraft && !grouping && !!plants.length && <div className="field-story-tray">
+      <p id="sprig-story-placement-help"><strong>Plant Stories already here</strong><br />Drag a name onto the map, or tap a name and then tap its spot.</p>
+      {plants.length > 8 && <label>Find a Plant Story <input type="search" value={storySearch} onChange={event => {
+        setStorySearch(event.target.value); setStoryPage(0)
+      }} /></label>}
+      <div className="field-story-tray-names" role="group" aria-label="Plant Stories already here">
+        {trayStories.map(plant => {
+          const label = storyLabels.get(plant.id) ?? storyName(plant)
+          const mapped = markers.some(marker => marker.plantId === plant.id)
+          return <button type="button" key={plant.id} className="field-button field-story-chip" aria-pressed={chosenStory === plant.id}
+            aria-label={(mapped ? 'Move ' : 'Place ') + label + ' on the map'}
+            onDragStart={event => event.preventDefault()}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return
+              skipStoryClick.current = false
+              storyDrag.current = { id:plant.id, pointer:event.pointerId, x:event.clientX, y:event.clientY }
+              event.currentTarget.setPointerCapture(event.pointerId)
+            }}
+            onPointerMove={event => {
+              const start = storyDrag.current
+              if (!start || start.id !== plant.id || start.pointer !== event.pointerId ||
+                Math.hypot(event.clientX-start.x,event.clientY-start.y)<6) return
+              skipStoryClick.current = true
+              setHoveredDrop({ id:plant.id, x:event.clientX, y:event.clientY, over:withinBoard(event.clientX,event.clientY) })
+            }}
+            onPointerUp={event => {
+              const start = storyDrag.current
+              if (start?.pointer !== event.pointerId) return
+              storyDrag.current = null
+              setHoveredDrop(undefined)
+              if (!skipStoryClick.current) return
+              if (withinBoard(event.clientX,event.clientY)) {
+                setAction(undefined)
+                placeExistingStory(plant.id, position(event.clientX,event.clientY,5))
+                return
+              }
+              setNotice('No change. Drop the Plant Story on the map to place it.')
+            }}
+            onPointerCancel={() => { storyDrag.current=null; setHoveredDrop(undefined) }}
+            onLostPointerCapture={() => { storyDrag.current=null; setHoveredDrop(undefined) }}
+            onClick={event => { if (!skipStoryClick.current || event.detail === 0) chooseExistingStory(plant.id) }}
+          >{label}{mapped && <small>On map</small>}</button>
+        })}
+      </div>
+      {!trayStories.length && <p>No matching Plant Stories.</p>}
+      {pageCount > 1 && <div className="field-actions">
+        <button type="button" className="field-button" disabled={visiblePage === 0} onClick={() => setStoryPage(visiblePage - 1)}>Previous names</button>
+        <span>{visiblePage + 1} of {pageCount}</span>
+        <button type="button" className="field-button" disabled={visiblePage === pageCount - 1} onClick={() => setStoryPage(visiblePage + 1)}>More names</button>
+      </div>}
+    </div>}
+    {chosenPlant && <div className="field-actions"><strong>Placing {storyName(chosenPlant)}:</strong>
+      <span>Tap its spot, or use arrows and Enter.</span>
+      <button type="button" className="field-button" onClick={() => { setChosenStory(''); setKeyboardPosition(undefined); setNotice('Placement cancelled.') }}>Cancel placement</button>
+    </div>}
+    {draggedPlant && hoveredDrop && <div className="field-story-ghost" aria-hidden="true" style={{ left:hoveredDrop.x, top:hoveredDrop.y }}>
+      {storyName(draggedPlant)}
+    </div>}
+    <div className="field-bed field-planting-map" ref={board} data-editing={editing}
+      data-action={chosenStory ? 'place-story' : boundaryDraft && traceBoundary ? 'draw' : action}
+      data-drop-target={hoveredDrop?.over}
+      data-show-labels={showLabels} tabIndex={chosenStory ? 0 : -1} role="region" aria-label="Planting map"
+      aria-describedby={plants.length ? 'sprig-story-placement-help' : undefined}
+      onClickCapture={event => {
+        if (!chosenStory || boundaryDraft || spreadDraft) return
+        event.stopPropagation()
+        placeExistingStory(chosenStory, position(event.clientX,event.clientY,5))
+      }}
+      onKeyDown={event => {
+        if (!chosenStory || event.target !== event.currentTarget) return
+        const point = keyboardPosition ?? { x:50, y:50 }
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault(); placeExistingStory(chosenStory, point); return
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault(); setChosenStory(''); setKeyboardPosition(undefined); return
+        }
+        const step: Record<string, Point> = { ArrowLeft:{x:-5,y:0}, ArrowRight:{x:5,y:0}, ArrowUp:{x:0,y:-5}, ArrowDown:{x:0,y:5} }
+        const change = step[event.key]
+        if (!change) return
+        event.preventDefault()
+        setKeyboardPosition({ x:bounded(point.x + change.x), y:bounded(point.y + change.y) })
+      }}
       data-boundary={!!(boundaryDraft ?? savedBoundary)}
       onPointerDown={event => {
         if ((action !== 'draw' && !(boundaryDraft && traceBoundary)) || !event.isPrimary || event.button !== 0) return
@@ -365,7 +512,8 @@ export default function GrowingPlaceLayout({ place, plants, onSave, onOpenPlant 
             } : undefined} />
         })}
       </svg>}
-      {!markers.length && !strokes.length && !boundaryDraft && action !== 'draw' && <p>Place plants and supports wherever they grow.</p>}
+      {!markers.length && !strokes.length && !boundaryDraft && !chosenStory && action !== 'draw' && !hoveredDrop && <p>{plants.length ? 'Drag a Plant Story here to show where it grows.' : 'Place plants and supports wherever they grow.'}</p>}
+      {chosenStory && keyboardPosition && <span aria-hidden="true" className="field-story-aim" style={{ left:keyboardPosition.x+'%', top:keyboardPosition.y+'%' }}>+</span>}
       <svg className="field-drawing" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {(strokePreview ? [...strokes, strokePreview] : strokes).map(stroke => <polyline key={stroke.id}
           points={stroke.points.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke={stroke.color}

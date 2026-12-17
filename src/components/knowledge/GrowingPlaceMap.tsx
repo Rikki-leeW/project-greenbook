@@ -82,7 +82,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
   const [selectedId, setSelectedId] = useState(initialPlaceId)
   const [selectedFeatureId, setSelectedFeatureId] = useState('')
   const [labelMove, setLabelMove] = useState<string>()
-  const [showNested, setShowNested] = useState(false)
+  const [showNested, setShowNested] = useState(() => Boolean(places.find(p => p.id === initialPlaceId)?.mapParentPlaceId))
   const [surfaceId, setSurfaceId] = useState<string>()
   const [tall, setTall] = useState(false)
   const trace = useRef<{ pointer: number; points: MapPoint[] }>(null)
