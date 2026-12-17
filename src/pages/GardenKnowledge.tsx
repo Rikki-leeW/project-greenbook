@@ -71,6 +71,8 @@ interface GardenKnowledgeProps {
     gardenData:
         GardenData;
 
+    justSavedObservationId?: string;
+
     initialRecord?:
         GardenKnowledgeRecordDestination |
         null;
@@ -1685,6 +1687,7 @@ export default function GardenKnowledge({
     view,
     gardenData,
     initialRecord,
+    justSavedObservationId,
     journeyBackLabel,
     onJourneyBack,
     onGardenDataChange,
@@ -4447,6 +4450,10 @@ export default function GardenKnowledge({
 
             return (
                 <div className="sprig-knowledge-detail">
+                    {!isEditing && justSavedObservationId === selectedNote.id && <div className="field-crop">
+                        <p role="status"><strong>Observation saved.</strong> Add a date, photo or plant link now, or come back later.</p>
+                        <button type="button" className="field-button" onClick={() => startEditNote(selectedNote)}>Add details</button>
+                    </div>}
                     <div className="sprig-knowledge-detail-toolbar">
                         <button
                             type="button"

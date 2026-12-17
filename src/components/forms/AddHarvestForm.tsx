@@ -65,7 +65,7 @@ interface AddHarvestFormProps {
 
   onSaveHarvest: (
     harvest: HarvestRecord,
-  ) => void
+  ) => void | Promise<void>
 
   onClose: () => void
 }
@@ -1047,11 +1047,14 @@ export default function AddHarvestForm({
      SAVE HARVEST
   ======================================= */
 
-  function handleSubmit(
+  const [saveError, setSaveError] = useState('')
+
+  async function handleSubmit(
     event:
       FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault()
+    setSaveError('')
 
     if (
       isSubmittingRef.current
@@ -1219,7 +1222,7 @@ export default function AddHarvestForm({
       }
 
     try {
-      onSaveHarvest(
+      await onSaveHarvest(
         savedHarvest,
       )
     }
@@ -1230,6 +1233,7 @@ export default function AddHarvestForm({
         'Unable to save Harvest:',
         error,
       )
+      setSaveError('The harvest could not be saved. Your entries are still here; please try again.')
 
       isSubmittingRef.current =
         false
@@ -1254,6 +1258,7 @@ export default function AddHarvestForm({
                 ? 'Record what happened'
                 : isQuick ? 'Record a harvest' : 'Gather a Harvest'}
           </h2>
+          {saveError && <p role="alert">{saveError}</p>}
 
           <button
             type="button"

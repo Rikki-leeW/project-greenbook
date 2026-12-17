@@ -670,6 +670,7 @@ export default function GrowingPlaceLayout({ ref, place, plants, onSave, onOpenP
       {selected.kind === 'orchard' && selectedPlant && <span>{selectedPlant.currentQuantity ?? selectedPlant.quantity} trees in this block. To track a tree separately, open the story and choose Separate this planting.</span>}
       {selected.kind === 'plant' && !selectedPlant && <span>Marker only</span>}
       {selectedPlant && <button type="button" className="field-button" onClick={() => onOpenPlant(selectedPlant.id)}>Open Plant Story</button>}
+      {selectedPlant && <small>Open the story to edit this plant, add photos or see its history.</small>}
       {selectedPlant && selected.kind === 'plant' && !selected.seedBatch && <div className="field-spread-control"><button type="button" className="field-button" onClick={() => {
         setAction(undefined)
         setSpreadDraft(selected.spread ?? [])

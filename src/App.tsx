@@ -401,6 +401,8 @@ function App() {
 
 
   const [isQuickObservationOpen, setIsQuickObservationOpen] = useState(false);
+  const [justSavedObservationId, setJustSavedObservationId] = useState<string>();
+  const [justSavedHarvestId, setJustSavedHarvestId] = useState<string>();
   const [placeChangeEditorId, setPlaceChangeEditorId] = useState<string>();
 
   const [sprigJournalNotes, setSprigJournalNotes] = useState<string>();
@@ -5593,11 +5595,8 @@ function App() {
   }
 
 
-  function handleAddHarvest(
-    newHarvest:
-      HarvestRecord,
-  ) {
-    const updatedGardenData = {
+  function gardenWithNewHarvest(newHarvest: HarvestRecord): GardenData {
+    return {
       ...gardenData,
       gardenNotes: gardenData.gardenNotes?.map(note => note.id === newHarvest.sourceObservationId
         ? { ...note, relationships: [...(note.relationships ?? []), {
@@ -5615,16 +5614,13 @@ function App() {
           newHarvest,
           gardenData.plantStories,
         ),
-    }
+    };
+  }
 
-
-    setGardenData(
-      updatedGardenData,
-    )
-
-    saveGardenData(
-      updatedGardenData,
-    )
+  function handleAddHarvest(newHarvest: HarvestRecord) {
+    const updatedGardenData = gardenWithNewHarvest(newHarvest);
+    setGardenData(updatedGardenData);
+    saveGardenData(updatedGardenData);
   }
 
 
@@ -6258,6 +6254,7 @@ function App() {
     return (
       <>
         <HarvestDetail
+          justQuickSaved={justSavedHarvestId === selectedHarvest.id}
           harvest={
             selectedHarvest
           }
@@ -7522,6 +7519,7 @@ if (
           mapPlans={gardenData.plans ?? []}
           onSaveMapFeatures={gardenMapFeatures => handleGardenKnowledgeDataChange({ ...gardenData, gardenMapFeatures })}
           onCreateMapPlace={handleAddGrowingPlace}
+          onEditMapPlace={setGrowingPlaceToEdit}
           onPlantingAdvice={id => openPlantingAdvice(id, false, undefined, true)}
           onUpdatePlace={handleUpdateGrowingPlace}
           gardenPlaces={
@@ -8137,6 +8135,7 @@ if (
     return (
       <>
         <GardenKnowledge
+          justSavedObservationId={justSavedObservationId}
           view={
             knowledgeView
           }
@@ -9081,6 +9080,7 @@ if (
             if (!await saveGardenData(next)) return false;
             setGardenData(next);
             setIsQuickObservationOpen(false);
+            setJustSavedObservationId(note.id);
             handleOpenKnowledgeRecord('garden-note', note.id);
             return true;
           }}
@@ -9095,8 +9095,11 @@ if (
           events={gardenData.events}
           harvests={gardenData.harvests}
           products={gardenData.products ?? []}
-          onSaveHarvest={harvest => {
-            handleAddHarvest(harvest);
+          onSaveHarvest={async harvest => {
+            const next = gardenWithNewHarvest(harvest);
+            if (!await saveGardenData(next)) throw new Error('Harvest not saved');
+            setGardenData(next);
+            setJustSavedHarvestId(harvest.id);
             handleCloseHarvestEditor();
             handleOpenHarvestRecord(harvest.id);
           }}

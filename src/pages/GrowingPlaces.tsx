@@ -64,6 +64,7 @@ interface GrowingPlacesProps {
   mapPlans: GardenPlan[];
   onSaveMapFeatures: (features: GardenMapFeature[]) => void;
   onCreateMapPlace: (place: GrowingPlace) => void;
+  onEditMapPlace: (place: GrowingPlace) => void;
   onUpdatePlace: (place: GrowingPlace) => void;
 
   growingSetups: GrowingSetup[];
@@ -841,6 +842,7 @@ export default function GrowingPlaces({
   mapPlans,
   onSaveMapFeatures,
   onCreateMapPlace,
+  onEditMapPlace,
   onUpdatePlace,
   growingSetups,
   ingredients,
@@ -2807,7 +2809,7 @@ return (
         <button type="button" className="field-button" aria-pressed={placeView === 'map'} onClick={() => setPlaceView('map')}>Map</button>
       </div>}
       {section === 'places' && placeView === 'map'
-        ? <GrowingPlaceMap key={mapPlaceId + ':' + mapOpenRequest} initialPlaceId={mapPlaceId} places={gardenPlaces} plants={mapPlants} plans={mapPlans} mapFeatures={gardenMapFeatures} onSaveFeatures={onSaveMapFeatures} onCreatePlace={onCreateMapPlace} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onPlantingAdvice={onPlantingAdvice} />
+        ? <GrowingPlaceMap key={mapPlaceId + ':' + mapOpenRequest} initialPlaceId={mapPlaceId} places={gardenPlaces} plants={mapPlants} plans={mapPlans} mapFeatures={gardenMapFeatures} onSaveFeatures={onSaveMapFeatures} onCreatePlace={onCreateMapPlace} onUpdate={onUpdatePlace} onOpen={onOpenPlace} onEditPlace={onEditMapPlace} onPlantingAdvice={onPlantingAdvice} />
         : <div className="growing-browser-layout">
         <aside className="collection-search-panel growing-browser-tools">
           <div className="collection-search-heading growing-browser-tools-heading">

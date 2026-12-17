@@ -68,9 +68,10 @@ interface Props {
   onCreatePlace: (place: GrowingPlace) => void
   onUpdate: (place: GrowingPlace) => void
   onOpen: (id: string) => void
+  onEditPlace: (place: GrowingPlace) => void
   onPlantingAdvice: (id: string) => void
 }
-export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, initialPlaceId = '', onSaveFeatures, onCreatePlace, onUpdate, onOpen, onPlantingAdvice }: Props) {
+export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, initialPlaceId = '', onSaveFeatures, onCreatePlace, onUpdate, onOpen, onEditPlace, onPlantingAdvice }: Props) {
   const features = safeMapFeatures(mapFeatures)
   const areas = features.filter(f => f.kind === 'area')
   const [editing, setEditing] = useState(false)
@@ -99,6 +100,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
   const [location, setLocation] = useState('')
   const [date, setDate] = useState(localDay())
   const [notice, setNotice] = useState('')
+  const [justCreatedPlaceId, setJustCreatedPlaceId] = useState<string>()
   const board = useRef<HTMLDivElement>(null)
   const dragging = useRef<Move | null>(null)
   const selected = places.find(p => p.id === selectedId)
@@ -191,7 +193,8 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       }
       onCreatePlace(place)
       setSelectedId(place.id); setSelectedFeatureId('')
-      setNotice('Growing Place created. Set its conditions before relying on planting advice.')
+      setJustCreatedPlaceId(place.id)
+      setNotice('')
     } else if (draft.feature) {
       const feature: GardenMapFeature = {
         id: crypto.randomUUID(), name: draft.name.trim(), kind: draft.feature, points: draft.points,
@@ -378,9 +381,14 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
   </>
   const selection = selected ? <article className="field-crop gom-map-short-panel" key={selected.id}>
     <h4>{selected.name}</h4>
+    {justCreatedPlaceId === selected.id ? <p role="status"><strong>Place saved.</strong> Add sunlight, measurements or notes now, or come back later.</p>
+      : <p>Open this place to edit its sunlight, measurements and notes, or see what’s growing.</p>}
     {mapSurfaceKinds.has(selected.kind) && <p>{places.filter(p => p.mapParentPlaceId === selected.id).length} containers placed on this surface.</p>}
     {selected.mapParentPlaceId && <p>On {places.find(p => p.id === selected.mapParentPlaceId)?.name ?? 'an unavailable surface'}.</p>}
     <div className="field-actions">
+      {justCreatedPlaceId === selected.id && <button type="button" className="field-button" onClick={() => {
+        setJustCreatedPlaceId(undefined); onEditPlace(selected)
+      }}>Add details</button>}
       <button type="button" className="field-button" onClick={() => onOpen(selected.id)}>Open Growing Place</button>
       {mapSurfaceKinds.has(selected.kind) && surface?.id !== selected.id && <button type="button" className="field-button" onClick={() => {
         setSurfaceId(selected.id);setAreaId('');setDraft(undefined);setCorner(undefined);setLabelMove(undefined)

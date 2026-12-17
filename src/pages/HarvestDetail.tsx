@@ -27,6 +27,7 @@ type DurationUnit =
 
 interface HarvestDetailProps {
     harvest: HarvestRecord;
+    justQuickSaved?: boolean;
 
     harvests: HarvestRecord[];
 
@@ -662,6 +663,7 @@ function makeSafeFileName(
 
 export default function HarvestDetail({
     harvest,
+    justQuickSaved,
     harvests,
     plants,
     journeyBackLabel,
@@ -1193,6 +1195,10 @@ export default function HarvestDetail({
       onHome={onOpenHarvests}
       navigationAriaLabel="Harvests record navigation"
     >
+      {justQuickSaved && <div className="field-crop">
+        <p role="status"><strong>Harvest saved.</strong> Add photos, link a Plant Story or fill in more details now or later.</p>
+        <button type="button" className="field-button" onClick={() => onEdit(harvest)}>Add details</button>
+      </div>}
       {matchingPlants.length === 1 && <button type="button" className="field-button" onClick={() => {
           window.location.hash = `sprig-when-to-sow?plant=${encodeURIComponent(matchingPlants[0].plantName)}`;
           onNavigate('calendar');
