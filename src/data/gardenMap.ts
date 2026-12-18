@@ -121,6 +121,33 @@ export function drivewayWidth(feature: GardenMapFeature) {
   return Number.isFinite(feature.lineWidth) ? Math.min(14, Math.max(1, feature.lineWidth!)) : 3
 }
 
+export const customMapLabels = {
+  'custom-spot': 'Add your own item',
+  'custom-line': 'Draw your own line',
+  'custom-area': 'Draw your own area',
+} as const
+
+const mapFeatureGroups: readonly [string, readonly MapFeatureKind[]][] = [
+  ['Areas and levels', ['area', 'downhill']],
+  ['Buildings and structures', ['carport', 'granny-flat', 'greenhouse', 'house', 'pergola', 'shed']],
+  ['Paths and boundaries', ['driveway', 'farm-road', 'fence', 'gate', 'path', 'retaining-wall', 'steps']],
+  ['Water and irrigation', ['bird-bath', 'irrigation', 'pond', 'pool', 'spa', 'tank', 'tap']],
+  ['Trees, shade and compost', ['canopy', 'compost', 'shade-sail', 'tree']],
+  ['Animals and grazing', ['animal-run', 'animal-shelter', 'grazing', 'trough']],
+  ['Labels and other features', ['landmark', 'sketch', 'text']],
+]
+
+export function mapPresetGroups(includeNamedArea = true) {
+  const known = new Set<MapFeatureKind>(mapFeatureGroups.flatMap(([, kinds]) => kinds))
+  const additional = (Object.keys(mapFeatureTypes) as MapFeatureKind[]).filter(kind =>
+    !known.has(kind) && !Object.hasOwn(customMapLabels, kind))
+  return [...mapFeatureGroups, ['Other', additional] as const].map(([label, kinds]) => ({
+    label,
+    kinds: [...kinds].filter(kind => includeNamedArea || kind !== 'area')
+      .sort((a, b) => mapFeatureTypes[a][0].localeCompare(mapFeatureTypes[b][0], 'en-AU')),
+  })).filter(group => group.kinds.length)
+}
+
 export function customMapChoices(features: readonly GardenMapFeature[]) {
   const seen = new Set<string>()
   return features.filter(feature => {
@@ -129,7 +156,7 @@ export function customMapChoices(features: readonly GardenMapFeature[]) {
     if (seen.has(key)) return false
     seen.add(key)
     return true
-  })
+  }).sort((a, b) => a.name.localeCompare(b.name, 'en-AU'))
 }
 
 export function fitCamera(w: number, h: number, cw: number, ch: number) {

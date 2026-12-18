@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { customMapChoices, drivewayWidth, mapFeatureTypes, safeMapFeatures, usefulDrawing, type GardenMapFeature, type MapFeatureKind, type MapPoint } from '../../data/gardenMap'
+import { customMapChoices, customMapLabels, drivewayWidth, mapFeatureTypes, mapPresetGroups, safeMapFeatures, usefulDrawing, type GardenMapFeature, type MapFeatureKind, type MapPoint } from '../../data/gardenMap'
 import './LayoutMapFeatures.css'
 
 type Props = {
@@ -191,7 +191,11 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
           <option value="">Choose what to add</option>
           {customChoices.length > 0 && <optgroup label="Your custom features">{customChoices.map(item =>
             <option key={item.id} value={'custom:' + item.id}>{item.name}</option>)}</optgroup>}
-          {Object.entries(mapFeatureTypes).map(([name, item]) => <option key={name} value={name}>{item[0]}</option>)}
+          <optgroup label="Make your own">{Object.entries(customMapLabels).map(([kind, label]) =>
+            <option key={kind} value={kind}>{label}</option>)}</optgroup>
+          {mapPresetGroups().map(group => <optgroup key={group.label} label={group.label}>
+            {group.kinds.map(kind => <option key={kind} value={kind}>{mapFeatureTypes[kind][0]}</option>)}
+          </optgroup>)}
         </select></label>
         {records.length > 0 && <label>Edit a map feature <select value={saved?.id ?? ''} onChange={event => {
           const existing = records.find(item => item.id === event.target.value)

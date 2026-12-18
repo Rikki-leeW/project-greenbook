@@ -3,10 +3,8 @@
 .gom-map-controls button { min-height: 44px; min-width: 44px; }
 .gom-map-frame { position: relative; min-width: 0; overflow: hidden; outline-offset: -2px; }
 .gom-map-transform { display: flow-root; transform-origin: 0 0; }
-.gom-map-expanded { position: fixed; inset: 0 auto auto 0; width:100%; height:100dvh; box-sizing:border-box; z-index: 2000; display:flex; flex-direction:column; background:#f8f1de; color:#243526; padding:max(.6rem,env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left)); }
+.gom-map-expanded { position: fixed; inset: 0 auto auto 0; width:100%; height:100vh; height:100dvh; box-sizing:border-box; z-index: 4500; display:flex; flex-direction:column; background:#f8f1de; color:#243526; padding:max(.6rem,env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left)); }
 .gom-map-expanded .gom-map-frame { flex:1 1 0; min-height:0; }
-.gom-map-expanded .gom-map-toolbar { max-height: 24%; overflow:auto; flex:0 1 auto; overscroll-behavior:contain; }
-.gom-map-expanded .gom-map-selection { max-height: 24%; overflow:auto; flex:0 1 auto; overscroll-behavior:contain; }
 .gom-map-selection { margin-block-start: .45rem; }
 .gom-map-vectors { position: absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .gom-map-feature-pin { position:absolute; z-index:3; transform:translate(-50%,-50%); border:1px solid #647759; border-radius:1rem; background:#fffaf0; color:#293b29; padding:.22rem .45rem; min-width:30px; max-width:12rem; font:inherit; font-size:.82rem; line-height:1.15; display:flex; gap:.25rem; align-items:center; }
@@ -42,7 +40,7 @@
 
 .gom-map-expanded .gom-map-controls { flex:0 0 auto; }
 .gom-map-quick-tools { padding:.35rem 0; }
-.gom-map-expanded .gom-map-quick-tools { flex:0 1 auto; max-height:28%; overflow:auto; overscroll-behavior:contain; }
+
 .gom-map-quick-tools p { margin:.15rem 0; }
 .gom-map-size-controls { display:flex; flex-wrap:wrap; gap:.2rem .65rem; }
 .gom-map-size-row { display:inline-flex; align-items:center; gap:.35rem; font-size:.9rem; }
@@ -52,3 +50,58 @@
 
 .gom-map-item-picker { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.25rem; font-size:.9rem; margin-inline-start:.35rem; }
 .gom-map-item-picker select { width:auto; max-width:min(100%, 15rem); }
+
+.gom-map-expanded {
+  --field-paper:#fbf6e8;
+  --field-edge:#c9cfb9;
+  --field-green:#375841;
+}
+.gom-map-expanded .gom-map-controls { gap:.25rem; margin-bottom:.25rem; }
+.gom-map-expanded .gom-map-controls .field-button,
+.gom-map-expanded .gom-map-dock .field-button {
+  font-size:.875rem;
+  line-height:1.1;
+  margin:0;
+  padding:.32rem .55rem;
+  min-height:44px;
+}
+.gom-map-expanded .gom-map-frame { background:#f3ecd8; border-radius:.45rem; }
+.gom-map-dock { flex:0 0 auto; min-width:0; }
+.gom-map-expanded .gom-map-quick-tools {
+  box-sizing:border-box;
+  height:clamp(76px, 17dvh, 132px);
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.gom-map-expanded .gom-map-size-controls { display:inline-flex; margin-inline:.2rem; }
+.gom-map-expanded .gom-map-item-picker { font-size:.85rem; margin:.12rem .25rem 0 0; }
+.gom-map-expanded .gom-map-short-panel { margin:0; }
+.gom-map-dock-buttons { display:flex; gap:.25rem; flex-wrap:wrap; }
+.gom-map-tray {
+  position:absolute;
+  inset:auto max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left));
+  z-index:8;
+  display:flex;
+  flex-direction:column;
+  max-height:52%;
+  background:var(--field-paper);
+  border:1px solid var(--field-edge);
+  border-radius:.8rem;
+  box-shadow:0 5px 22px #24352636;
+}
+.gom-map-tray-header { display:flex; align-items:center; justify-content:space-between; gap:.35rem; padding:.35rem .55rem; }
+.gom-map-tray-header .field-button { min-height:44px; }
+.gom-map-tray-body { overflow:auto; overscroll-behavior:contain; padding:0 .55rem .55rem; }
+.gom-map-view select {
+  appearance:none;
+  -webkit-appearance:none;
+  color:#253e2d;
+  border:1px solid #a6b39e;
+  border-radius:.65rem;
+  background:#fffdf4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='m3 4 5 5 5-5' fill='none' stroke='%2352694d' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .65rem center;
+  background-size:1rem .75rem;
+  min-height:44px;
+  min-width:0;
+  max-width:100%;
+  padding:.35rem 2rem .35rem .65rem;
+}

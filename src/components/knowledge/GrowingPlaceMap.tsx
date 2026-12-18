@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { GrowingPlace, GardenPlan, PlantStory } from '../../types'
 import {
-  customMapChoices, drivewayWidth, drawablePlaces, mapContainerKinds, mapFeatureTypes, mapSurfaceKinds, outlineForPlace,
+  customMapChoices, customMapLabels, drivewayWidth, drawablePlaces, mapContainerKinds, mapFeatureTypes, mapPresetGroups, mapSurfaceKinds, outlineForPlace,
   propertyAreaId, safeMapFeatures, usefulDrawing,
   type DrawablePlace, type GardenMapFeature, type MapFeatureKind, type MapGeometry, type MapPoint,
 } from '../../data/gardenMap'
@@ -383,7 +383,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
       {!!places.length && <label>Place an existing Growing Place<select value="" onChange={event => {
         const place = places.find(p => p.id === event.target.value)
         if (place) setDraft({ existingPlaceId: place.id, name: place.name, points: [] })
-      }}><option value="">Choose a saved place</option>{places.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      }}><option value="">Choose a saved place</option>{[...places].sort((a, b) => a.name.localeCompare(b.name, 'en-AU')).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
     </div>}
     {draft && <div className="gom-map-object-menu">
       {draft.existingPlaceId ? <strong>Place {draft.name}</strong> : <label>{draft.feature === 'text' ? 'Map text' : 'Name'}<input value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>}
@@ -410,7 +410,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     {corner !== undefined && <div className="gom-map-object-menu"><p>{corner ? 'Tap the opposite corner.' : 'Tap one corner.'}</p><button type="button" className="field-button" onClick={() => setCorner(undefined)}>Cancel outline</button></div>}
     {labelMove && <div className="gom-map-object-menu"><p>Tap where the label should go. The outline stays put.</p><button type="button" className="field-button" onClick={() => setLabelMove(undefined)}>Cancel moving label</button></div>}
   </>
-  const undoButton = <>{editing && <button type="button" className="field-button" disabled={!undo.length || !!draft || corner !== undefined || !!labelMove || !!featureMove} onClick={() => {
+  const undoButton = <>{editing && <button type="button" className="field-button" aria-label="Undo map change" disabled={!undo.length || !!draft || corner !== undefined || !!labelMove || !!featureMove} onClick={() => {
         const change = undo.at(-1)
         if (!change) return
         if (change.type === 'place') {
@@ -419,16 +419,22 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
           if (current) onUpdate({ ...current, name: old.name, mapPosition: old.mapPosition, mapFootprint: old.mapFootprint, mapAreaId: old.mapAreaId, mapParentPlaceId: old.mapParentPlaceId, mapDimensionsCm: old.mapDimensionsCm, mapColor: old.mapColor, mapHidden: old.mapHidden, layoutBoundary: old.layoutBoundary })
         } else onSaveFeatures(change.features)
         setUndo(history => history.slice(0, -1));setNotice('Map change undone.')
-      }}>Undo map change</button>}</>
+      }}>Undo</button>}</>
   const selectedBoundary = selected && boundaryForMap(selected)
   const sizeFeature = selectedFeature && mapFeatureTypes[selectedFeature.kind][1] === 'area' ? selectedFeature : undefined
   const addPicker = editing && !canvasActive && <div className="gom-map-item-picker">
       <label>Add to the map<select value="" onChange={event => { if (event.target.value) startDrawing(event.target.value) }}>
         <option value="">Choose what to add</option>
-        <optgroup label="Growing places">{Object.entries(drawablePlaces).map(([kind, item]) => <option key={kind} value={'place:' + kind}>{item[0]}</option>)}</optgroup>
+        <optgroup label="Make your own">
+          {Object.entries(customMapLabels).map(([kind, label]) =>
+            <option key={kind} value={'feature:' + kind}>{label}</option>)}
+        </optgroup>
+        <optgroup label="Growing places">{Object.entries(drawablePlaces).sort(([, a], [, b]) => a[0].localeCompare(b[0], 'en-AU')).map(([kind, item]) => <option key={kind} value={'place:' + kind}>{item[0]}</option>)}</optgroup>
         {customChoices.length > 0 && <optgroup label="Your custom features">{customChoices.map(item =>
           <option key={item.id} value={'custom:' + item.id}>{item.name}</option>)}</optgroup>}
-        <optgroup label="Map features">{Object.entries(mapFeatureTypes).filter(([kind]) => !surface || kind !== 'area').map(([kind, item]) => <option key={kind} value={'feature:' + kind}>{item[0]}</option>)}</optgroup>
+        {mapPresetGroups(!surface).map(group => <optgroup key={group.label} label={group.label}>
+          {group.kinds.map(kind => <option key={kind} value={'feature:' + kind}>{mapFeatureTypes[kind][0]}</option>)}
+        </optgroup>)}
       </select></label>
   </div>
   const picker = editing && (shownPlaces.length > 0 || shownFeatures.length > 0) && <label className="gom-map-item-picker">
@@ -485,8 +491,8 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
         </div>
       })}
     </div>}
-    {undoButton}{picker}
-  </div> : editing && !canvasActive ? <>{undoButton}{picker}</> : undefined
+    {picker}
+  </div> : editing && !canvasActive ? picker : undefined
   const selection = selected ? <article className="field-crop gom-map-short-panel" key={selected.id}>
     <h4>{selected.name}</h4>
     {justCreatedPlaceId === selected.id ? <p role="status"><strong>Place saved.</strong> Add sunlight, measurements or notes now, or come back later.</p>
@@ -621,7 +627,7 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
 
   return <section className="field-guide" aria-label="Garden map">
     <div className="field-heading"><div><p className="section-label">Growing Places</p><h3>Your garden map</h3><p>Sketch the whole property, then open a named area to find what grows there.</p></div></div>
-    <MapViewport editing={editing} tools={controls} quickTools={quickTools || addPicker ? <>{addPicker}{quickTools}</> : undefined} selection={canvasActive ? undefined : selection} focus={currentArea?.points}>
+    <MapViewport editing={editing} tools={controls} fixedTools={editing && !canvasActive ? undoButton : undefined} quickTools={quickTools || addPicker ? <>{addPicker}{quickTools}</> : undefined} selection={canvasActive ? undefined : selection} naming={Boolean(draft && !draft.name.trim())} focus={currentArea?.points}>
       <div className="field-map" ref={board} data-editing={editing} data-action={canvasActive ? 'outline' : undefined}
         data-show-labels={showLabels} data-tall={tall}
         onPointerDown={beginCanvasGesture} onPointerMove={moveCanvasGesture} onPointerUp={event => finishCanvasGesture(event)}

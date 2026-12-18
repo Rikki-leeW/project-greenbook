@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { fitCamera } from '../../data/gardenMap'
 import './garden-map-workspace.css'
@@ -10,8 +10,8 @@ function middle(points: Map<number, Point>) {
   return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) } : { ...a, distance: 0 }
 }
 
-export default function MapViewport({ editing, children, tools, quickTools, selection, focus }: {
-  editing: boolean; children: ReactNode; tools?: ReactNode; quickTools?: ReactNode; selection?: ReactNode; focus?: readonly Point[]
+export default function MapViewport({ editing, children, tools, quickTools, fixedTools, selection, focus, naming }: {
+  editing: boolean; children: ReactNode; tools?: ReactNode; quickTools?: ReactNode; fixedTools?: ReactNode; selection?: ReactNode; focus?: readonly Point[]; naming?: boolean
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
@@ -19,6 +19,7 @@ export default function MapViewport({ editing, children, tools, quickTools, sele
   const pointers = useRef(new Map<number, Point>())
   const fitted = useRef(false)
   const [movingView, setMovingView] = useState(false)
+  const [panel, setPanel] = useState<'tools' | 'selection'>()
   const [expanded, setExpanded] = useState(false)
   const [camera, setCamera] = useState(initial)
 
@@ -40,6 +41,7 @@ export default function MapViewport({ editing, children, tools, quickTools, sele
     fitted.current = false
     setMovingView(false)
     setExpanded(false)
+    setPanel(undefined)
     setCamera(initial)
     requestAnimationFrame(() => toggle.current?.focus())
   }
@@ -50,10 +52,15 @@ export default function MapViewport({ editing, children, tools, quickTools, sele
     observer.observe(f); observer.observe(c)
     return () => observer.disconnect()
   }, [focus, expanded])
-  useEffect(() => { if (focus || fitted.current) fit(focus) }, [focus])
+  useLayoutEffect(() => { if (expanded || focus || fitted.current) fit(focus) }, [focus, expanded])
+  useEffect(() => {
+    if (!expanded || !naming) return
+    const task = requestAnimationFrame(() => setPanel('tools'))
+    return () => cancelAnimationFrame(task)
+  }, [expanded, naming])
   useEffect(() => {
     if (!expanded) return
-    fit(focus)
+    requestAnimationFrame(() => toggle.current?.focus({ preventScroll: true }))
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     function onEscape(e: KeyboardEvent) {
@@ -63,7 +70,7 @@ export default function MapViewport({ editing, children, tools, quickTools, sele
     }
     window.addEventListener('keydown', onEscape)
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onEscape) }
-  }, [expanded, focus])
+  }, [expanded])
   useEffect(() => { pointers.current.clear() }, [editing, movingView, expanded])
   function navigate(dx: number, dy: number, factor = 1, pivot?: Point) {
     const f = frame.current, c = canvas.current
@@ -98,17 +105,19 @@ export default function MapViewport({ editing, children, tools, quickTools, sele
   }
   const end = (e: PointerEvent<HTMLDivElement>) => { pointers.current.delete(e.pointerId) }
 
-  const view = <section className={expanded ? 'gom-map-view gom-map-expanded' : 'gom-map-view'} aria-label="Garden map workspace">
+  const shownPanel = panel === 'selection' && !selection ? undefined : panel
+  const view = <section className={expanded ? 'gom-map-view gom-map-expanded' : 'gom-map-view'}
+    role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-label="Garden map workspace">
     <div className="gom-map-controls" role="group" aria-label="Map view controls">
-        <button type="button" className="field-button" ref={toggle} aria-expanded={expanded}
-          onClick={() => { if (expanded) close(); else setExpanded(true) }}>{expanded ? 'Exit full screen' : 'Open full-screen map'}</button>
+        <button type="button" className="field-button" ref={toggle} aria-expanded={expanded} aria-label={expanded ? 'Exit full screen' : undefined}
+          onClick={() => { if (expanded) close(); else setExpanded(true) }}>{expanded ? 'Exit' : 'Open full-screen map'}</button>
         <button type="button" className="field-button" aria-label="Zoom out" onClick={() => navigate(0, 0, .8)}>−</button>
         <button type="button" className="field-button" aria-label="Zoom in" onClick={() => navigate(0, 0, 1.25)}>+</button>
-        <button type="button" className="field-button" onClick={() => fit(focus)}>{focus ? 'Fit this area' : 'Fit all'}</button>
+        <button type="button" className="field-button" onClick={() => fit(focus)}>{expanded ? 'Fit' : focus ? 'Fit this area' : 'Fit all'}</button>
         <button type="button" className="field-button" aria-pressed={movingView}
-          onClick={() => setMovingView(!movingView)}>{movingView ? 'Done moving view' : 'Move view'}</button>
+          onClick={() => setMovingView(!movingView)}>{movingView ? (expanded ? 'Done' : 'Done moving view') : 'Move view'}</button>
       </div>
-    <div className="gom-map-toolbar">{tools}</div>
+    {!expanded && <div className="gom-map-toolbar">{tools}</div>}
     <div ref={frame} className="gom-map-frame" role="region" aria-label="Garden map canvas" tabIndex={0}
       style={{ touchAction: movingView || expanded || camera.scale !== 1 ? 'none' : undefined, cursor: movingView ? 'grab' : undefined }}
       onPointerDownCapture={movingView ? start : undefined} onPointerDown={movingView ? undefined : start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
@@ -120,8 +129,27 @@ export default function MapViewport({ editing, children, tools, quickTools, sele
       }}>
       <div ref={canvas} className="gom-map-transform" style={{ transform: 'translate(' + camera.x + 'px,' + camera.y + 'px) scale(' + camera.scale + ')' }}>{children}</div>
     </div>
-    {quickTools && <div className="gom-map-quick-tools">{quickTools}</div>}
-    {selection && <div className="gom-map-selection">{selection}</div>}
+    {expanded ? <>
+      <div className="gom-map-dock">
+        {(editing || quickTools) && <div className="gom-map-quick-tools">{quickTools}</div>}
+        <div className="gom-map-dock-buttons">
+          {fixedTools}
+          <button type="button" className="field-button" aria-expanded={shownPanel === 'tools'}
+            onClick={() => setPanel(shownPanel === 'tools' ? undefined : 'tools')}>Map options</button>
+          {selection && <button type="button" className="field-button" aria-expanded={shownPanel === 'selection'}
+            onClick={() => setPanel(shownPanel === 'selection' ? undefined : 'selection')}>Item details</button>}
+        </div>
+      </div>
+      {shownPanel && <div className="gom-map-tray" role="region" aria-label={shownPanel === 'tools' ? 'Map options' : 'Item details'}>
+        <div className="gom-map-tray-header"><strong>{shownPanel === 'tools' ? 'Map options' : 'Item details'}</strong>
+          <button type="button" className="field-button" onClick={() => setPanel(undefined)}>Back to map</button></div>
+        <div className="gom-map-tray-body">{shownPanel === 'tools' ? tools : selection}</div>
+      </div>}
+    </> : <>
+      {quickTools && <div className="gom-map-quick-tools">{quickTools}</div>}
+      {fixedTools}
+      {selection && <div className="gom-map-selection">{selection}</div>}
+    </>}
   </section>
   return expanded ? createPortal(view, document.body) : view
 }
