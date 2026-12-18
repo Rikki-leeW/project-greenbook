@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { mapFeatureTypes, safeMapFeatures, usefulDrawing, type GardenMapFeature, type MapFeatureKind, type MapPoint } from '../../data/gardenMap'
+import { customMapChoices, drivewayWidth, mapFeatureTypes, safeMapFeatures, usefulDrawing, type GardenMapFeature, type MapFeatureKind, type MapPoint } from '../../data/gardenMap'
 import './LayoutMapFeatures.css'
 
 type Props = {
@@ -60,6 +60,7 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
   const arrowId = useId()
   const current = editing ? draft : undefined
   const records = safeMapFeatures(features)
+  const customChoices = customMapChoices(records)
   const saved = current && records.find(feature => feature.id === current.feature.id)
   const kind = current && mapFeatureTypes[current.feature.kind]
   const geometry = kind?.[1]
@@ -74,9 +75,10 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
     setPreview(undefined)
   }
 
-  function create(kind: MapFeatureKind) {
+  function create(kind: MapFeatureKind, name?: string) {
     setNotice('')
-    setDraft(newFeature(kind))
+    const next = newFeature(kind)
+    setDraft(name !== undefined || kind.startsWith('custom-') ? { ...next, feature: { ...next.feature, name: name ?? '' } } : next)
   }
   function save(next: GardenMapFeature[], message: string) {
     setUndo(records)
@@ -145,6 +147,9 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
           const width = feature.kind === 'farm-road' ? 1.65 : feature.kind === 'driveway' ? 1.05 : .5
           return <g key={feature.id} stroke={color} strokeWidth={width + (feature.id === current?.feature.id ? .3 : 0)}>
             {shape === 'line' && <polyline points={vertices(feature.points)} fill="none"
+              strokeWidth={feature.kind === 'driveway' ? drivewayWidth(feature) : undefined}
+              strokeOpacity={feature.kind === 'driveway' ? .65 : undefined}
+              strokeLinecap={feature.kind === 'driveway' ? 'butt' : undefined}
               strokeDasharray={feature.kind === 'path' || feature.kind === 'irrigation' ? '1.4 1' : undefined}
               markerEnd={feature.kind === 'downhill' ? 'url(#' + arrowId + ')' : undefined} />}
             {shape === 'area' && <polygon points={vertices(feature.points)} fill={color} fillOpacity={.15} />}
@@ -177,8 +182,15 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
           <button type="button" className="field-button" onClick={() => create('text')}>Add text</button>
           <button type="button" className="field-button" onClick={() => create('sketch')}>Sketch</button>
         </>}
-        <label>Add a map feature <select value="" onChange={event => { if (event.target.value) create(event.target.value as MapFeatureKind) }}>
+        <label>Add a map feature <select value="" onChange={event => {
+          const value = event.target.value
+          const prior = value.startsWith('custom:') && customChoices.find(item => item.id === value.slice(7))
+          if (prior) create(prior.kind, prior.name)
+          else if (value) create(value as MapFeatureKind)
+        }}>
           <option value="">Choose what to add</option>
+          {customChoices.length > 0 && <optgroup label="Your custom features">{customChoices.map(item =>
+            <option key={item.id} value={'custom:' + item.id}>{item.name}</option>)}</optgroup>}
           {Object.entries(mapFeatureTypes).map(([name, item]) => <option key={name} value={name}>{item[0]}</option>)}
         </select></label>
         {records.length > 0 && <label>Edit a map feature <select value={saved?.id ?? ''} onChange={event => {
@@ -196,6 +208,8 @@ export default function LayoutMapFeatures({ boardElement, features, onSave, edit
       {current && <>
         <div className="field-controls">
           <label>{current.feature.kind === 'text' ? 'Map text' : 'Name'}<input value={current.feature.name} onChange={event => update({ name: event.target.value })} /></label>
+          {current.feature.kind === 'driveway' && <label>Driveway width on map<input type="range" min="1" max="14"
+            value={drivewayWidth(current.feature)} onChange={event => update({ lineWidth: Number(event.target.value) })} /></label>}
           <label>Colour<input type="color" value={ink(current.feature.color)} onChange={event => update({ color: event.target.value })} /></label>
           {drawing && drawingGeometry !== 'point' && <label>Drawing tool <select value={current.method ?? 'draw'}
             onChange={event => setDraft({ ...current, method: event.target.value as DrawMethod })}>

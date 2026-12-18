@@ -3,10 +3,10 @@
 .gom-map-controls button { min-height: 44px; min-width: 44px; }
 .gom-map-frame { position: relative; min-width: 0; overflow: hidden; outline-offset: -2px; }
 .gom-map-transform { display: flow-root; transform-origin: 0 0; }
-.gom-map-expanded { position: fixed; inset: 0; z-index: 1100; display:flex; flex-direction:column; background:#f8f1de; color:#243526; padding:max(.6rem,env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left)); }
-.gom-map-expanded .gom-map-frame { flex:1; min-height: min(35vh, 220px); }
-.gom-map-expanded .gom-map-toolbar { max-height: 38%; overflow:auto; }
-.gom-map-expanded .gom-map-selection { max-height: 33%; overflow:auto; }
+.gom-map-expanded { position: fixed; inset: 0 auto auto 0; width:100%; height:100dvh; box-sizing:border-box; z-index: 2000; display:flex; flex-direction:column; background:#f8f1de; color:#243526; padding:max(.6rem,env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left)); }
+.gom-map-expanded .gom-map-frame { flex:1 1 0; min-height:0; }
+.gom-map-expanded .gom-map-toolbar { max-height: 24%; overflow:auto; flex:0 1 auto; overscroll-behavior:contain; }
+.gom-map-expanded .gom-map-selection { max-height: 24%; overflow:auto; flex:0 1 auto; overscroll-behavior:contain; }
 .gom-map-selection { margin-block-start: .45rem; }
 .gom-map-vectors { position: absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .gom-map-feature-pin { position:absolute; z-index:3; transform:translate(-50%,-50%); border:1px solid #647759; border-radius:1rem; background:#fffaf0; color:#293b29; padding:.22rem .45rem; min-width:30px; max-width:12rem; font:inherit; font-size:.82rem; line-height:1.15; display:flex; gap:.25rem; align-items:center; }
@@ -39,3 +39,16 @@
 .gom-map-view .field-map[data-tall=true] { aspect-ratio: 4 / 5; }
 .gom-map-view .field-map :is(svg, img) { -webkit-user-drag: none; }
 .gom-map-view .field-map[data-action=outline] :is(.gom-map-feature-pin, .field-marker) { pointer-events: none; }
+
+.gom-map-expanded .gom-map-controls { flex:0 0 auto; }
+.gom-map-quick-tools { padding:.35rem 0; }
+.gom-map-expanded .gom-map-quick-tools { flex:0 1 auto; max-height:28%; overflow:auto; overscroll-behavior:contain; }
+.gom-map-quick-tools p { margin:.15rem 0; }
+.gom-map-size-controls { display:flex; flex-wrap:wrap; gap:.2rem .65rem; }
+.gom-map-size-row { display:inline-flex; align-items:center; gap:.35rem; font-size:.9rem; }
+.gom-map-size-row .field-button { min-width:44px; min-height:44px; padding:.2rem .4rem; }
+
+.gom-map-object-menu .gom-map-snap { display:flex; align-items:center; gap:.5rem; }
+
+.gom-map-item-picker { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.25rem; font-size:.9rem; margin-inline-start:.35rem; }
+.gom-map-item-picker select { width:auto; max-width:min(100%, 15rem); }

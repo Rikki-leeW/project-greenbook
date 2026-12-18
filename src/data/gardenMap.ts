@@ -34,6 +34,9 @@ export const mapFeatureTypes = {
   trough: ['Water trough', 'point', '▱'],
   text: ['Text note', 'point', ''],
   sketch: ['Freehand line', 'line', ''],
+  'custom-area': ['Custom area', 'area', ''],
+  'custom-line': ['Custom line', 'line', ''],
+  'custom-spot': ['Custom marker', 'point', ''],
   landmark: ['Other landmark', 'point', '◇'],
 } as const satisfies Record<string, readonly [string, MapGeometry, string]>
 export type MapFeatureKind = keyof typeof mapFeatureTypes
@@ -48,6 +51,7 @@ export interface GardenMapFeature {
   color?: string
   labelPosition?: MapPoint
   canopyPoints?: MapPoint[]
+  lineWidth?: number
 }
 export const mapSurfaceKinds = new Set<GrowingPlace['kind']>(['deck', 'patio', 'balcony', 'courtyard'])
 export const mapContainerKinds = new Set<GrowingPlace['kind']>(['pot', 'grow-bag', 'planter-box', 'windowsill'])
@@ -111,6 +115,21 @@ export function safeMapFeatures(features?: readonly GardenMapFeature[]): GardenM
     f && typeof f.id === 'string' && typeof f.name === 'string' &&
     Object.hasOwn(mapFeatureTypes, f.kind) && Array.isArray(f.points) &&
     f.points.length > 0 && f.points.every((p: MapPoint) => p && Number.isFinite(p.x) && Number.isFinite(p.y)))
+}
+
+export function drivewayWidth(feature: GardenMapFeature) {
+  return Number.isFinite(feature.lineWidth) ? Math.min(14, Math.max(1, feature.lineWidth!)) : 3
+}
+
+export function customMapChoices(features: readonly GardenMapFeature[]) {
+  const seen = new Set<string>()
+  return features.filter(feature => {
+    if (!feature.kind.startsWith('custom-')) return false
+    const key = feature.kind + ':' + feature.name.trim().toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 export function fitCamera(w: number, h: number, cw: number, ch: number) {
