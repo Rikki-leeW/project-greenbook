@@ -1,3 +1,4 @@
+import { groundTypePresets, growingSystemPresets } from '../../data/growingPresets'
 import {
   useState,
   type FormEvent,
@@ -51,6 +52,7 @@ interface AddPlantFormProps {
   onSaveWeatherHistory: (days: HistoricalWeatherDay[]) => number
   GrowingPlaces: GrowingPlace[]
   GrowingSetups: GrowingSetup[]
+  PlantStories?: PlantStory[]
   Ingredients: Ingredient[]
   Products: GardenProduct[]
 
@@ -128,6 +130,9 @@ const START_METHOD_NOUNS: Record<
   rhizome: { singular: 'rhizome', plural: 'rhizomes' },
   division: { singular: 'division', plural: 'divisions' },
   'bought-plant': { singular: 'bought plant', plural: 'bought plants' },
+  spores: { singular: 'spore', plural: 'spores' },
+  'mushroom-spawn': { singular: 'spawn sample', plural: 'spawn samples' },
+  'mushroom-kit': { singular: 'mushroom kit', plural: 'mushroom kits' },
   other: { singular: 'item', plural: 'items' },
 }
 
@@ -138,7 +143,7 @@ function getStartingSetupQuestion(
 ): string {
   const isPlural = Number(quantity) > 1
 
-  if (startMethod === 'other') {
+  if (startMethod === 'other' || startMethod === 'spores' || startMethod === 'mushroom-spawn') {
     return isPlural
       ? 'How were they started? (Optional)'
       : 'How was it started? (Optional)'
@@ -378,148 +383,6 @@ function getGrowingSetupCategoryHelper(
       return ''
   }
 }
-
-
-/* =======================================
-   GROUND TYPE PRESETS
-
-   Keep these aligned with Add Recipe.
-======================================= */
-
-const groundTypePresets:
-  QuickPresetOption[] = [
-    {
-      value:
-        'native-soil',
-      label:
-        'Native Soil',
-    },
-    {
-      value:
-        'native-clay',
-      label:
-        'Native Clay',
-    },
-    {
-      value:
-        'loam',
-      label:
-        'Loam',
-    },
-    {
-      value:
-        'sandy-soil',
-      label:
-        'Sandy Soil',
-    },
-    {
-      value:
-        'rocky-soil',
-      label:
-        'Rocky Soil',
-    },
-    {
-      value:
-        'peat-soil',
-      label:
-        'Peat Soil',
-    },
-    {
-      value:
-        'imported-topsoil',
-      label:
-        'Imported Topsoil',
-    },
-    {
-      value:
-        'not-sure',
-      label:
-        'Not Sure',
-    },
-  ]
-
-
-/* =======================================
-   GROWING SYSTEM PRESETS
-
-   Keep these aligned with Add Recipe.
-======================================= */
-
-const growingSystemPresets:
-  QuickPresetOption[] = [
-    {
-      value:
-        'no-dig',
-      label:
-        'No-Dig',
-    },
-    {
-      value:
-        'layered-bed',
-      label:
-        'Layered Bed',
-    },
-    {
-      value:
-        'hugelkultur',
-      label:
-        'Hügelkultur',
-    },
-    {
-      value:
-        'filled-raised-bed',
-      label:
-        'Filled Raised Bed',
-    },
-    {
-      value:
-        'wicking-bed',
-      label:
-        'Wicking Bed',
-    },
-    {
-      value:
-        'hydroponic',
-      label:
-        'Hydroponics',
-    },
-    {
-      value:
-        'aquaponic',
-      label:
-        'Aquaponics',
-    },
-    {
-      value:
-        'kratky',
-      label:
-        'Kratky',
-    },
-    {
-      value:
-        'nft',
-      label:
-        'NFT',
-    },
-    {
-      value:
-        'deep-water-culture',
-      label:
-        'Deep Water Culture',
-    },
-    {
-      value:
-        'ebb-and-flow',
-      label:
-        'Ebb & Flow',
-    },
-    {
-      value:
-        'aeroponic',
-      label:
-        'Aeroponics',
-    },
-  ]
 
 
 /* =======================================
@@ -868,6 +731,7 @@ export default function AddPlantForm({
   onSaveWeatherHistory,
   GrowingPlaces,
   GrowingSetups,
+  PlantStories = [],
   Ingredients,
   Products,
   onAddPlant,
@@ -1843,19 +1707,20 @@ const beganFromSeed =
      QUICK CREATE
   ======================================= */
 
-  function handleQuickCreate() {
-    const trimmedName =
-      quickCreateName.trim()
+  function handleQuickCreate(quickChoice?: { category: GrowingSetupCategory; preset: QuickPresetOption }) {
+    const trimmedName = (quickChoice?.preset.label ?? quickCreateName).trim()
+    const category = quickChoice?.category ?? quickCreateCategory
+    const structured = quickChoice?.preset.value ?? quickCreateStructuredValue
 
     if (
       !trimmedName ||
-      !quickCreateCategory
+      !category
     ) {
       return
     }
 
     if (
-      quickCreateCategory ===
+      category ===
       'ingredient'
     ) {
       const existingIngredient =
@@ -1910,7 +1775,7 @@ const beganFromSeed =
       GrowingSetups.find(
         setup =>
           setup.category ===
-            quickCreateCategory &&
+            category &&
           setup.name
             .trim()
             .toLowerCase() ===
@@ -1947,9 +1812,9 @@ const beganFromSeed =
     const newSetup =
       createMinimalGrowingSetup(
         trimmedName,
-        quickCreateCategory,
+        category,
         today,
-        quickCreateStructuredValue ||
+        structured ||
           undefined,
       )
 
@@ -2796,12 +2661,16 @@ const beganFromSeed =
       label:
         'Bought plant',
     },
-    {
-      value:
-        'other',
-      label:
-        'Something else',
-    },
+    { value: 'spores', label: 'Spores' },
+    { value: 'mushroom-spawn', label: 'Mushroom spawn' },
+    { value: 'mushroom-kit', label: 'Mushroom kit' },
+    ...Array.from(new Map(PlantStories.filter(story => story.startMethod === 'other' && story.customStartMethodLabel?.trim())
+      .map(story => {
+        const label = story.customStartMethodLabel!.trim()
+        return [label.toLowerCase(), label] as const
+      })).values()).sort((a, b) => a.localeCompare(b, 'en-AU'))
+      .map(label => ({ value: 'custom:' + label, label })),
+    { value: 'other', label: 'Add your own starting method' },
   ]
 
 
@@ -3377,7 +3246,8 @@ const beganFromSeed =
                   startMethodOptions
                 }
                 selectedValues={[
-                  startMethod,
+                  startMethod === 'other' && startMethodOptions.some(option => option.value === 'custom:' + customStartMethodLabel.trim())
+                    ? 'custom:' + customStartMethodLabel.trim() : startMethod,
                 ]}
                 isOpen={
                   isStartMethodPickerOpen
@@ -3391,10 +3261,13 @@ const beganFromSeed =
                 onToggleValue={(
                   value,
                 ) => {
-                  setStartMethod(
-                    value as StartMethod,
-                  )
-
+                  if (value.startsWith('custom:')) {
+                    setStartMethod('other')
+                    setCustomStartMethodLabel(value.slice(7))
+                  } else {
+                    setStartMethod(value as StartMethod)
+                    if (value === 'other') setCustomStartMethodLabel('')
+                  }
                   setIsStartMethodPickerOpen(
                     false,
                   )
@@ -3536,7 +3409,7 @@ const beganFromSeed =
               {startMethod ===
                 'other' && (
                 <label>
-                  What did it begin from?
+                  Name your starting method
 
                   <input
                     type="text"
@@ -3970,6 +3843,9 @@ const beganFromSeed =
                         category,
                       )
 
+                    const presets = (category === 'growing-system' ? growingSystemPresets :
+                      category === 'ground-type' ? groundTypePresets : []).filter(preset =>
+                      !options.some(option => option.label.trim().toLowerCase() === preset.label.toLowerCase()))
                     const isOpen =
                       openGrowingSetupCategory ===
                       category
@@ -4079,6 +3955,14 @@ const beganFromSeed =
                             )}
 
 
+                            {presets.length > 0 && <details className="plant-growing-presets" open>
+                              <summary>{category === 'growing-system' ? 'Common growing systems' : 'Common ground types'}</summary>
+                              <p className="form-whisper">Choose a preset to save it for future use and add it to this story.</p>
+                              <div className="plant-growing-preset-grid">
+                                {presets.map(preset => <button key={preset.value} type="button" className="plant-growing-preset"
+                                  onClick={() => handleQuickCreate({ category, preset })}>{preset.label}</button>)}
+                              </div>
+                            </details>}
                             <button
                               type="button"
                               className="plant-growing-add-link"
@@ -4088,17 +3972,17 @@ const beganFromSeed =
                                 )
                               }
                             >
-                              + Add{' '}
+                              + Add your own{' '}
                               {category ===
                                 'own-mix'
-                                ? 'a Recipe'
+                                ? 'recipe'
                                 : category ===
                                     'bought-mix'
-                                  ? 'a Bought Mix'
+                                  ? 'bought mix'
                                   : category ===
                                       'growing-system'
-                                    ? 'a Growing System'
-                                    : 'a Ground Type'}
+                                    ? 'growing system'
+                                    : 'ground type'}
                             </button>
                           </div>
                         )}
@@ -4393,9 +4277,7 @@ const beganFromSeed =
                       disabled={
                         !quickCreateName.trim()
                       }
-                      onClick={
-                        handleQuickCreate
-                      }
+                      onClick={() => handleQuickCreate()}
                     >
                       {quickCreateCategory ===
                       'ingredient'

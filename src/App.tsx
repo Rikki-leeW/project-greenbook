@@ -3631,7 +3631,7 @@ function App() {
 
 
       window.alert(
-        `${place.name} cannot be deleted yet because it is still remembered by ${relationships}.\n\nOpen those records and change their Growing Place first. Sprig will not break those relationships just to remove the place.`,
+        `${place.name} cannot be deleted yet because it is still remembered by ${relationships}.\n\n${linkedPlants.length ? 'Plant Stories: ' + linkedPlants.map(plant => plant.displayName).join(', ') + '.\n' : ''}If a past placement is wrong, open the Plant Story and use Correct past placement in Growing Journey. Edit any current places or linked Journal entries separately. To hide a place without deleting it, use Remove from map only.`,
       );
 
       return;
@@ -7425,6 +7425,7 @@ if (
 
         {isAddPlantOpen && (
           <AddPlantForm
+            PlantStories={gardenData.plantStories}
             onAddPlan={handleAddGardenPlan}
             weather={gardenData}
             onSaveWeatherHistory={handleSaveWeatherHistory}
@@ -8187,6 +8188,7 @@ if (
 
         {activePage === 'garden-notes' && plantObservationId && (
           <AddPlantForm
+            PlantStories={gardenData.plantStories}
             observation={gardenData.gardenNotes?.find(note => note.id === plantObservationId)}
             weather={gardenData}
             onSaveWeatherHistory={handleSaveWeatherHistory}
@@ -8423,6 +8425,7 @@ if (
             )
           ) && (
           <AddPlantForm
+            PlantStories={gardenData.plantStories}
             onAddPlan={handleAddGardenPlan}
             weather={gardenData}
             onSaveWeatherHistory={handleSaveWeatherHistory}
@@ -9111,6 +9114,7 @@ if (
 
       {isAddPlantOpen && (
         <AddPlantForm
+          PlantStories={gardenData.plantStories}
           onAddPlan={handleAddGardenPlan}
           weather={gardenData}
           onSaveWeatherHistory={handleSaveWeatherHistory}

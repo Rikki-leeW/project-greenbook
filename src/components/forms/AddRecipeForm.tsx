@@ -1,3 +1,4 @@
+import { groundTypePresets as groundTypeOptions, growingSystemPresets as growingSystemOptions } from '../../data/growingPresets'
 import {
   useState,
   type FormEvent,
@@ -282,96 +283,6 @@ const recipeCategoryOptions: {
     label: 'Growing System',
   },
 ]
-
-
-const groundTypeOptions:
-  PickerOption[] = [
-    {
-      value: 'native-soil',
-      label: 'Native Soil',
-    },
-    {
-      value: 'native-clay',
-      label: 'Native Clay',
-    },
-    {
-      value: 'loam',
-      label: 'Loam',
-    },
-    {
-      value: 'sandy-soil',
-      label: 'Sandy Soil',
-    },
-    {
-      value: 'rocky-soil',
-      label: 'Rocky Soil',
-    },
-    {
-      value: 'peat-soil',
-      label: 'Peat Soil',
-    },
-    {
-      value: 'imported-topsoil',
-      label: 'Imported Topsoil',
-    },
-    {
-      value: 'not-sure',
-      label: 'Not Sure',
-    },
-  ]
-
-
-const growingSystemOptions:
-  PickerOption[] = [
-    {
-      value: 'no-dig',
-      label: 'No-Dig',
-    },
-    {
-      value: 'layered-bed',
-      label: 'Layered Bed',
-    },
-    {
-      value: 'hugelkultur',
-      label: 'Hügelkultur',
-    },
-    {
-      value: 'filled-raised-bed',
-      label: 'Filled Raised Bed',
-    },
-    {
-      value: 'wicking-bed',
-      label: 'Wicking Bed',
-    },
-    {
-      value: 'hydroponic',
-      label: 'Hydroponics',
-    },
-    {
-      value: 'aquaponic',
-      label: 'Aquaponics',
-    },
-    {
-      value: 'kratky',
-      label: 'Kratky',
-    },
-    {
-      value: 'nft',
-      label: 'NFT',
-    },
-    {
-      value: 'deep-water-culture',
-      label: 'Deep Water Culture',
-    },
-    {
-      value: 'ebb-and-flow',
-      label: 'Ebb & Flow',
-    },
-    {
-      value: 'aeroponic',
-      label: 'Aeroponics',
-    },
-  ]
 
 
 /* =======================================

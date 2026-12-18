@@ -1,3 +1,4 @@
+import { correctRecordedPlace } from '../utils/growingHistoryCorrection';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackToTop } from '../components/layout/GardenPage';
 import WeatherRangeView from '../components/weather/WeatherRangeView';
@@ -566,6 +567,8 @@ export default function PlantDetail({
                 (item): item is Ingredient => Boolean(item),
             ) ?? [];
 
+    const [historyCorrection, setHistoryCorrection] = useState<{ id: string; placeId: string }>();
+    const [historyNotice, setHistoryNotice] = useState('');
     const growingJourney = (plant.growingHistory ?? [])
         .map(entry => ({
             ...entry,
@@ -2173,6 +2176,7 @@ export default function PlantDetail({
                                 the way.
                             </p>
 
+                            {historyNotice && <p role="status">{historyNotice}</p>}
                             <div className="timeline">
                                 {growingJourney.map(entry => (
                                     <article
@@ -2257,6 +2261,35 @@ export default function PlantDetail({
                                         {entry.notes && (
                                             <p>{entry.notes}</p>
                                         )}
+                                        {entry.gardenEventId ? <button type="button" className="text-button"
+                                            onClick={() => onOpenJournalEntry(entry.gardenEventId!)}>Open the Journal entry for this placement</button>
+                                            : (entry.endedDate || entry.growingPlaceId !== (plant.currentGrowingPlaceId ?? plant.currentGrowingSpaceId)) &&
+                                            (historyCorrection?.id === entry.id ? <div className="garden-imports-fields">
+                                                <label>Corrected growing place
+                                                    <select value={historyCorrection.placeId}
+                                                        onChange={event => setHistoryCorrection({ id: entry.id, placeId: event.target.value })}>
+                                                        <option value="">No place recorded</option>
+                                                        {[...growingPlaces].sort((a, b) => a.name.localeCompare(b.name, 'en-AU')).map(place =>
+                                                            <option key={place.id} value={place.id}>{place.name}</option>)}
+                                                    </select>
+                                                </label>
+                                                <p className="form-whisper">This only corrects the past placement. Dates, notes and where it grows now stay unchanged.</p>
+                                                <div className="garden-imports-actions">
+                                                    <button type="button" className="secondary-button"
+                                                        disabled={historyCorrection.placeId === (entry.growingPlaceId ?? '')}
+                                                        onClick={() => {
+                                                            const corrected = correctRecordedPlace(plant, entry.id, historyCorrection.placeId || undefined);
+                                                            if (!corrected) return;
+                                                            onUpdatePlant(corrected);
+                                                            setHistoryCorrection(undefined);
+                                                            setHistoryNotice('Past placement corrected. Your Plant Story is still here.');
+                                                        }}>Save placement correction</button>
+                                                    <button type="button" className="text-button" onClick={() => setHistoryCorrection(undefined)}>Cancel correction</button>
+                                                </div>
+                                            </div> : <button type="button" className="text-button"
+                                                onClick={() => { setHistoryNotice(''); setHistoryCorrection({ id: entry.id, placeId: entry.growingPlaceId ?? '' }); }}>
+                                                Correct past placement
+                                            </button>)}
                                     </article>
                                 ))}
                             </div>
@@ -3226,6 +3259,7 @@ export default function PlantDetail({
             {isEditOpen && (
                 <AddPlantForm
                     onAddPlan={onAddPlan}
+                    PlantStories={plants}
                     weather={gardenData}
                     onSaveWeatherHistory={onSaveWeatherHistory}
                     GrowingPlaces={growingPlaces}
@@ -3246,6 +3280,7 @@ export default function PlantDetail({
             {isVariationOpen && (
                 <AddPlantForm
                     onAddPlan={onAddPlan}
+                    PlantStories={plants}
                     weather={gardenData}
                     onSaveWeatherHistory={onSaveWeatherHistory}
                     GrowingPlaces={growingPlaces}

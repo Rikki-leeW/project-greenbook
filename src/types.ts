@@ -55,6 +55,8 @@ export type GrowingGroundType =
   | 'native-clay'
   | 'loam'
   | 'sandy-soil'
+  | 'silty-soil'
+  | 'chalky-soil'
   | 'rocky-soil'
   | 'peat-soil'
   | 'raised-bed-mix'
@@ -91,6 +93,9 @@ export type GrowingGroundMethod =
   | 'deep-water-culture'
   | 'ebb-and-flow'
   | 'aeroponic'
+  | 'mushroom-kit'
+  | 'container-pot'
+  | 'grow-bag-system'
   | 'custom-blend'
   | 'something-else';
 
@@ -373,6 +378,9 @@ export type StartMethod =
   | 'rhizome'
   | 'division'
   | 'bought-plant'
+  | 'spores'
+  | 'mushroom-spawn'
+  | 'mushroom-kit'
   | 'other';
 
 export type SeedlingFloweringState =
