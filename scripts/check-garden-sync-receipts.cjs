@@ -36,6 +36,9 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
   let focused = false
   const slots = []
   const commits = []
+  const backups = []
+  const sendBases = []
+  let checkRevision = null
   const statuses = []
   let calls = 0
   let unlinks = 0
@@ -56,7 +59,7 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
   }
   const mocked = {
     react: mockReact,
-    '../services/backup': {},
+    '../services/backup': {downloadGardenBackup: garden => backups.push(garden)},
     '../services/gardenSyncReceipt': { makeGardenSyncReceipt },
     '../services/gardenSync': {
       gardenSyncEnabled: true,
@@ -70,6 +73,7 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
           aborts++
           reject(callbacks.signal.reason)
         }, { once:true }))
+        if (_revision === '"2"') return checkRevision ? {garden:incoming,revision:checkRevision} : null
         if (!incoming) return null
         if (interruptReceive) {
           callbacks.onProgress(0, 2)
@@ -80,11 +84,12 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
         return {garden:incoming,revision:'"2"'}
       },
       sendLinkedGarden: async (_code, _revision, _data, _fingerprint, _pilotCode, progress, retry) => {
+        sendBases.push(_revision)
         retry({stage:'part',part:1,nextAttempt:2})
         if (failSend) throw new TypeError('Offline')
         progress(1)
         retry({stage:'finish',part:1,nextAttempt:2})
-        return '"2"'
+        return _revision === '"2"' ? '"3"' : '"2"'
       },
       commitGardenSync: async (_stamp, _old, next, data) => {
         if (rejectCommit) return false
@@ -109,7 +114,7 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
   }
   vm.runInNewContext(outputText, context)
   const render = () => { cursor = 0; return context.exports.default(displayed, true, next => { displayed = next }) }
-  return { render, commits, statuses, focus:() => {focused=true}, displayed:() => displayed,
+  return { render, commits, statuses, backups, sendBases, advanceRemote: () => {checkRevision='"3"'}, focus:() => {focused=true}, displayed:() => displayed,
     stats:()=>({calls,unlinks,aborts}), advance:ms=>{now+=ms}, tick:()=>interval() }
 }
 
@@ -196,6 +201,37 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
   await settle()
   assert.equal(conflict.stats().calls,1)
 
+  const linkedEdits = {...baseGarden,tag:'linked-edits'}
+  const keepLocal = fixture({local:changedGarden,incoming:linkedEdits})
+  await keepLocal.render().syncNow()
+  assert.ok(keepLocal.render().conflict)
+  await keepLocal.render().resolveSyncConflict('local')
+  assert.equal(keepLocal.commits.length,0)
+  keepLocal.render().backupSyncConflict('local')
+  assert.deepEqual(keepLocal.backups,[linkedEdits])
+  await keepLocal.render().resolveSyncConflict('local')
+  assert.deepEqual(keepLocal.sendBases,['"2"'],'send only over the reviewed linked version')
+  assert.equal(keepLocal.displayed(),changedGarden)
+  assert.equal(keepLocal.render().link.lastSent.revision,'"3"')
+  assert.equal(keepLocal.render().conflict,undefined)
+
+  const takeLinked = fixture({local:changedGarden,incoming:linkedEdits})
+  await takeLinked.render().syncNow()
+  takeLinked.render().backupSyncConflict('linked')
+  assert.deepEqual(takeLinked.backups,[changedGarden])
+  await takeLinked.render().resolveSyncConflict('linked')
+  assert.equal(takeLinked.displayed(),linkedEdits)
+  assert.equal(takeLinked.render().link.lastReceived.revision,'"2"')
+  assert.equal(takeLinked.sendBases.length,0)
+
+  const stale = fixture({local:changedGarden,incoming:linkedEdits})
+  await stale.render().syncNow()
+  stale.render().backupSyncConflict('local')
+  stale.advanceRemote()
+  await stale.render().resolveSyncConflict('local')
+  assert.equal(stale.commits.length,0)
+  assert.equal(stale.sendBases.length,0)
+  assert.match(stale.render().status,/changed after you reviewed it/)
   const wrongCode = fixture({ unlinked:true })
   await wrongCode.render().connect('start','gom1-'+'a'.repeat(64))
   assert.match(wrongCode.render().status,/That is a garden link code/)

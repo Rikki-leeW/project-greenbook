@@ -23,6 +23,12 @@ type JoinConflict = {
   localFingerprint: string
   backupRequested: boolean
 }
+type SyncChoice = 'local' | 'linked'
+type SyncConflict = Omit<JoinConflict, 'backupRequested'> & {
+  previousRevision: string
+  backedUp?: SyncChoice
+  useIncremental: boolean
+}
 const interrupted = 'Linking stopped when the app reopened. Your garden is still here. Try starting the link again.'
 
 function rememberSetup(message: string) {
@@ -69,6 +75,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
   const [unlinking, setUnlinking] = useState(false)
   const [lastChecked, setLastChecked] = useState<string>()
   const [joinConflict, setJoinConflict] = useState<JoinConflict>()
+  const [syncConflict, setSyncConflict] = useState<SyncConflict>()
   useLayoutEffect(() => { latest.current = garden }, [garden])
 
   function beginTransfer() {
@@ -114,6 +121,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       resetRetryWait()
       pausedConflict.current = null
       setLink(undefined)
+      setSyncConflict(undefined)
       setLastChecked(undefined)
       setStatus('This device is unlinked. Its garden is still here.')
     } catch {
@@ -233,7 +241,10 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       if (!unchanged && fingerprint !== remoteFingerprint) {
         resetRetryWait()
         pausedConflict.current = { code:currentLink.code, revision:currentLink.revision }
-        setStatus('Both devices changed this garden. Sync paused and both copies are preserved. Export a backup on each device.')
+        setSyncConflict({ code:currentLink.code, previousRevision:currentLink.revision, revision:remote.revision,
+          incoming:remote.garden, incomingFingerprint:remoteFingerprint, local:current, localUpdatedAt:updatedAt,
+          localFingerprint:fingerprint, useIncremental })
+        setStatus('Both devices changed. Neither copy was overwritten.')
         return
       }
       revision = remote.revision
@@ -279,6 +290,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     } else {
       resetRetryWait()
       pausedConflict.current = null
+      setSyncConflict(undefined)
       setStatus('Garden is up to date.')
       return
     }
@@ -307,6 +319,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       }
       setLink(next)
       if (unlinkRequested.current) return
+      setSyncConflict(undefined)
       setStatus(incoming ? 'Linked garden received and saved here.' : sent ? 'Garden sent from this device.' : 'Garden is up to date.')
     } else {
       setStatus('Couldn’t record this sync check. The app will check both gardens again.')
@@ -481,11 +494,110 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     }, true, true)
   }
 
+  function backupSyncConflict(choice: SyncChoice) {
+    if (active.current || !syncConflict) return
+    try {
+      const label = choice === 'local' ? 'linked-copy' : 'this-device'
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+      downloadGardenBackup(choice === 'local' ? syncConflict.incoming : syncConflict.local,
+        'garden-of-mine-before-sync-' + label + '-' + timestamp + '.json')
+      setSyncConflict({ ...syncConflict, backedUp: choice })
+      setStatus('Check that the backup saved before continuing.')
+    } catch {
+      setStatus('The backup could not be downloaded. Neither garden was replaced.')
+    }
+  }
+
+  function resolveSyncConflict(choice: SyncChoice) {
+    if (active.current || !syncConflict || syncConflict.backedUp !== choice) return
+    const conflict = syncConflict
+    return run(async () => {
+      const controller = new AbortController()
+      syncController.current = controller
+      const signal = controller.signal
+      function refreshConflict() {
+        pausedConflict.current = null
+        setSyncConflict(undefined)
+        setStatus('A garden changed after you reviewed it. Nothing was replaced. Tap Sync now to review the latest copies.')
+      }
+      try {
+        setStatus('Checking that neither garden has changed since you reviewed it.')
+        const currentLink = await sprigDatabase.gardenLinks.get('link')
+        if (!currentLink || currentLink.code !== conflict.code || currentLink.revision !== conflict.previousRevision) {
+          refreshConflict()
+          return
+        }
+        const { displayed, current, updatedAt, fingerprint } = await savedGarden(signal)
+        if (updatedAt !== conflict.localUpdatedAt || fingerprint !== conflict.localFingerprint ||
+            await fetchLinkedGarden(conflict.code, conflict.revision, { ...receiveCallbacks(signal), localGarden: current }) ||
+            latest.current !== displayed) {
+          refreshConflict()
+          return
+        }
+        signal.throwIfAborted()
+        let revision = conflict.revision
+        if (choice === 'local') {
+          beginTransfer()
+          setStatus('Sending the garden from this device. Keep this app open.')
+          const progress = (count: number, total?: number) => {
+            if (signal.aborted) return
+            setStatus(total !== undefined && count === total
+              ? 'Finishing sync. Keep this app open.'
+              : 'Sending garden changes. ' + count + (total === undefined ? ' parts' : ' of ' + total + ' parts') + ' sent. Keep this app open.')
+          }
+          const retry = () => {
+            if (!signal.aborted) setStatus('Retrying the garden transfer. Keep this app open.')
+          }
+          const sent = conflict.useIncremental
+            ? await sendIncrementalGarden(currentLink.code, revision, current, fingerprint, progress, retry, signal)
+            : await sendLinkedGarden(currentLink.code, revision, current, fingerprint, undefined, progress, retry, signal)
+          if (!sent) {
+            refreshConflict()
+            return
+          }
+          revision = sent
+        }
+        const incoming = choice === 'linked' ? conflict.incoming : undefined
+        const syncedAt = new Date().toISOString()
+        const next: SprigGardenLink = { ...currentLink, revision, syncedAt,
+          fingerprint: choice === 'local' ? fingerprint : conflict.incomingFingerprint,
+          ...(choice === 'local' ? {lastSent:makeGardenSyncReceipt(current, revision, syncedAt)} :
+            {lastReceived:makeGardenSyncReceipt(conflict.incoming, revision, syncedAt)}) }
+        if ((incoming && latest.current !== displayed) ||
+            !await commitGardenSync(updatedAt, currentLink, next, incoming, signal)) {
+          if (incoming) refreshConflict()
+          else {
+            pausedConflict.current = null
+            setSyncConflict(undefined)
+            setStatus('This garden was sent, but its receipt could not be saved here. Tap Sync now to check again.')
+          }
+          return
+        }
+        if (incoming) { latest.current = incoming; applyGarden(incoming) }
+        resetRetryWait()
+        pausedConflict.current = null
+        setSyncConflict(undefined)
+        setLink(next)
+        setLastChecked(syncedAt)
+        setStatus(incoming ? 'Linked garden received and saved here. Automatic sync resumed.'
+          : 'Garden sent from this device. Open your other device and sync to receive it. Automatic sync resumed here.')
+      } catch (error) {
+        if (!signal.aborted) throw error
+      } finally { syncController.current = null }
+    }, true)
+  }
+
   return {
     enabled: gardenSyncEnabled,
     link, status, busy: busy || transferring || unlinking, unlinking, connect, lastChecked,
     joinConflict: joinConflict ? { backupRequested: joinConflict.backupRequested } : undefined,
     keepBrowserGarden, backupBrowserGarden, replaceBrowserGarden,
+    conflict: syncConflict ? {
+      receiptHere: makeGardenSyncReceipt(syncConflict.local, syncConflict.previousRevision, syncConflict.localUpdatedAt),
+      receiptLinked: makeGardenSyncReceipt(syncConflict.incoming, syncConflict.revision, syncConflict.localUpdatedAt),
+      key: syncConflict.revision + ':' + syncConflict.localFingerprint, backedUp: syncConflict.backedUp,
+    } : undefined,
+    backupSyncConflict, resolveSyncConflict,
     syncNow: () => runSync(true),
     disconnect,
   }
