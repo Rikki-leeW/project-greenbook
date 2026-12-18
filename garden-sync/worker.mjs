@@ -21,8 +21,8 @@ export default {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, If-None-Match, X-Pilot-Code',
       'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
-      'Access-Control-Expose-Headers': 'ETag, X-Garden-Chunks, X-Garden-Incremental, X-Garden-Manifest',
-      'Cache-Control': 'no-store',
+      'Access-Control-Expose-Headers': 'ETag, X-Garden-Version, X-Garden-Chunks, X-Garden-Incremental, X-Garden-Manifest',
+      'Cache-Control': 'no-store, no-transform',
       Vary: 'Origin',
     }
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
@@ -38,6 +38,8 @@ export default {
     const garden = env.GARDENS.get(env.GARDENS.idFromName(token))
     const result = await garden.fetch(request)
     const headers = new Headers(result.headers)
+    const version = headers.get('ETag')?.match(/^"([1-9]\d*)"$/)?.[1]
+    if (version) headers.set('X-Garden-Version', version)
     for (const [key, value] of Object.entries(cors)) headers.set(key, value)
     return new Response(result.body, { status: result.status, headers })
   },

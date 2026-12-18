@@ -38,6 +38,7 @@ function load(file, requires, fetch, device) {
   const calls = []
   let tamperManifest = false
   let failCommit = false
+  let versionMode = ''
   const requests = async (url, init) => {
     const request = new Request(url, init)
     const result = failCommit && request.method === 'POST' && url.searchParams.get('format') === '3'
@@ -50,6 +51,16 @@ function load(file, requires, fetch, device) {
       const manifest = await result.json()
       manifest.ids.reverse()
       return new Response(JSON.stringify(manifest),{headers:result.headers})
+    }
+    if (versionMode && result.headers.has('ETag')) {
+      const headers = new Headers(result.headers)
+      if (versionMode === 'missing-tag') headers.delete('ETag')
+      if (versionMode === 'weak-tag') {
+        headers.set('ETag', 'W/' + headers.get('ETag'))
+        headers.delete('X-Garden-Version')
+      }
+      if (versionMode === 'mismatch') headers.set('X-Garden-Version', '99')
+      return new Response(result.body, {status:result.status, headers})
     }
     return result
   }
@@ -81,6 +92,8 @@ function load(file, requires, fetch, device) {
     headers:{Authorization:'Bearer ' + 'b'.repeat(64)},
   }),env)
   assert.equal(legacy.status,200)
+  assert.equal(legacy.headers.get('X-Garden-Version'),'1')
+  assert.ok(legacy.headers.get('Access-Control-Expose-Headers').includes('X-Garden-Version'))
   let supports = false
   assert.equal(await api.fetchLinkedGarden(code,'"1"',{onIncremental:value => { supports=value }}),null)
   assert.equal(supports,false,'keep using regular sync until two updated devices are seen')
@@ -95,6 +108,11 @@ function load(file, requires, fetch, device) {
   assert.equal((await worker.fetch(new Request('https://fixture.invalid/garden?format=2',{
     headers:{Authorization:'Bearer ' + 'b'.repeat(64), 'If-None-Match':'"1"'},
   }),env)).status,426,'older browser gets update required, not a misleading success')
+  versionMode='weak-tag'
+  assert.deepEqual(copy((await phone.fetchLinkedGarden(code,'"1"',{localGarden:initial})).garden),toPc)
+  versionMode='mismatch'
+  await assert.rejects(phone.fetchLinkedGarden(code,'"1"',{localGarden:initial}),/invalid version/)
+  versionMode='missing-tag'
   for (const [base,next,rev,target] of [[toPc,toPhone,'"2"','"3"'],[toPhone,backToPc,'"3"','"4"']]) {
     calls.length = 0
     const progress = []
@@ -106,6 +124,7 @@ function load(file, requires, fetch, device) {
     assert.deepEqual(copy((await api.fetchLinkedGarden(code,rev,{localGarden:base})).garden),next)
     assert.equal(blocks('GET','3').length,1,'unchanged photos must not traverse the network to the receiver')
   }
+  versionMode=''
   tamperManifest=true
   await assert.rejects(api.fetchLinkedGarden(code,'"3"',{localGarden:toPhone}),/could not be verified/)
   tamperManifest=false

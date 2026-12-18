@@ -123,9 +123,14 @@ export function gardenHasLocalData(garden: GardenData) {
 }
 
 function responseRevision(response: Response) {
-  const revision = response.headers.get('ETag')
-  if (!revision || !/^"[1-9]\d*"$/.test(revision)) throw new Error('Garden sync returned an invalid version.')
-  return revision
+  const version = response.headers.get('X-Garden-Version')
+  const tag = response.headers.get('ETag')?.match(/^(?:W\/)?"([1-9]\d*)"$/)?.[1]
+  // The edge/browser may weaken or drop its HTTP cache validator. The separate
+  // protocol version is still exposed and becomes the exact strong If-Match value.
+  if (version !== null ? !/^[1-9]\d*$/.test(version) || (tag && version !== tag) : !tag) {
+    throw new Error('Garden sync returned an invalid version.')
+  }
+  return '"' + (version ?? tag) + '"'
 }
 
 function gardenUrl(query: Record<string, string>) {
