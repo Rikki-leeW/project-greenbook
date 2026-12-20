@@ -123,6 +123,18 @@
 .field-sowing-window h4 { margin: 0 0 .45rem; }
 .field-sowing-window .field-sowing-status { margin: 0 0 .45rem; }
 .field-sowing-legend { font-size: .85rem; }
+.field-plant-care { margin: .7rem 0 1.15rem; }
+.field-plant-care h4 { margin: 0 0 .45rem; }
+.field-plant-care dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: .5rem;
+  margin: .5rem 0;
+}
+.field-plant-care dl > div { border: 1px solid #d6dbc5; border-radius: .55rem; padding: .55rem .65rem; background: #faf9f1; min-width: 0; }
+.field-plant-care dt { color: #344e31; font-weight: 700; margin-bottom: .2rem; }
+.field-plant-care dd { margin: 0; }
+.field-plant-care .field-care-scope { font-size: .9rem; }
 .field-months { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.25rem, 1fr)); gap: .3rem; }
 .field-months span { text-align: center; background: #eee9d9; border-radius: .45rem; padding: .35rem .1rem; font-size: .84rem; }
 .field-months span[data-in-season='true'] { background: #d6e4bd; font-weight: 700; }

@@ -88,13 +88,48 @@ export function varietyTimingName(crop: string, variant: Variety) {
   return [...namedEntries.values()].find(item => item.parent === cropKey(crop) && cropKey(item.display) === cropKey(variant.name))?.label
 }
 
+export const compactPlantName = (name: string) => cropKey(name).replaceAll(' ', '')
+
+function spellingDistance(left: string, right: string) {
+  const grid = Array.from({ length: left.length + 1 }, (_, row) => [row])
+  grid[0] = Array.from({ length: right.length + 1 }, (_, column) => column)
+  for (let row = 1; row <= left.length; row++) {
+    for (let column = 1; column <= right.length; column++) {
+      grid[row][column] = Math.min(grid[row - 1][column] + 1, grid[row][column - 1] + 1,
+        grid[row - 1][column - 1] + Number(left[row - 1] !== right[column - 1]))
+      if (row > 1 && column > 1 && left[row - 1] === right[column - 2] && left[row - 2] === right[column - 1]) {
+        grid[row][column] = Math.min(grid[row][column], grid[row - 2][column - 2] + 1)
+      }
+    }
+  }
+  return grid[left.length][right.length]
+}
+
+// Offer near matches only when the typed name returns nothing, and never
+// use a spelling guess as an automatic selection or a growing profile.
+export function suggestPlantSpellings(query: string, names: Iterable<string>) {
+  const input = compactPlantName(query)
+  if (input.length < 5 || input.length > 40) return []
+  const max = input.length < 9 ? 1 : 2
+  const found = new Map<string, { name: string; distance: number }>()
+  for (const name of names) {
+    const donor = compactPlantName(name)
+    if (found.has(donor) || Math.abs(input.length - donor.length) > max || donor === input) continue
+    const distance = spellingDistance(input, donor)
+    if (distance <= max) found.set(donor, { name, distance })
+  }
+  return [...found.values()].sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
+    .slice(0, 4).map(({ name }) => name)
+}
+
 export function varietyMatches(crop: string, variety: Variety, query: string) {
   const q = cropKey(query)
   const cropName = cropKey(crop)
   if (!q || q === cropName) return false
   return [variety.name, ...(variety.aliases ?? [])].some(label => {
     const name = cropKey(label)
+    const compact = compactPlantName(query)
     return name === q || (q.length >= 3 && name.includes(q)) ||
-      q === cropName + ' ' + name || q === name + ' ' + cropName
+      [name, cropName + ' ' + name, name + ' ' + cropName].some(label => compactPlantName(label) === compact)
   })
 }

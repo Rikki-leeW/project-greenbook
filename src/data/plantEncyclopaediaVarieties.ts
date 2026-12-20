@@ -108,7 +108,10 @@ export const moreVarieties: Readonly<Record<string, readonly Variety[]>> = {
   persimmon: group('Persimmon cultivars', sources.daleys + '/fruit%20pages/persimmon.htm', 'Fuyu|Hachiya|Izu|Ichikikijiro|Flat Seedless'),
   jujube: tropical('Li|Lang|Chico|Admiral Wilkes|GA-866'),
   'finger lime': group('Finger lime selections', sources.daleys + '/fruit%20pages/fingerlime.htm', 'Judy’s Everbearing|Pink Ice|Rainforest Pearl|Red Champagne'),
-  tulip: group('Garden tulip cultivars', sources.tesselaar + '/collections/best-buys/tulips', 'Apeldoorn|Ballerina|Black Hero|Queen of Night|Spring Green|World’s Favourite|Angelique'),
+  tulip: group('Garden tulip cultivars', sources.tesselaar + '/collections/best-buys/tulips', 'Apeldoorn|Ballerina|Black Hero|Spring Green|World’s Favourite|Angelique')
+    .concat({ name: 'Queen of Night', aliases: ['Queen of the Night'], group: 'Single late tulips',
+      note: 'A tall, single late tulip with very dark purple flowers. Not the night-blooming orchid cactus.',
+      source: 'https://www.rhs.org.uk/plants/43763/tulipa-queen-of-night-5/details' }),
   daffodil: group('Garden daffodil cultivars', sources.tesselaar + '/collections/best-buys/daffodils', 'Carlton|Ice Follies|King Alfred|Mount Hood|Tête-à-Tête;Tete a Tete|Thalia|Fortune'),
   dahlia: group('Garden dahlia cultivars', sources.rhs + '/plants/dahlia', 'Bishop of Llandaff|Café au Lait;Cafe au Lait|David Howard|Thomas A. Edison|Arabian Night'),
   'ornamental allium': group('Flowering allium selections', sources.rhs + '/plants/allium', 'Purple Sensation|Globemaster|Mount Everest|Allium cristophii;Star of Persia|Millenium'),

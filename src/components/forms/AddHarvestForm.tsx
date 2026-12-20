@@ -104,6 +104,27 @@ function getTodayDate(): string {
 }
 
 
+const quickHarvestDateFormat = new Intl.DateTimeFormat('en-AU', {
+  day: 'numeric', month: 'short', year: 'numeric',
+})
+
+function quickHarvestDate(date?: string) {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined
+  const parsed = new Date(date + 'T12:00:00')
+  return Number.isNaN(parsed.getTime()) ? undefined : quickHarvestDateFormat.format(parsed)
+}
+
+function quickHarvestDateLabel(plant: PlantStory) {
+  const plantedOut = quickHarvestDate(plant.plantedOutDate)
+  const sown = quickHarvestDate(plant.sownDate)
+  const planted = quickHarvestDate(plant.plantedDate)
+  return [
+    plantedOut ? 'Planted out ' + plantedOut : !sown && planted ? 'Planted ' + planted : undefined,
+    sown ? 'Sown ' + sown : undefined,
+  ].filter(Boolean).join(' · ') || 'Planting date not recorded'
+}
+
+
 /* =======================================
    HARVEST TYPE OPTIONS
 ======================================= */
@@ -815,7 +836,7 @@ export default function AddHarvestForm({
           growingPlaces.find(
             place =>
               place.id ===
-              plant.currentGrowingPlaceId,
+              (plant.currentGrowingPlaceId || plant.currentGrowingSpaceId),
           )
 
         const matchesSearch =
@@ -837,6 +858,7 @@ export default function AddHarvestForm({
             .includes(
               search,
             ) ||
+          (isQuick && quickHarvestDateLabel(plant).toLocaleLowerCase().includes(search)) ||
           (
             growingPlace
               ?.name ??
@@ -1318,7 +1340,7 @@ export default function AddHarvestForm({
                   {plants.length ? <>
                     <label>Search your plants
                       <input type="search" value={plantSearch} onChange={event => setPlantSearch(event.target.value)}
-                        placeholder="Plant, variety or growing place" />
+                        placeholder="Plant, place or date" />
                     </label>
                     {quickPlants.length ? <ul className="quick-harvest-plant-list" aria-label="Plants you can harvest">
                       {quickPlants.map(plant => {
@@ -1327,6 +1349,7 @@ export default function AddHarvestForm({
                           <input type="checkbox" checked={plantStoryIds.includes(plant.id)} onChange={() => togglePlant(plant.id)} />
                           <span>{getPlantDisplayName(plant)}
                             <small>{[place?.name, plant.status === 'finished' ? 'Finished' : plant.status === 'failed' ? 'Failed' : undefined].filter(Boolean).join(' · ')}</small>
+                            <small>{quickHarvestDateLabel(plant)}</small>
                           </span>
                         </label></li>
                       })}
@@ -1337,6 +1360,7 @@ export default function AddHarvestForm({
                   <strong>Selected:</strong>{' '}{quickSelectedPlants.slice(0, 2).map(getPlantDisplayName).join(', ')}
                   {quickSelectedPlants.length > 2 && ' and ' + (quickSelectedPlants.length - 2) + ' more'}
                   {harvestPlace && <> · {harvestPlace.name}</>}
+                  {quickSelectedPlants.length === 1 && <> · {quickHarvestDateLabel(quickSelectedPlants[0])}</>}
                 </p>}
                 <div className="form-row">
                   <label>
