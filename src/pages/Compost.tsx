@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import MainPageTemplate from '../components/templates/MainPageTemplate'
 import type { GardenData, GardenPlan } from '../types'
-import type { CompostApplication, CompostBatch, CompostRecords, CompostSetup } from '../types/compost'
+import type { CompostApplication, CompostBatch, CompostEntry, CompostRecords, CompostSetup } from '../types/compost'
 import type { AppPage } from '../types/navigation'
 import { localWeatherDate } from '../utils/weatherReadings'
 import { shiftWeatherDate } from '../utils/localWeatherForecast'
@@ -21,10 +21,11 @@ interface SaveProps {
   save: (garden: GardenData) => Promise<boolean>
 }
 
-function EntryForm({ children, submit, label }: {
+function EntryForm({ children, submit, label, onCancel }: {
   children: ReactNode
   submit: (form: FormData) => Promise<boolean>
   label: string
+  onCancel?: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -43,7 +44,10 @@ function EntryForm({ children, submit, label }: {
     }
   }
   return <form onSubmit={handleSubmit} className="compost-form">
-    <fieldset disabled={busy}>{children}<button className="primary-button" type="submit">{busy ? 'Saving…' : label}</button></fieldset>
+    <fieldset disabled={busy}>{children}<div className="compost-row">
+      <button className="primary-button" type="submit">{busy ? 'Saving.' : label}</button>
+      {onCancel && <button className="secondary-button" type="button" onClick={onCancel}>Cancel</button>}
+    </div></fieldset>
     {error && <p role="alert">{error}</p>}
   </form>
 }
@@ -52,8 +56,8 @@ function Options({ values, placeholder = 'Choose if useful' }: { values: string[
   return <><option value="">{placeholder}</option>{values.map(option => <option key={option}>{option}</option>)}</>
 }
 
-function DateField({ min }: { min?: string }) {
-  return <label>Date <input name="date" type="date" required min={min} max={localWeatherDate()} defaultValue={localWeatherDate()} /></label>
+function DateField({ min, date }: { min?: string; date?: string }) {
+  return <label>Date <input name="date" type="date" required min={min} max={localWeatherDate()} defaultValue={date || localWeatherDate()} /></label>
 }
 
 function photoData(file: File): Promise<string> {
@@ -67,6 +71,63 @@ function photoData(file: File): Promise<string> {
     reader.onerror = () => reject(new Error('Could not read that photo.'))
     reader.readAsDataURL(file)
   })
+}
+
+const entryKinds: Record<CompostEntry['kind'], string> = {
+  check: 'Check-in', addition: 'Material added', harvest: 'Partial harvest',
+}
+
+function EntryFields({ batch, entry }: { batch: CompostBatch; entry?: CompostEntry }) {
+  const entryActions = [...new Set([...actions, ...(entry?.actions ?? [])])]
+  return <>
+    <label>Entry <select name="kind" defaultValue={entry?.kind}>
+      {Object.entries(entryKinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+    </select></label>
+    <DateField min={batch.started} date={entry?.date} />
+    <label>Temperature <select name="temperature" defaultValue={entry?.temperature}><Options values={['Cold', 'Warm', 'Hot', 'Too hot']} /></select></label>
+    <div className="compost-row">
+      <label>Thermometer reading <input name="reading" type="number" step="any" defaultValue={entry?.reading} /></label>
+      <label>Unit <select name="unit" defaultValue={entry?.unit}><option>°C</option><option>°F</option></select></label>
+    </div>
+    <label>Moisture <select name="moisture" defaultValue={entry?.moisture}><Options values={['Too dry', 'About right', 'Too wet']} /></select></label>
+    <fieldset className="compost-targets"><legend>What I did</legend>{entryActions.map(action =>
+      <label key={action}><input type="checkbox" name="action" value={action} defaultChecked={entry?.actions?.includes(action)} />{action}</label>)}</fieldset>
+    <label>Notes or materials added <textarea name="note" defaultValue={entry?.note} /></label>
+    {entry?.photo && <label><input type="checkbox" name="removePhoto" /> Remove saved photo</label>}
+    <label>{entry?.photo ? 'Replace photo (optional)' : 'Photo'} <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" /></label>
+  </>
+}
+
+async function readEntry(form: FormData, batchId: string, existing?: CompostEntry): Promise<CompostEntry> {
+  const file = form.get('photo')
+  const photo = file instanceof File && file.size ? await photoData(file) : form.has('removePhoto') ? undefined : existing?.photo
+  return {
+    ...existing, id: existing?.id ?? id(), batchId, photo,
+    date: value(form, 'date'), kind: value(form, 'kind') as CompostEntry['kind'],
+    temperature: value(form, 'temperature'), reading: value(form, 'reading'),
+    unit: value(form, 'unit'), moisture: value(form, 'moisture'),
+    actions: form.getAll('action').map(String), note: value(form, 'note'),
+  }
+}
+
+function BatchHistoryEntry({ batch, entry, saveEntry }: {
+  batch: CompostBatch
+  entry: CompostEntry
+  saveEntry: (entry: CompostEntry) => Promise<boolean>
+}) {
+  const [editing, setEditing] = useState(false)
+  return <li className="compost-history-entry">
+    {[entry.date, entryKinds[entry.kind], entry.temperature, entry.reading && entry.reading + ' ' + entry.unit,
+      entry.moisture, entry.actions?.join(', ')].filter(Boolean).join(' · ')}
+    {entry.note && <p>{entry.note}</p>}
+    {entry.photo && <img src={entry.photo} alt="Photo from this compost entry" loading="lazy" />}
+    {editing ? <EntryForm label="Save changes" onCancel={() => setEditing(false)} submit={async form => {
+      const saved = await saveEntry(await readEntry(form, batch.id, entry))
+      if (saved) setEditing(false)
+      return saved
+    }}><EntryFields batch={batch} entry={entry} /></EntryForm>
+      : <button className="secondary-button" type="button" onClick={() => setEditing(true)}>Edit entry</button>}
+  </li>
 }
 
 export function CompostHistory({ garden, plantId, bedId, openBatch }: {
@@ -240,33 +301,21 @@ export default function Compost({ garden, save, onNavigate, batchId, openBatch, 
             <label>Main materials <textarea name="materials" defaultValue={batch.materials} /></label>
           </EntryForm>
         </details>
+        {records.entries.some(entry => entry.batchId === batch.id) &&
+          <button className="secondary-button" type="button" onClick={() => {
+            const history = document.getElementById('compost-batch-history')
+            history?.scrollIntoView({ block: 'start' })
+            history?.focus({ preventScroll: true })
+          }}>View or edit past entries</button>}
         {active(batch) && <>
           <details className="compost-panel"><summary>Log a check-in, addition or harvest</summary>
             <EntryForm label="Save entry" submit={async form => {
-              const file = form.get('photo')
-              const photo = file instanceof File && file.size ? await photoData(file) : undefined
-              const date = value(form, 'date')
               const check = value(form, 'check')
-              if (check && check < date) throw new Error('Choose a follow-up on or after this entry.')
-              return update({ entries: [...records.entries, {
-                id: id(), batchId: batch.id, date, kind: value(form, 'kind') as 'check' | 'addition' | 'harvest',
-                temperature: value(form, 'temperature'), reading: value(form, 'reading'),
-                unit: value(form, 'unit'), moisture: value(form, 'moisture'),
-                actions: form.getAll('action').map(String), note: value(form, 'note'), photo,
-              }] }, check ? { plans: reminderPlans(batch, check) } : {})
+              const entry = await readEntry(form, batch.id)
+              if (check && check < entry.date) throw new Error('Choose a follow-up on or after this entry.')
+              return update({ entries: [...records.entries, entry] }, check ? { plans: reminderPlans(batch, check) } : {})
             }}>
-              <label>Entry <select name="kind"><option value="check">Check-in</option><option value="addition">Material added</option><option value="harvest">Partial harvest</option></select></label>
-              <DateField min={batch.started} />
-              <label>Temperature <select name="temperature"><Options values={['Cold', 'Warm', 'Hot', 'Too hot']} /></select></label>
-              <div className="compost-row">
-                <label>Thermometer reading <input name="reading" type="number" step="any" /></label>
-                <label>Unit <select name="unit"><option>°C</option><option>°F</option></select></label>
-              </div>
-              <label>Moisture <select name="moisture"><Options values={['Too dry', 'About right', 'Too wet']} /></select></label>
-              <fieldset className="compost-targets"><legend>What I did</legend>{actions.map(action =>
-                <label key={action}><input type="checkbox" name="action" value={action} />{action}</label>)}</fieldset>
-              <label>Notes or materials added <textarea name="note" /></label>
-              <label>Photo <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" /></label>
+              <EntryFields batch={batch} />
               <label>Check again on <input name="check" type="date" /></label>
             </EntryForm>
           </details>
@@ -341,18 +390,13 @@ export default function Compost({ garden, save, onNavigate, batchId, openBatch, 
             </EntryForm>}
         </details>}
         <section className="compost-panel">
-          <h3>Batch history</h3>
+          <h3 id="compost-batch-history" tabIndex={-1}>Batch history</h3>
           <ul>
             <li>{batch.started} · Started filling</li>
             {batch.sealed && <li>{batch.sealed} · Sealed or stopped adding</li>}
             {records.entries.filter(item => item.batchId === batch.id).slice().sort((a, b) => a.date.localeCompare(b.date)).map(entry =>
-              <li key={entry.id}>
-                {[entry.date, { check: 'Check-in', addition: 'Material added', harvest: 'Partial harvest' }[entry.kind],
-                  entry.temperature, entry.reading && entry.reading + ' ' + entry.unit, entry.moisture,
-                  entry.actions?.join(', ')].filter(Boolean).join(' · ')}
-                {entry.note && <p>{entry.note}</p>}
-                {entry.photo && <img src={entry.photo} alt="Compost at this check-in" loading="lazy" />}
-              </li>)}
+              <BatchHistoryEntry key={entry.id} batch={batch} entry={entry} saveEntry={updated =>
+                update({ entries: records.entries.map(item => item.id === updated.id ? updated : item) })} />)}
             {records.transfers.filter(item => item.from === batch.id || item.to === batch.id).map(transfer => {
               const incoming = transfer.to === batch.id
               const other = records.batches.find(item => item.id === (incoming ? transfer.from : transfer.to))

@@ -110,3 +110,14 @@
   border-radius: .65rem;
   background: #eef0e1;
 }
+
+.compost-history-entry {
+  margin-block: .6rem;
+}
+.compost-history-entry > button {
+  display: block;
+  margin-top: .4rem;
+}
+#compost-batch-history {
+  scroll-margin-top: 1rem;
+}
