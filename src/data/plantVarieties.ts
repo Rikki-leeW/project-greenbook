@@ -1,4 +1,5 @@
 // Names in this index are not recommendations or new sowing-window data.
+import { moreVarieties } from './plantEncyclopaediaVarieties'
 import { harvestVarietyEntries } from './harvestEstimates'
 import { canonicalCropKey, cropKey } from './cropIdentity'
 
@@ -67,6 +68,11 @@ export const varietyParent = (name: string) => cropKey(name) === 'cherry tomato'
 
 export function builtInVarieties() {
   const index = new Map<string, Variety[]>(Object.entries(varietiesByCrop).map(([name, options]) => [name, [...options]]))
+  for (const [crop, additions] of Object.entries(moreVarieties)) {
+    const unique = new Map((index.get(crop) ?? []).map(option => [cropKey(option.name), option]))
+    for (const option of additions) if (!unique.has(cropKey(option.name))) unique.set(cropKey(option.name), option)
+    index.set(crop, [...unique.values()])
+  }
   for (const item of namedEntries.values()) {
     if (!item.parent || item.parent === cropKey(item.label)) continue
     const options = index.get(item.parent) ?? []
