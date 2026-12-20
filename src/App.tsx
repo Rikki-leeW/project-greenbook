@@ -5851,7 +5851,6 @@ function App() {
   }
 
 
-  void harvestInitialPlantsLocked;
 
 
   /* =======================================
@@ -7010,6 +7009,7 @@ function App() {
 
         {isAddHarvestOpen && (
           <AddHarvestForm
+          lockPlantContext={harvestInitialPlantsLocked}
           plants={
             gardenData.plantStories
           }

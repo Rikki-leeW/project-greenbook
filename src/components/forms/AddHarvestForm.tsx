@@ -54,6 +54,7 @@ interface AddHarvestFormProps {
 
   initialPlantStoryIds?: string[]
   initialCropDescription?: string
+  lockPlantContext?: boolean
   quick?: boolean
 
   /*
@@ -433,6 +434,7 @@ export default function AddHarvestForm({
   harvest = null,
   initialPlantStoryIds = [],
   initialCropDescription = '',
+  lockPlantContext = false,
   quick = false,
   planToRecord,
   onSaveHarvest,
@@ -441,7 +443,8 @@ export default function AddHarvestForm({
   const [showFullForm, setShowFullForm] = useState(false)
   const isQuick = quick && !showFullForm
   const [cropDescription, setCropDescription] = useState(harvest?.cropDescription ?? initialCropDescription)
-  const [growingPlaceId, setGrowingPlaceId] = useState(harvest?.growingPlaceId ?? '')
+  const [chosenGrowingPlaceId, setGrowingPlaceId] = useState(harvest?.growingPlaceId)
+  const [showHarvestPlacePicker, setShowHarvestPlacePicker] = useState(false)
   const today =
     getTodayDate()
 
@@ -466,11 +469,9 @@ export default function AddHarvestForm({
       false,
     )
 
-  const isFixedPlantContext =
-    !isEditing &&
-    !isRecordingPlan &&
-    initialPlantStoryIds.length ===
-      1
+  const fixedPlant = lockPlantContext && !isEditing && !isRecordingPlan && initialPlantStoryIds.length === 1
+    ? plants.find(plant => plant.id === initialPlantStoryIds[0])
+    : undefined
 
   const startingPlantIds =
     isRecordingPlan
@@ -880,26 +881,20 @@ export default function AddHarvestForm({
       },
     )
 
-  const fixedPlant =
-    isFixedPlantContext
-      ? plants.find(
-          plant =>
-            plant.id ===
-            initialPlantStoryIds[
-              0
-            ],
-        )
-      : undefined
-
-  const fixedPlantGrowingPlace =
-    fixedPlant
-      ? growingPlaces.find(
-          place =>
-            place.id ===
-            fixedPlant
-              .currentGrowingPlaceId,
-        )
-      : undefined
+  // A plant's current location is a useful default for today's harvest,
+  // but not evidence of where an earlier harvest happened.
+  const currentPlantPlaceId = fixedPlant?.currentGrowingPlaceId || fixedPlant?.currentGrowingSpaceId
+  const defaultHarvestPlace = fixedPlant && date === today
+    ? growingPlaces.find(place => place.id === currentPlantPlaceId)
+    : undefined
+  const growingPlaceId = chosenGrowingPlaceId ?? defaultHarvestPlace?.id ?? ''
+  const harvestPlace = growingPlaces.find(place => place.id === growingPlaceId)
+  const harvestPlaceOptions = <>
+    <option value="">Not recorded</option>
+    {growingPlaceId && !harvestPlace &&
+      <option value={growingPlaceId}>Previously linked place</option>}
+    {growingPlaces.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
+  </>
 
 
   /* =======================================
@@ -1302,11 +1297,11 @@ export default function AddHarvestForm({
                   </p>
                 </section>
               )}
-            <label>
+            {!fixedPlant && <label>
               Crop or description {plantStoryIds.length > 0 && '(optional)'}
               <input value={cropDescription} onChange={event => setCropDescription(event.target.value)}
                 required={plantStoryIds.length === 0} placeholder="e.g. Potatoes or cherry tomatoes" />
-            </label>
+            </label>}
             {isQuick ? (
               <>
                 <p className="form-whisper">Saved for today. No Plant Story needed; you can link one later.</p>
@@ -1351,18 +1346,15 @@ export default function AddHarvestForm({
                 </div>
               </>
             ) : <>
-            <label>
+            {!fixedPlant && <label>
               Growing place (optional)
               <select value={growingPlaceId} onChange={event => setGrowingPlaceId(event.target.value)}>
-                <option value="">Choose a growing place</option>
-                {growingPlaceId && !growingPlaces.some(place => place.id === growingPlaceId) &&
-                  <option value={growingPlaceId}>Previously linked place</option>}
-                {growingPlaces.map(place => <option key={place.id} value={place.id}>{place.name}</option>)}
+                {harvestPlaceOptions}
               </select>
-            </label>
+            </label>}
 
 
-            {!isRecordingPlan && (
+            {!isRecordingPlan && !fixedPlant && (
               <p className="form-whisper">
                 🧺{' '}
                 {isEditing
@@ -1376,32 +1368,34 @@ export default function AddHarvestForm({
                 PLANT CONTEXT
             ======================================= */}
 
-            {isFixedPlantContext ? (
-              <section className="sprig-form-section growing-setup-details">
-                <p className="section-label">
-                  Harvesting from
-                </p>
+            {fixedPlant ? (
+              <section className="sprig-form-section growing-setup-details" aria-label="Harvesting from">
+                <p className="section-label">Harvesting from</p>
+                <h3>{getPlantDisplayName(fixedPlant)}</h3>
 
-                <h3>
-                  {fixedPlant
-                    ? getPlantDisplayName(
-                        fixedPlant,
-                      )
-                    : 'This Plant Story'}
-                </h3>
-
-                {fixedPlantGrowingPlace && (
+                {!showHarvestPlacePicker && <>
                   <p className="form-whisper">
-                    🌿{' '}
-                    {fixedPlantGrowingPlace.name}
+                    <strong>Harvest location:</strong>{' '}
+                    {harvestPlace?.name ?? 'Not recorded'}
                   </p>
-                )}
-
-                <p className="form-whisper">
-                  Sprig already knows which Plant
-                  Story you came from, so there is
-                  nothing else to choose here.
-                </p>
+                  {date !== today && chosenGrowingPlaceId === undefined && currentPlantPlaceId &&
+                    <p className="form-whisper">For an earlier harvest, choose where it was picked if you know.</p>}
+                  {growingPlaces.length > 0 && <button type="button" className="text-button"
+                    onClick={() => setShowHarvestPlacePicker(true)}>
+                    {harvestPlace ? 'Change harvest location' : 'Add harvest location'}
+                  </button>}
+                </>}
+                {showHarvestPlacePicker && <>
+                  <label>
+                    Harvest location (optional)
+                    <select value={growingPlaceId} onChange={event => setGrowingPlaceId(event.target.value)}>
+                      {harvestPlaceOptions}
+                    </select>
+                  </label>
+                  <button type="button" className="text-button" onClick={() => setShowHarvestPlacePicker(false)}>
+                    Done choosing location
+                  </button>
+                </>}
               </section>
             ) : (
               <section
