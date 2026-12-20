@@ -721,6 +721,7 @@ function App() {
         if (readSprigTrialLink()) return 'ask-sprig';
         const destination = new URLSearchParams(window.location.search).get('tourPage');
         switch (destination) {
+          case 'backup':
           case 'compost':
           case 'calendar':
           case 'growing-places':
