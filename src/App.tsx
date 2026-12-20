@@ -6545,7 +6545,7 @@ function App() {
     return (
       <>
         <GrowingPlaceDetail
-          onPlantingAdvice={openPlantingAdvice}
+          onPlantingAdvice={(id, following, topic) => openPlantingAdvice(id, following, topic, !following && !topic)}
           compostSection={compostApplications({ bedId: selectedGrowingPlace.id })}
           placeHistory={buildGrowingPlaceHistory(gardenData, selectedGrowingPlace)}
           onRecordPlaceChange={() => setPlaceChangeEditorId(selectedGrowingPlace.id)}

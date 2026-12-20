@@ -40,6 +40,9 @@ type Profile = {
   needsShelter?: boolean
   tree?: boolean
   category?: string
+  source?: string
+  plantingTiming?: string
+  beforePlanting?: string
 }
 const profiles: Record<string, Profile> = {
   tomato: { method: 'trays', light: 'sun', space: 'large', water: 'regular', family: 'nightshade', needsShelter: true },
@@ -86,12 +89,32 @@ const profiles: Record<string, Profile> = {
   impatiens: { method: 'nursery', light: 'shade', space: 'compact', water: 'regular', category: 'Ornamentals' },
   brachyscome: { method: 'nursery', light: 'part', space: 'compact', water: 'regular', category: 'Australian natives' },
   apple: { method: 'nursery', light: 'sun', space: 'large', water: 'regular', tree: true, category: 'Perennials' },
+  "zinnia": { method: "direct", light: "sun", space: "large", water: "regular", source: "https://www.theseedcollection.com.au/growguide/zinnia-seeds", category: "Flowers" },
+  "sunflower": { method: "direct", light: "sun", space: "large", water: "regular", source: "https://www.theseedcollection.com.au/growguide/sunflower-seeds", category: "Flowers", beforePlanting: "Choose a dwarf type for a pot and support taller plants." },
+  "cosmos": { method: "direct", light: "sun", space: "large", water: "regular", source: "https://www.theseedcollection.com.au/growguide/cosmos-seeds", category: "Flowers" },
+  "marigold": { method: "direct", light: "sun", space: "compact", water: "regular", source: "https://www.theseedcollection.com.au/growguide/marigold-seeds", category: "Flowers", beforePlanting: "Choose a compact selection for a small pot; taller types need more space." },
+  "turnip": { method: "direct", light: "part", space: "compact", water: "regular", source: "https://www.theseedcollection.com.au/growguide/turnip-seeds" },
+  "kohlrabi": { method: "direct", light: "part", space: "compact", water: "regular", source: "https://www.theseedcollection.com.au/growguide/kohlrabi-seeds" },
+  "thyme": { method: "trays", light: "sun", space: "compact", water: "lower", source: "https://www.rhs.org.uk/herbs/thyme/grow-your-own" },
+  "oregano": { method: "trays", light: "sun", space: "compact", water: "lower", source: "https://www.rhs.org.uk/herbs/oregano/grow-your-own" },
+  "garlic chives": { method: "nursery", light: "sun", space: "compact", water: "regular", source: "https://www.rhs.org.uk/plants/877/allium-tuberosum/details" },
+  "lemongrass": { method: "nursery", light: "sun", space: "large", water: "regular", source: "https://www.rhs.org.uk/herbs/lemongrass/grow-your-own", beforePlanting: "Choose a warm spot protected from cold, with space for a mature clump." },
+  "lemon verbena": { method: "nursery", light: "sun", space: "large", water: "regular", source: "https://www.rhs.org.uk/plants/990/aloysia-triphylla/details" },
+  "blueberry": { method: "nursery", light: "part", space: "large", water: "regular", source: "https://www.rhs.org.uk/fruit/blueberries/grow-your-own", category: "Fruit and nuts", beforePlanting: "Blueberries need acidic soil or a large pot with a mix for acid-loving plants. Check the cultivar’s chill and pollination needs." },
+  "fig": { method: "nursery", light: "sun", space: "large", water: "regular", source: "https://www.rhs.org.uk/fruit/figs/grow-your-own", category: "Fruit and nuts", beforePlanting: "Allow for a mature canopy or plan to train it. For a pot, choose a suitable variety and container." },
+  "tulip": { method: "plant", light: "sun", space: "compact", water: "regular", source: "https://www.tesselaar.net.au/growing-guides/tulips", plantingTiming: "Typically planted in autumn in Australia. In warmer areas, check the variety and any pre-chilling instructions before buying or planting." },
+  "daffodil": { method: "plant", light: "part", space: "compact", water: "regular", source: "https://www.tesselaar.net.au/growing-guides/daffodil", plantingTiming: "Typically planted in autumn in Australia. Check for a cultivar suited to your winter conditions." },
+  "gladiolus": { method: "plant", light: "sun", space: "large", water: "regular", source: "https://www.tesselaar.net.au/growing-guides/gladioli", beforePlanting: "Give tall stems shelter or support.", plantingTiming: "Check when local frost risk has passed and follow the supplier’s advice for planting corms." },
+  "hippeastrum": { method: "plant", light: "part", space: "compact", water: "regular", source: "https://www.tesselaar.net.au/growing-guides/hippeastrum", plantingTiming: "Check the bulb label for your local season. Protect frost-sensitive varieties or grow them in a sheltered pot." },
   pear: { method: 'nursery', light: 'sun', space: 'large', water: 'regular', tree: true, needsShelter: true, category: 'Perennials' },
 }
 
-export type PlantingEntry = { name: string; category: string; aliases: readonly string[]; windows?: readonly string[] }
+export type PlantingEntry = { name: string; category: string; aliases: readonly string[]; windows?: readonly string[]; referenceOnly?: boolean }
 const plantProfile = (entry: PlantingEntry) =>
-  [entry.name, ...entry.aliases].map(name => profiles[plantKey(name)] ?? profiles[canonicalCropKey(name) ?? '']).find(Boolean)
+  profiles[plantKey(entry.name)] ?? (!entry.referenceOnly
+    ? [entry.name, ...entry.aliases].map(name => profiles[plantKey(name)] ?? profiles[canonicalCropKey(name) ?? '']).find(Boolean)
+    : undefined)
+export const hasPlantingProfile = (entry: PlantingEntry) => Boolean(plantProfile(entry))
 export const plantingCategory = (entry: PlantingEntry) => plantProfile(entry)?.category ?? entry.category
 export type GuideSun = GrowingPlace['sunlight']
 type DirectSun = NonNullable<NonNullable<GrowingPlace['plantingConditions']>['directSun']>
@@ -153,7 +176,7 @@ export function fitsPlantingGoal(choice: NonNullable<ReturnType<typeof recommend
   const crop = canonicalCropKey(choice.entry.name) ?? plantKey(choice.entry.name)
   if (goal === 'pollinators') return ['alyssum', 'lavender'].includes(crop)
   if (goal === 'less-watering') return choice.profile.water === 'lower'
-  return ['Food crops', 'Herbs'].includes(choice.entry.category) || ['strawberry', 'apple', 'pear', 'rosemary'].includes(crop)
+  return ['Food crops', 'Herbs', 'Fruit and nuts', 'Australian native food plants'].includes(choice.entry.category) || choice.profile.category === 'Fruit and nuts' || ['strawberry', 'apple', 'pear', 'rosemary'].includes(crop)
 }
 
 const largeKinds = new Set(['garden-area', 'orchard', 'food-forest', 'grass-area'])
@@ -294,7 +317,8 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   if (spot.large) checks.push('Apply this to a suitable patch or row with enough room and water.')
   if (spot.occupied.length && spot.room !== 'available' && !following) checks.push('Plants are recorded here. Check that there is room before planting.')
   if (spot.room === 'occupied' && !following) reject('Wait until there is room or start elsewhere.')
-  const window = windowMonths(entry.windows?.[zoneIndex] ?? '')
+  if (profile.beforePlanting) checks.push(profile.beforePlanting)
+  const window = profile.method === 'nursery' || profile.plantingTiming ? [] : windowMonths(entry.windows?.[zoneIndex] ?? '')
   const inWindow = window.includes(month)
   // A seed chart cannot establish a nursery transplant window.
   if (profile.method !== 'nursery') score += inWindow ? 5 : window.length ? -5 : 0
@@ -302,17 +326,17 @@ export function recommendPlanting(entry: PlantingEntry, spot: PlantingPlace, zon
   const action = profile.method === 'direct' ? (target ? 'Sow in ' + target : 'Sow directly') :
     profile.method === 'trays' ? 'Start in trays' : profile.method === 'nursery' ?
       (target ? 'Transplant into ' + target : 'Plant a nursery plant') : (target ? 'Plant in ' + target : 'Plant in place')
-  const timing = profile.method === 'nursery' ? 'Check the nursery label and local conditions for planting out.' :
+  const timing = profile.plantingTiming ?? (profile.method === 'nursery' ? 'Check the nursery label and local conditions for planting out.' :
     !window.length ? 'Local dates are unavailable. Check local guidance or the seed packet.' :
-    inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`
+    inWindow ? 'This month is in the usual regional window.' : `Wait for the regional window (${entry.windows?.[zoneIndex]}), then check local conditions.`)
   const evidence = plantingEvidenceFor([entry.name, ...entry.aliases], spot.localEvidence)
   // Older records linked to the area don't say whether the crop grew in
   // the soil or in a container. Show them as context, not a tie-breaker.
   if (!spot.growingMode || spot.growingMode === 'ground') score += evidence.rankingBonus
   const fit = unsuitable ? 'Poor fit here' : !reasons.length ? 'Possible, but check this spot' :
     checks.length ? 'Could suit with a few checks' : 'Fits the conditions recorded'
-  const source = heatSeason && profile.benefitsFromAfternoonShadeInHeat ? growingSources.lettuceHeat : plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
-    plantKey(entry.name) === 'impatiens' ? growingSources.impatiens : undefined
+  const source = profile.source ?? (heatSeason && profile.benefitsFromAfternoonShadeInHeat ? growingSources.lettuceHeat : plantKey(entry.name) === 'apple' ? growingSources.apples : plantKey(entry.name) === 'pear' ? growingSources.pears :
+    plantKey(entry.name) === 'impatiens' ? growingSources.impatiens : undefined)
   return { entry, profile, score, reasons, checks, unsuitable, window, inWindow, action, timing, fit, evidence, source, minimumContainerLitres }
 }
 

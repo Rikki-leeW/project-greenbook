@@ -1,18 +1,25 @@
+import { useState } from 'react'
 import type { GrowingPlace } from '../../types'
 import PlaceConditions from './PlaceConditions'
 import PlantingCapacity from './PlantingCapacity'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import {
-  directSunLabels, growingSources, plantingCategory, pollinatorGuideSource, volumeGuideSource, type PlantingGoal, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
+  directSunLabels, growingSources, plantingCategory, pollinatorGuideSource, volumeGuideSource, type PlantingEntry, type PlantingGoal, type PlaceAnswers, type PlantingPlace, type recommendPlanting,
 } from '../../utils/placePlanting'
 
 export type PlantingChoice = NonNullable<ReturnType<typeof recommendPlanting>>
 
 export default function PlacePlantingAdvice({
-  spot, choices, answers, goal, onGoal, onDifferent, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, assessedCount, notAssessedCount, seasonalLabel, onIncludeLater, forecast, following, onFollow, onExplore,
+  spot, choices, checkTiming = [], unsuitableSearch = [], unassessedSearch = [], varietyCount, onOpenReference, varietyLabel, answers, goal, onGoal, onDifferent, onAnswers, onSavePlace, onPlan, onChoose, onMore, totalChoices, assessedCount, notAssessedCount, seasonalLabel, onIncludeLater, forecast, following, onFollow, onExplore,
 }: {
   spot: PlantingPlace
   choices: PlantingChoice[]
+  checkTiming?: PlantingChoice[]
+  unsuitableSearch?: PlantingChoice[]
+  unassessedSearch?: PlantingEntry[]
+  varietyCount?: (entry: PlantingEntry) => number
+  varietyLabel?: (entry: PlantingEntry) => string | undefined
+  onOpenReference?: (entry: PlantingEntry) => void
   goal: PlantingGoal
   onGoal: (goal: PlantingGoal) => void
   onDifferent: () => void
@@ -32,6 +39,7 @@ export default function PlacePlantingAdvice({
   onFollow: () => void
   onExplore: () => void
 }) {
+  const [timingLimit, setTimingLimit] = useState(6)
   const forecastDays = forecast?.days ?? []
   const cold = forecastDays.some(day => day.min !== undefined && day.min <= 2)
   const heat = forecastDays.some(day => day.max !== undefined && day.max >= 35)
@@ -70,8 +78,8 @@ export default function PlacePlantingAdvice({
       </p>}
       {notAssessedCount > 0 && <p>
         Sprig assessed {assessedCount} {assessedCount === 1 ? 'plant' : 'plants'} for this spot.
-        {' '}{notAssessedCount} {notAssessedCount === 1 ? 'other plant is' : 'other plants are'} in the filtered catalogue below,
-        but Sprig doesn’t have enough growing information to assess {notAssessedCount === 1 ? 'it' : 'them'} for this spot.
+        {' '}{notAssessedCount} {notAssessedCount === 1 ? 'other plant is' : 'other plants are'} in the matching encyclopaedia groups.
+        Sprig doesn't yet have enough growing information to assess {notAssessedCount === 1 ? 'it' : 'them'} for this spot.
       </p>}
       {choices.length > 0 && <p>These suggestions use the conditions you’ve entered and published growing guidance. They are not a prediction of how the crop will do.</p>}
     </details>
@@ -95,13 +103,15 @@ export default function PlacePlantingAdvice({
     {choices.length === 0 && <p>{!following && spot.room === 'occupied' ? 'Wait until room opens up, or use another spot to start a plant.' :
       assessedCount === 0 && notAssessedCount > 0
         ? 'No place-specific assessment is available for the plants in this filter. Check the regional catalogue below.'
-        : goal ? 'No assessed matches for that preference here. Try another option without changing the place.' : 'No assessed matches for the current light, season and filters. Check which part of this place gets direct sun, or change the month to see what could fit later.'}</p>}
+        : goal ? 'No assessed matches for that preference here. Try another option without changing the place.' : checkTiming.length ? 'Nothing with a confirmed window in this list. See the options below and check their timing before planting.' :
+          'No assessed matches for the current light, season and filters. Check which part of this place gets direct sun, or change the month to see what could fit later.'}</p>}
     {choices.map(choice => <article key={choice.entry.name} className="field-planting-card">
       <header className="field-planting-card-heading">
         <h5>{choice.entry.name}</h5>
         <span>{plantingCategory(choice.entry)}</span>
       </header>
       <div className="field-planting-card-body">
+        {varietyLabel?.(choice.entry) && <p><strong>{varietyLabel(choice.entry)}</strong> matches this plant group. The fit and dates below are for {choice.entry.name.toLowerCase()} in general.</p>}
         <p><strong>Place fit:</strong> {choice.fit}.</p>
         <p><strong>When:</strong> {choice.timing}</p>
         <p><strong>Why here:</strong> {choice.reasons[0] ?? 'There isn’t enough recorded about this spot to confirm a good fit yet.'}</p>
@@ -121,7 +131,7 @@ export default function PlacePlantingAdvice({
         </details>}
         {choice.source && <a href={choice.source} target="_blank" rel="noreferrer">{choice.entry.name} growing guidance</a>}
         <div className="field-actions">
-          <button className="field-button" type="button" onClick={() => onChoose(choice)}>See {choice.entry.name} guide</button>
+          <button className="field-button" type="button" onClick={() => onChoose(choice)}>See {choice.entry.name} guide{Boolean(varietyCount?.(choice.entry)) && ' and varieties'}</button>
           <button className="field-button" type="button" onClick={() => onPlan(choice)}>
             {choice.window.length && !choice.inWindow ? 'Plan for later' : `Plan: ${choice.action}`}
           </button>
@@ -129,6 +139,36 @@ export default function PlacePlantingAdvice({
       </div>
     </article>
     )}
+    {checkTiming.length > 0 && <section className="field-planting-results-heading" aria-label="Check planting timing">
+      <h4>Could suit here. Check when to plant</h4>
+      <p>These fit the spot on the information supplied, but may need a different month or a check of the plant label. They aren't a recommendation to plant today.</p>
+      {checkTiming.slice(0, timingLimit).map(choice => <article key={choice.entry.name} className="field-planting-card">
+        <header className="field-planting-card-heading"><h5>{choice.entry.name}</h5><span>{plantingCategory(choice.entry)}</span></header>
+        <div className="field-planting-card-body">
+          {varietyLabel?.(choice.entry) && <p><strong>{varietyLabel(choice.entry)}</strong> matches this plant group. The fit below is for {choice.entry.name.toLowerCase()} in general.</p>}
+          <p><strong>Place fit:</strong> {choice.fit}. {choice.reasons[0]}</p>
+          <p><strong>When:</strong> {choice.timing}</p>
+          {choice.checks.map(check => <p key={check}><strong>Check:</strong> {check}</p>)}
+          {choice.source && <a href={choice.source} target="_blank" rel="noreferrer">{choice.entry.name} growing guidance</a>}
+          <div className="field-actions">
+            <button className="field-button" type="button" onClick={() => onChoose(choice)}>See {choice.entry.name} guide{Boolean(varietyCount?.(choice.entry)) && ' and varieties'}</button>
+            <button className="field-button" type="button" onClick={() => onPlan(choice)}>{choice.window.length ? 'Plan for later' : 'Choose a date to plan'}</button>
+          </div>
+        </div>
+      </article>)}
+      {checkTiming.length > timingLimit && <button className="field-button" type="button" onClick={() => setTimingLimit(value => value + 6)}>Show more plants to check</button>}
+    </section>}
+    {unsuitableSearch.length > 0 && <details className="field-planting-context" open>
+      <summary>Poor fit with the conditions entered</summary>
+      <ul>{unsuitableSearch.slice(0, 12).map(choice => <li key={choice.entry.name}>
+        <strong>{choice.entry.name}:</strong> {choice.checks.join(' ')}
+      </li>)}</ul>
+    </details>}
+    {unassessedSearch.length > 0 && <details className="field-planting-context" open>
+      <summary>Not assessed for this spot yet</summary>
+      <p>Sprig knows these names, but doesn't have enough growing guidance to say whether they suit this spot.</p>
+      {unassessedSearch.slice(0, 12).map(entry => <button className="field-button" key={entry.name} type="button" onClick={() => onOpenReference?.(entry)}>Open {entry.name} reference</button>)}
+    </details>}
     <div className="field-actions">
       {choices.length < totalChoices && <button type="button" className="field-button" onClick={onMore}>
         Show {Math.min(6, totalChoices - choices.length)} more suggestions
