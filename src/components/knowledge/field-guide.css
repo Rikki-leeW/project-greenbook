@@ -119,6 +119,10 @@
 .field-planting-card-body { padding: .6rem .85rem; }
 .field-planting-card-body > p { margin-block: .38rem; }
 .field-planting-card-body > details { margin-block: .6rem; }
+.field-sowing-window { margin: .85rem 0 1.2rem; padding: .75rem; border-radius: .65rem; border: 1px solid #d2d9bc; background: #f7f8ef; }
+.field-sowing-window h4 { margin: 0 0 .45rem; }
+.field-sowing-window .field-sowing-status { margin: 0 0 .45rem; }
+.field-sowing-legend { font-size: .85rem; }
 .field-months { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.25rem, 1fr)); gap: .3rem; }
 .field-months span { text-align: center; background: #eee9d9; border-radius: .45rem; padding: .35rem .1rem; font-size: .84rem; }
 .field-months span[data-in-season='true'] { background: #d6e4bd; font-weight: 700; }
