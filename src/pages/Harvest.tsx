@@ -474,10 +474,7 @@ export default function Harvest({
       title="Harvest"
       intro={
       <>
-      The baskets, pickings and
-      plenty gathered from the
-      garden, remembered as whole
-      harvest stories.
+      Log what you picked and how much. Use Gather a harvest to link one or more Plant Stories, or record a crop on its own.
       </>
       }
       headerActions={

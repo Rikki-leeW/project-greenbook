@@ -1196,7 +1196,7 @@ export default function HarvestDetail({
       navigationAriaLabel="Harvests record navigation"
     >
       {justQuickSaved && <div className="field-crop">
-        <p role="status"><strong>Harvest saved.</strong> Add photos, link a Plant Story or fill in more details now or later.</p>
+        <p role="status"><strong>Harvest saved.</strong>{' '}{matchingPlants.length ? 'Add more photos or details now or later.' : 'Add details or link a Plant Story now or later.'}</p>
         <button type="button" className="field-button" onClick={() => onEdit(harvest)}>Add details</button>
       </div>}
       {matchingPlants.length === 1 && <button type="button" className="field-button" onClick={() => {

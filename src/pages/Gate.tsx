@@ -790,7 +790,7 @@ export default function Gate({
               🧺
             </span>
 
-            Harvest
+            Quick harvest
           </button>
 
           <button type="button" className="quick-action" onClick={() => {

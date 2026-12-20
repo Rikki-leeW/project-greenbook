@@ -881,10 +881,18 @@ export default function AddHarvestForm({
       },
     )
 
+  const quickSelectedPlants = quick ? sortedPlants.filter(plant => plantStoryIds.includes(plant.id)) : []
+  const quickPlants = isQuick ? [...filteredPlants].sort((first, second) => {
+    const active = (plant: PlantStory) => plant.status === 'growing' || plant.status === 'harvesting'
+    return Number(plantStoryIds.includes(second.id)) - Number(plantStoryIds.includes(first.id)) ||
+      Number(active(second)) - Number(active(first))
+  }) : []
+  const sourcePlant = fixedPlant ?? (quickSelectedPlants.length === 1 ? quickSelectedPlants[0] : undefined)
+
   // A plant's current location is a useful default for today's harvest,
   // but not evidence of where an earlier harvest happened.
-  const currentPlantPlaceId = fixedPlant?.currentGrowingPlaceId || fixedPlant?.currentGrowingSpaceId
-  const defaultHarvestPlace = fixedPlant && date === today
+  const currentPlantPlaceId = sourcePlant?.currentGrowingPlaceId || sourcePlant?.currentGrowingSpaceId
+  const defaultHarvestPlace = sourcePlant && date === today
     ? growingPlaces.find(place => place.id === currentPlantPlaceId)
     : undefined
   const growingPlaceId = chosenGrowingPlaceId ?? defaultHarvestPlace?.id ?? ''
@@ -1124,7 +1132,7 @@ export default function AddHarvestForm({
     const savedHarvest:
       HarvestRecord = {
         sourceObservationId: harvest?.sourceObservationId,
-        cropDescription: cropDescription.trim() || undefined,
+        cropDescription: quick && plantStoryIds.length > 0 ? undefined : cropDescription.trim() || undefined,
         growingPlaceId: growingPlaceId || undefined,
         id:
           harvest?.id ??
@@ -1251,7 +1259,7 @@ export default function AddHarvestForm({
               ? 'Edit Harvest'
               : isRecordingPlan
                 ? 'Record what happened'
-                : isQuick ? 'Record a harvest' : 'Gather a Harvest'}
+                : isQuick ? 'Quick harvest' : 'Gather a Harvest'}
           </h2>
           {saveError && <p role="alert">{saveError}</p>}
 
@@ -1297,14 +1305,39 @@ export default function AddHarvestForm({
                   </p>
                 </section>
               )}
-            {!fixedPlant && <label>
+            {isQuick && <p className="form-whisper">Log what you picked today. Type a crop name or pick a plant you already track. No Plant Story needed.</p>}
+            {!fixedPlant && !(quick && plantStoryIds.length > 0) && <label>
               Crop or description {plantStoryIds.length > 0 && '(optional)'}
               <input value={cropDescription} onChange={event => setCropDescription(event.target.value)}
                 required={plantStoryIds.length === 0} placeholder="e.g. Potatoes or cherry tomatoes" />
             </label>}
             {isQuick ? (
               <>
-                <p className="form-whisper">Saved for today. No Plant Story needed; you can link one later.</p>
+                <details className="quick-harvest-picker">
+                  <summary>Pick from my plants{quickSelectedPlants.length > 0 && ' (' + quickSelectedPlants.length + ' selected)'}</summary>
+                  {plants.length ? <>
+                    <label>Search your plants
+                      <input type="search" value={plantSearch} onChange={event => setPlantSearch(event.target.value)}
+                        placeholder="Plant, variety or growing place" />
+                    </label>
+                    {quickPlants.length ? <ul className="quick-harvest-plant-list" aria-label="Plants you can harvest">
+                      {quickPlants.map(plant => {
+                        const place = growingPlaces.find(item => item.id === (plant.currentGrowingPlaceId || plant.currentGrowingSpaceId))
+                        return <li key={plant.id}><label className="quick-harvest-option">
+                          <input type="checkbox" checked={plantStoryIds.includes(plant.id)} onChange={() => togglePlant(plant.id)} />
+                          <span>{getPlantDisplayName(plant)}
+                            <small>{[place?.name, plant.status === 'finished' ? 'Finished' : plant.status === 'failed' ? 'Failed' : undefined].filter(Boolean).join(' · ')}</small>
+                          </span>
+                        </label></li>
+                      })}
+                    </ul> : <p className="form-whisper">No plants match that search. Try another name or type what you picked instead.</p>}
+                  </> : <p className="form-whisper">No plants tracked yet? Type what you picked above. You can link a Plant Story later.</p>}
+                </details>
+                {quickSelectedPlants.length > 0 && <p className="form-whisper" role="status">
+                  <strong>Selected:</strong>{' '}{quickSelectedPlants.slice(0, 2).map(getPlantDisplayName).join(', ')}
+                  {quickSelectedPlants.length > 2 && ' and ' + (quickSelectedPlants.length - 2) + ' more'}
+                  {harvestPlace && <> · {harvestPlace.name}</>}
+                </p>}
                 <div className="form-row">
                   <label>
                     Amount (optional)
@@ -1341,9 +1374,13 @@ export default function AddHarvestForm({
                 </div>
                 <div>
                   <button type="button" className="text-button" onClick={() => setShowFullForm(true)}>
-                    Add more details or link a Plant Story
+                    Add more details
                   </button>
                 </div>
+                <details className="quick-harvest-help">
+                  <summary>Other ways to log a harvest</summary>
+                  <p className="form-whisper">Use Satchel → Harvests → Gather a harvest for the full form, or open a Plant Story and choose Add a harvest to carry the plant across.</p>
+                </details>
               </>
             ) : <>
             {!fixedPlant && <label>
