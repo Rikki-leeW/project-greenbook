@@ -222,7 +222,7 @@ const fruit: readonly CropEntry[] = [
 
 // Named varieties are matched within their crop, including when the gardener
 // uses the separate variety field. Do not apply these figures to other crops.
-const varieties: readonly CropEntry[] = [
+export const harvestVarietyEntries: readonly CropEntry[] = [
   ['Packman broccoli', fromTransplant([55, 55], [28, 42], utah), ['broccoli packman']],
   ['Premium Crop broccoli', fromTransplant([65, 65], [28, 42], utah), ['broccoli premium crop']],
   ['Jade Cross Brussels sprouts', fromTransplant([90, 90], [28, 42], utah), ['brussels sprouts jade cross']],
@@ -253,7 +253,7 @@ const varieties: readonly CropEntry[] = [
   }, firstPick), ['strawberry elan', 'elan f1 strawberry', 'elan strawberries']],
 ]
 
-export const harvestEstimateEntries: readonly CropEntry[] = [...crops, ...fruit, ...varieties]
+export const harvestEstimateEntries: readonly CropEntry[] = [...crops, ...fruit, ...harvestVarietyEntries]
 
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -267,7 +267,7 @@ function indexCropNames(entries: readonly CropEntry[]) {
 }
 
 const estimatesByName = indexCropNames(harvestEstimateEntries)
-const namedVarieties = new Set(varieties)
+const namedVarieties = new Set(harvestVarietyEntries)
 const maxCropNameWords = Math.max(...Array.from(estimatesByName.keys(), name => name.split(' ').length))
 
 function findCropInName(cropName: string): CropEntry | undefined {
