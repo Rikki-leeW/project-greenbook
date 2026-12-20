@@ -13,7 +13,7 @@ import { localDay, plantIllustrationTile, shiftDay } from './fieldGuideUtils'
 import { canonicalCropKey, cropKey, cropMatchesQuery, sameCrop } from '../../data/cropIdentity'
 import { builtInVarieties, compactPlantName, suggestPlantSpellings, varietyMatches, varietyParent, varietyTimingName, type Variety } from '../../data/plantVarieties'
 import { plantReferences, type PlantReference } from '../../data/plantEncyclopaedia'
-import { plantCareFor, plantCareLabels } from '../../data/plantCareProfiles'
+import { plantCareFor, plantCareLabels, plantingGuidanceFor } from '../../data/plantCareProfiles'
 import './field-guide.css'
 
 type GuideEntry = { name: string; category: string; aliases: readonly string[]; windows?: readonly string[]; reference?: PlantReference; referenceOnly?: boolean }
@@ -232,6 +232,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
   }
   const activeVariety = selectedVariety?.crop === chosenKey ? selectedVariety.option : (chosen ? bestVariety(chosen, inferredVarieties) : undefined)
   const care = chosen ? plantCareFor(chosen.name, activeVariety?.name) : undefined
+  const startingGuidance = chosen ? plantingGuidanceFor(chosen.name) : undefined
   const shownVarieties = chosenVarieties.filter(option => !varietyFilter.trim() || (chosen && varietyMatches(chosen.name, option, varietyFilter)))
   const varietyGroups = [...new Set(shownVarieties.map(option => option.group))]
   const selectedPlantName = chosen && activeVariety ? (cropKey(activeVariety.name).startsWith(chosenKey + ' ') ? activeVariety.name : chosen.name + ' ' + activeVariety.name) : chosen?.name
@@ -381,7 +382,10 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
           <MonthStrip label="Plant out" activeMonths={months.filter(name => plantingOutMonths.has(name))} currentMonth={month} />
         </>}
         {trayOption && <p>Plant out once seedlings are established and local conditions are suitable.</p>}
-        </> : chosenKey === 'tulip' && zoneIndex >= 0 ? <p><strong>Plant bulbs in autumn once the soil cools.</strong>{' '}
+        </> : startingGuidance ? <p><strong>{startingGuidance.method}</strong>{' '}
+          {startingGuidance.guidance}{' '}
+          <a href={startingGuidance.source} target="_blank" rel="noreferrer">Read planting guidance</a>
+        </p> : chosenKey === 'tulip' && zoneIndex >= 0 ? <p><strong>Plant bulbs in autumn once the soil cools.</strong>{' '}
           {climate === 'Subtropical' ? 'An Australian bulb grower suggests waiting until mid to late May in warm areas. Check whether your bulbs are already chilled and follow the supplier’s directions.' : 'Check your bulb supplier for the best local timing and chilling instructions.'}{' '}
           <a href="https://www.tesselaar.net.au/growing-guides/tulips" target="_blank" rel="noreferrer">Australian tulip timing guide</a>
         </p> : <p>{!regionSupported ? "No Australian calendar is shown for this locality. Check local growing guidance." : chosen.referenceOnly ?
