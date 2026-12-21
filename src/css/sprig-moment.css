@@ -19,3 +19,9 @@
 @media(prefers-reduced-motion:reduce){.sprig-moment{animation:none}}
 .sprig-moment-gallery-photo{display:flex;align-items:center;gap:.45rem;margin-top:.65rem;font-size:.85rem;overflow-wrap:anywhere}
 .sprig-moment-gallery-photo img{width:36px;height:36px;object-fit:cover;border-radius:.3rem;flex:none}
+
+/* Keep the whole message away from the scallops and the dismiss control. */
+.sprig-moment-curious .sprig-moment-bubble{padding:1.85rem 3rem 1.65rem;text-align:center}
+.sprig-moment-curious .sprig-moment-line{max-inline-size:34ch;margin-inline:auto;overflow-wrap:anywhere;text-wrap:balance}
+.sprig-moment-curious .sprig-moment-action{display:flex;width:fit-content;max-inline-size:100%;justify-content:center;align-items:center;margin:.75rem auto 0}
+@media(max-width:600px){.sprig-moment-curious .sprig-moment-bubble{padding:2.85rem 1.2rem 1.55rem}}
