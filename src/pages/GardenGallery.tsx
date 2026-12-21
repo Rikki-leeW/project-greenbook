@@ -1,3 +1,6 @@
+import SprigMoment from '../components/sprig/SprigMoment'
+import QuickObservationForm from '../components/forms/QuickObservationForm'
+import { getSprigGalleryTip } from '../utils/sprigMoments'
 import {
   useMemo,
   useState,
@@ -17,6 +20,7 @@ import type {
 
 import type {
   GalleryPhoto,
+  GardenNote,
   GardenData,
   KnowledgeRelationship,
   KnowledgeRelationshipTargetType,
@@ -81,6 +85,10 @@ interface RelationshipOption {
 
 
 interface GardenGalleryProps {
+  onSavePhotoObservation: (photoId: string, note: GardenNote) => Promise<boolean>
+  sprigTipDismissed: boolean
+  onDismissSprigTip: () => void
+
   gardenData: GardenData
 
   onGardenDataChange: (
@@ -1686,12 +1694,14 @@ function buildGalleryItems(
 ======================================= */
 
 export default function GardenGallery({
+  onSavePhotoObservation, sprigTipDismissed, onDismissSprigTip,
   gardenData,
   onGardenDataChange,
   onBack,
   onNavigate,
   onOpenRelationship,
 }: GardenGalleryProps) {
+  const [observationPhoto, setObservationPhoto] = useState<GalleryPhoto | null>(null)
   const [
     category,
     setCategory,
@@ -2601,6 +2611,9 @@ export default function GardenGallery({
   }
 
 
+  const tip = !editorOpen && !viewerKey && !observationPhoto && !sprigTipDismissed && !search && !fromDate && !toDate &&
+    (category === 'all' || category === 'gallery') ? getSprigGalleryTip(gardenData) : undefined
+
   return (
     <MainPageTemplate
       activePage="garden-gallery"
@@ -2636,6 +2649,22 @@ export default function GardenGallery({
         </>}
     >
 
+
+        {tip && <SprigMoment mood="peek" line={tip.line} onDismiss={onDismissSprigTip}
+          action={{ label: 'Save photo as observation', onClick: () => setObservationPhoto(tip.photo) }}>
+          <div className="sprig-moment-gallery-photo">
+            <img src={tip.photo.photoUrl} alt="" loading="lazy" />
+            <span>{tip.photo.title || 'Unlinked garden photo'}</span>
+          </div>
+        </SprigMoment>}
+        {observationPhoto && <QuickObservationForm
+          initialPhoto={{ url: observationPhoto.photoUrl, date: observationPhoto.photoDate }}
+          onClose={() => setObservationPhoto(null)}
+          onSave={async note => {
+            const saved = await onSavePhotoObservation(observationPhoto.id, note)
+            if (saved) setObservationPhoto(null)
+            return saved
+          }} />}
 
         {editorOpen && (
           <section className="sprig-gallery-paper sprig-gallery-editor">

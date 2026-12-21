@@ -403,6 +403,10 @@ function App() {
   const [isQuickObservationOpen, setIsQuickObservationOpen] = useState(false);
   const [justSavedObservationId, setJustSavedObservationId] = useState<string>();
   const [justSavedHarvestId, setJustSavedHarvestId] = useState<string>();
+  const [sprigHarvestDismissed, setSprigHarvestDismissed] = useState<string>();
+  const [sprigGalleryTipDismissed, setSprigGalleryTipDismissed] = useState(() => {
+    try { return localStorage.getItem('gom-sprig-gallery-observation-tip-dismissed') === '1'; } catch { return false; }
+  });
   const [placeChangeEditorId, setPlaceChangeEditorId] = useState<string>();
 
   const [sprigJournalNotes, setSprigJournalNotes] = useState<string>();
@@ -2127,10 +2131,8 @@ function App() {
      OPEN HARVEST RECORD
   ======================================= */
 
-  function handleOpenHarvestRecord(
-    harvestId:
-      string,
-  ) {
+  function handleOpenHarvestRecord(harvestId: string, isQuickSave = false) {
+    if (!isQuickSave) setSprigHarvestDismissed(harvestId);
     rememberCurrentJourneyState();
 
     prepareForRecordNavigation();
@@ -6255,6 +6257,8 @@ function App() {
       <>
         <HarvestDetail
           justQuickSaved={justSavedHarvestId === selectedHarvest.id}
+          showQuickSprig={sprigHarvestDismissed !== selectedHarvest.id}
+          onDismissQuickSprig={() => setSprigHarvestDismissed(selectedHarvest.id)}
           harvest={
             selectedHarvest
           }
@@ -8043,6 +8047,32 @@ if (
     return (
       <>
         <GardenGallery
+  sprigTipDismissed={sprigGalleryTipDismissed}
+  onDismissSprigTip={() => {
+    setSprigGalleryTipDismissed(true);
+    try { localStorage.setItem('gom-sprig-gallery-observation-tip-dismissed', '1'); } catch { /* Optional preference. */ }
+  }}
+  onSavePhotoObservation={async (photoId, note) => {
+    const selectedPhoto = (gardenData.galleryPhotos ?? []).find(photo => photo.id === photoId);
+    if (!selectedPhoto || (gardenData.gardenNotes ?? []).some(existing =>
+      (existing.photoUrls ?? []).includes(selectedPhoto.photoUrl))) return false;
+    const next = {
+      ...gardenData,
+      gardenNotes: [...(gardenData.gardenNotes ?? []), note],
+      galleryPhotos: (gardenData.galleryPhotos ?? []).map(photo => photo.id === photoId && note.photoUrls?.includes(photo.photoUrl) ? {
+        ...photo,
+        relationships: [...(photo.relationships ?? []), {
+          targetType: 'garden-note' as const, targetId: note.id, label: note.title || 'Garden observation',
+          createdAt: note.createdAt,
+        }],
+      } : photo),
+    };
+    if (!await saveGardenData(next)) return false;
+    setGardenData(next);
+    setJustSavedObservationId(note.id);
+    handleOpenKnowledgeRecord('garden-note', note.id);
+    return true;
+  }}
   gardenData={
     gardenData
   }
@@ -9069,6 +9099,7 @@ if (
         }}
 
         onRecordHarvest={() => handleOpenNewHarvest()}
+        onOpenHarvest={handleOpenHarvestRecord}
         onQuickObservation={() => setIsQuickObservationOpen(true)}
 
         onNavigate={
@@ -9104,8 +9135,9 @@ if (
             if (!await saveGardenData(next)) throw new Error('Harvest not saved');
             setGardenData(next);
             setJustSavedHarvestId(harvest.id);
+            setSprigHarvestDismissed(undefined);
             handleCloseHarvestEditor();
-            handleOpenHarvestRecord(harvest.id);
+            handleOpenHarvestRecord(harvest.id, true);
           }}
           onClose={handleCloseHarvestEditor}
         />

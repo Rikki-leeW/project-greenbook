@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import SprigMoment from '../components/sprig/SprigMoment'
+import { getSprigDiscovery, type SprigDiscovery } from '../utils/sprigMoments'
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
 import { gardenMapHash } from '../components/navigation/appNavigation'
 import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
@@ -69,6 +72,7 @@ interface GateProps {
     () => void
 
   onRecordHarvest: () => void
+  onOpenHarvest: (id: string) => void
   onQuickObservation: () => void
 
   onNavigate:
@@ -556,6 +560,7 @@ export default function Gate({
   onAddEntry,
 
   onRecordHarvest,
+  onOpenHarvest,
   onQuickObservation,
 
   onNavigate,
@@ -572,10 +577,15 @@ export default function Gate({
 
 
   const insightHistory = getSprigInsightHistory(gardenData.sprigInsightHistory, onInsightHistoryChange)
-  const todayInsights =
-    chooseTodayInsights(
-      intelligence,
-    ).filter(insightHistory.isVisible)
+  const [comparison, setComparison] = useState<SprigDiscovery | null>(null)
+  const [momentClosed, setMomentClosed] = useState(false)
+  const discovery = !momentClosed && !comparison ? getSprigDiscovery(gardenData, new Set()) : undefined
+  const eligibleDiscovery = discovery && !insightHistory.entries[discovery.insight.id] ? discovery : undefined
+
+  const todayInsights = chooseTodayInsights({
+    ...intelligence,
+    insights: intelligence.insights.filter(insightHistory.isVisible),
+  })
 
 
   const upcomingPlans =
@@ -742,6 +752,29 @@ export default function Gate({
           <span aria-hidden="true">🔎</span>
           <span>Search Garden of Mine…</span>
         </button>
+
+        {eligibleDiscovery && <SprigMoment mood="curious" line={eligibleDiscovery.line}
+          onDismiss={() => {
+            setMomentClosed(true)
+            insightHistory.setStatus(eligibleDiscovery.insight, 'put-aside')
+          }}
+          action={{ label: 'Compare harvests', onClick: () => {
+            setComparison(eligibleDiscovery)
+            insightHistory.setStatus(eligibleDiscovery.insight, 'acknowledged')
+          } }} />}
+        {comparison && <section className="sprig-moment-compare" aria-label="Compare harvests">
+          <h2>{comparison.insight.title}</h2>
+          <ul>{[comparison.first, comparison.second].map(item => <li key={item.record.id}>
+            <button type="button" className="text-button" onClick={() => onOpenHarvest(item.record.id)}>
+              {item.name} · {item.quantities.display} · {item.record.date}
+            </button>
+          </li>)}</ul>
+          <p>{comparison.insight.reasoning}</p>
+          <button type="button" className="text-button" onClick={() => {
+            setMomentClosed(true)
+            setComparison(null)
+          }}>Close comparison</button>
+        </section>}
 
         {/* =====================================
             QUICK ACTIONS

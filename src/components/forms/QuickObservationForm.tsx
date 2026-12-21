@@ -3,15 +3,16 @@ import type { GardenNote, GrowingPlace, SprigPhotoMetadata } from '../../types'
 import SprigPhotoPicker from '../photos/SprigPhotoPicker'
 import FormTemplate from '../templates/FormTemplate'
 
-export default function QuickObservationForm({ onSave, onClose, place }: {
+export default function QuickObservationForm({ onSave, onClose, place, initialPhoto }: {
   onSave: (note: GardenNote) => Promise<boolean>
   onClose: () => void
+  initialPhoto?: { url: string; date?: string }
   place?: Pick<GrowingPlace, 'id' | 'name'>
 }) {
   const [body, setBody] = useState('')
   const [date, setDate] = useState('')
-  const [photoUrls, setPhotoUrls] = useState<string[]>([])
-  const [photoMetadata, setPhotoMetadata] = useState<(SprigPhotoMetadata | undefined)[]>([])
+  const [photoUrls, setPhotoUrls] = useState<string[]>(() => initialPhoto ? [initialPhoto.url] : [])
+  const [photoMetadata, setPhotoMetadata] = useState<(SprigPhotoMetadata | undefined)[]>(() => initialPhoto?.date ? [{ photoDate: initialPhoto.date, photoUrl: initialPhoto.url }] : [])
   const [isSaving, setIsSaving] = useState(false)
   const [isPreparingPhoto, setIsPreparingPhoto] = useState(false)
   const [error, setError] = useState('')

@@ -1,3 +1,6 @@
+import SprigMoment from '../components/sprig/SprigMoment'
+import { sprigHarvestLine } from '../utils/sprigMoments'
+import { canonicalCropKey } from '../data/cropIdentity'
 import {
     useState,
 } from 'react';
@@ -28,6 +31,8 @@ type DurationUnit =
 interface HarvestDetailProps {
     harvest: HarvestRecord;
     justQuickSaved?: boolean;
+    showQuickSprig?: boolean;
+    onDismissQuickSprig: () => void;
 
     harvests: HarvestRecord[];
 
@@ -664,6 +669,8 @@ function makeSafeFileName(
 export default function HarvestDetail({
     harvest,
     justQuickSaved,
+    showQuickSprig,
+    onDismissQuickSprig,
     harvests,
     plants,
     journeyBackLabel,
@@ -1199,6 +1206,9 @@ export default function HarvestDetail({
         <p role="status"><strong>Harvest saved.</strong>{' '}{matchingPlants.length ? 'Add more photos or details now or later.' : 'Add details or link a Plant Story now or later.'}</p>
         <button type="button" className="field-button" onClick={() => onEdit(harvest)}>Add details</button>
       </div>}
+      {justQuickSaved && showQuickSprig && <SprigMoment mood="celebrate" line={sprigHarvestLine(harvest)}
+        potatoBasket={canonicalCropKey(matchingPlants[0]?.plantName || (harvest.cropDescription ?? '').replace(/^(volunteer|accidental|self[- ]sown)\s+/i, '')) === 'potato'}
+        onDismiss={onDismissQuickSprig} />}
       {matchingPlants.length === 1 && <button type="button" className="field-button" onClick={() => {
           window.location.hash = `sprig-when-to-sow?plant=${encodeURIComponent(matchingPlants[0].plantName)}`;
           onNavigate('calendar');
