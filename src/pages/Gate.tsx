@@ -2,20 +2,17 @@ import { useState, type ReactNode } from 'react'
 import SprigMoment from '../components/sprig/SprigMoment'
 import { getSprigContextMoment, getSprigDiscovery, getSprigSetbackMoment, readSprigContextMemory, resolveSprigContextMoment, type SprigDiscovery } from '../utils/sprigMoments'
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
-import { gardenMapHash } from '../components/navigation/appNavigation'
+import { openSprigNavigationItem, type NavigateSprig } from '../components/navigation/openSprigNavigationItem'
+import TodayShortcuts from '../components/sprig/TodayShortcuts'
 import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
 
-import sprigStanding from '../images/sprig/sprig-standing.png'
+import sprigAdultWave from '../images/sprig/sprig-adult-wave.webp'
 
 
 import type {
   GardenData,
   GardenPlan,
 } from '../types'
-
-import type {
-  AppPage,
-} from '../types/navigation'
 
 import {
   buildSprigInsights,
@@ -80,11 +77,7 @@ interface GateProps {
   firstPlantMoment?: ReactNode
   gardenerNickname?: string
 
-  onNavigate:
-    (
-      page:
-        AppPage,
-    ) => void
+  onNavigate: NavigateSprig
 }
 
 
@@ -704,12 +697,12 @@ export default function Gate({
       pageAs="div"
       className="gate-page sprig-today-page garden-category-page"
       headerClassName="sprig-today-header"
-      eyebrow="Today in your garden"
+      eyebrow="Today’s Dashboard"
       title={gardenerNickname ? <>{getGreeting()}, <bdi>{gardenerNickname}</bdi></> : getGreeting()}
       intro={new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}
       showBackToTop={false}
       headerActions={
-        <img className="sprig-today-avatar" src={sprigStanding} alt="" width={1024} height={1536} />
+        <img className="sprig-today-avatar" src={sprigAdultWave} alt="" width={352} height={528} />
       }
     >
         <button type="button" className="garden-satchel-search" onClick={() => onNavigate('search')}>
@@ -768,73 +761,15 @@ export default function Gate({
             QUICK ACTIONS
         ====================================== */}
 
-        <section
-          className="quick-actions"
-          aria-labelledby="quick-garden-actions-heading"
-        >
-          <h2 className="quick-actions-heading" id="quick-garden-actions-heading">Quick garden actions</h2>
-          <button type="button" className="quick-action" onClick={() => {
-            window.location.hash = "sprig-when-to-sow"
-            onNavigate("calendar")
-          }}>
-            <span aria-hidden="true">🌿</span>What can I grow?
-          </button>
-          <button
-            type="button"
-            className="quick-action"
-            onClick={
-              onAddEntry
-            }
-          >
-            <span>
-              📖
-            </span>
-
-            Journal Entry
-          </button>
-
-
-          <button
-            type="button"
-            className="quick-action"
-            onClick={
-              onAddPlant
-            }
-          >
-            <span>
-              🌱
-            </span>
-
-            Add a plant
-          </button>
-
-
-          <button
-            type="button"
-            className="quick-action"
-            onClick={onRecordHarvest}
-          >
-            <span>
-              🧺
-            </span>
-
-            Quick harvest
-          </button>
-
-          <button type="button" className="quick-action" onClick={() => {
-            window.location.hash = gardenMapHash
-            onNavigate('growing-places')
-          }}>
-            <span aria-hidden="true">🗺️</span>
-            Map your garden
-          </button>
-
-          <button type="button" className="quick-action" onClick={onQuickObservation} aria-describedby="quick-observation-help">
-              <span aria-hidden="true">📷</span>
-              Save a photo or note
-          </button>
-          <p className="quick-observation-help" id="quick-observation-help">Not sure when it happened or which plant it belongs to? Save it anyway. You can add the details later.</p>
-        </section>
+        <TodayShortcuts onShortcut={item => {
+          switch (item.id) {
+            case 'quick-journal': onAddEntry(); break
+            case 'quick-plant': onAddPlant(); break
+            case 'quick-harvest': onRecordHarvest(); break
+            case 'quick-observation': onQuickObservation(); break
+            default: openSprigNavigationItem(item, onNavigate)
+          }
+        }} />
 
 
         {/* =====================================

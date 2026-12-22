@@ -51,7 +51,7 @@ const bottomItems:
       page:
         'gate',
       label:
-        'Today',
+        'Dashboard',
       icon:
         '🌿',
     },

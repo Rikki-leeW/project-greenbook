@@ -3,17 +3,11 @@ import type {
 } from '../../types/navigation'
 
 import {
-  gardenMapHash,
   sprigNavigation,
 } from './appNavigation'
+import { openSprigNavigationItem, type LibraryDestination } from './openSprigNavigationItem'
+import { recordTodayPinUse } from './todayShortcuts'
 import { useModalDialog } from '../../hooks/useModalDialog'
-
-
-type LibraryDestination =
-  | 'library'
-  | 'growing-recipes'
-  | 'ingredients'
-  | 'products'
 
 
 interface SatchelMenuProps {
@@ -255,136 +249,10 @@ export default function SatchelMenu({
                             !isAvailable
                           }
                           onClick={() => {
-                            if (
-                              !isAvailable ||
-                              !item.page
-                            ) {
-                              return
+                            if (isAvailable) {
+                              recordTodayPinUse(item.id)
+                              openSprigNavigationItem(item, handleNavigate)
                             }
-
-
-                            /* =======================================
-                               LIBRARY DESTINATION
-                            ======================================= */
-
-                            if (
-                              item.page ===
-                                'library' &&
-                              item.libraryView
-                            ) {
-                              const libraryView:
-                                LibraryDestination =
-                                item.libraryView ===
-                                  'home'
-                                  ? 'library'
-                                  : item.libraryView
-
-
-                              handleNavigate(
-                                'library',
-                                libraryView,
-                              )
-
-                              return
-                            }
-
-
-                            /* =======================================
-                               CALENDAR DESTINATIONS
-                            ======================================= */
-
-                            if (item.openMap) {
-                              window.location.hash = gardenMapHash
-                              handleNavigate('growing-places')
-                              return
-                            }
-
-                            if (
-                              item.page ===
-                                'calendar'
-                            ) {
-                              if (item.calendarView === 'sowing-guide' || item.calendarView === 'planting-soil-care') {
-                                window.location.hash = item.calendarView === 'sowing-guide' ? 'sprig-when-to-sow' : 'sprig-planting-soil-care'
-                                handleNavigate('calendar')
-                                return
-                              }
-                              if (
-                                item.calendarView ===
-                                  'calculator'
-                              ) {
-                                window.location.hash =
-                                  'sprig-sowing-harvest-calculator'
-
-
-                                handleNavigate(
-                                  'calendar',
-                                )
-
-                                return
-                              }
-
-
-                              /*
-                               * Ordinary Calendar & Planning always
-                               * means the top of Calendar, even when
-                               * the gardener is already somewhere
-                               * further down the Calendar page.
-                               */
-
-                              window.location.hash = 'sprig-calendar-home'
-
-
-                              handleNavigate(
-                                'calendar',
-                              )
-
-
-                              window.requestAnimationFrame(
-                                () => {
-                                  window.requestAnimationFrame(
-                                    () => {
-                                      const calendarTop =
-                                        document.getElementById(
-                                          'sprig-calendar-top',
-                                        )
-
-
-                                      if (
-                                        calendarTop
-                                      ) {
-                                        calendarTop.scrollIntoView({
-                                          behavior:
-                                            'smooth',
-
-                                          block:
-                                            'start',
-                                        })
-                                      } else {
-                                        window.scrollTo({
-                                          top:
-                                            0,
-
-                                          behavior:
-                                            'smooth',
-                                        })
-                                      }
-                                    },
-                                  )
-                                },
-                              )
-
-
-                              return
-                            }
-
-
-                            /* =======================================
-                               STANDARD APP DESTINATION
-                            ======================================= */
-
-                            handleNavigate(
-                              item.page,
-                            )
                           }}
                           style={{
                             cursor:

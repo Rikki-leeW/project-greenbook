@@ -184,3 +184,100 @@
   padding: 0;
   min-width: 0;
 }
+
+.gate-page .today-shortcuts-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+}
+.gate-page .today-shortcuts-heading h2 { margin: 0; }
+.gate-page .today-shortcuts-edit {
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: #354f36;
+  font: inherit;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.today-shortcuts-empty { grid-column: 1 / -1; margin: 0; color: #41543b; }
+.today-shortcuts-status:empty { display: none; }
+.today-shortcuts-status:not(:empty) { grid-column: 1 / -1; margin: 0; font-size: 0.84rem; color: #385039; }
+.today-shortcuts-dialog:not([open]) { display: none; }
+.today-shortcuts-dialog {
+  box-sizing: border-box;
+  width: min(42rem, calc(100% - 24px));
+  max-height: min(46rem, calc(100dvh - 28px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #b6bd9f;
+  border-radius: 18px;
+  color: #30472f;
+  background: #fff9e9;
+  box-shadow: 0 20px 60px #28392269;
+}
+.today-shortcuts-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.today-shortcuts-dialog::backdrop { background: rgba(30, 48, 30, 0.52); }
+.today-shortcuts-dialog header,
+.today-shortcuts-dialog footer { padding: clamp(10px, 3vw, 16px); background: #f2ecd7; }
+.today-shortcuts-dialog :is(h2, h3, p) { margin: 0 0 0.45rem; }
+.today-shortcuts-dialog header p { font-size: 0.88rem; line-height: 1.4; }
+.today-shortcuts-dialog footer {
+  display: flex; justify-content: flex-end; gap: 6px 8px; flex-wrap: wrap; align-items: center;
+}
+.today-shortcuts-dialog footer button { min-height: 44px; padding: 5px 10px; }
+.today-shortcuts-dialog footer .today-shortcuts-edit { margin-inline-end: auto; }
+.today-shortcuts-editor-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px; }
+.today-shortcuts-editor-body fieldset { min-width: 0; margin: 12px 0; padding: 3px 7px; border: 1px solid #b6bd9f; border-radius: 10px; }
+.today-shortcuts-editor-body legend { font-weight: 700; padding-inline: 4px; }
+.today-shortcuts-order-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 7px; }
+.today-shortcuts-order-heading h3 { margin: 0; }
+.today-shortcut-order { margin: 0 0 16px; padding: 0; list-style: none; }
+.today-shortcut-order li {
+  display: flex; justify-content: space-between; align-items: center; gap: 2px 8px;
+  flex-wrap: wrap; padding: 5px 0; border-bottom: 1px solid #d6dac7;
+}
+.today-shortcut-controls { display: flex; gap: 4px; flex-wrap: wrap; }
+.today-shortcut-controls button {
+  min-width: 44px; min-height: 44px; padding: 4px 8px; border-radius: 9px;
+  border: 1px solid #9caa8d; background: #fafbf2; color: #30472f; cursor: pointer;
+}
+.today-shortcut-controls button[aria-disabled="true"] { opacity: 0.48; cursor: default; }
+.today-shortcut-search { display: grid; gap: 5px; }
+.today-shortcut-search input { min-height: 44px; padding-inline: 8px; border: 1px solid #9caa8d; border-radius: 8px; background: #fffef7; color: #30472f; }
+.today-shortcut-choice { display: flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.today-shortcut-choice input { margin: 0 0 0 4px; width: 1.1rem; height: 1.1rem; accent-color: #546e48; }
+.today-shortcuts-dialog .today-shortcuts-status { padding: 3px 16px 8px; background: #f2ecd7; }
+@media (max-width: 380px) {
+  .gate-page .today-shortcuts-heading { align-items: flex-start; flex-direction: column; }
+}
+
+.today-shortcut-order li { justify-content: flex-start; }
+.today-shortcut-name { flex: 1 1 8rem; }
+.today-shortcut-controls { margin-inline-start: auto; }
+.today-shortcut-grip {
+  touch-action: none; user-select: none; cursor: grab; display: grid; place-items: center;
+  width: 44px; min-height: 44px; flex: 0 0 44px; margin-inline-start: -5px;
+  border-radius: 8px; color: #47613e; font-weight: 700; font-size: 1.2rem;
+}
+.today-shortcut-grip:active { cursor: grabbing; background: #e8efdd; }
+.today-shortcut-order li[data-dragged] { background: #f0f4e9; }
+.today-shortcut-order li[data-drop] { box-shadow: inset 0 -3px #526e42; }
+.today-shortcut-drag-help { font-size: 0.81rem; }
+
+.today-pin-suggestion {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+  margin: 0 0 20px; padding: 8px 12px; border-radius: 12px; border: 1px solid #aebb9f;
+  background: #eef1e3; color: #30472f;
+}
+.today-pin-suggestion p { margin: 0; font-size: 0.88rem; }
+.today-pin-suggestion > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.today-pin-suggestion button { min-height: 44px; }
