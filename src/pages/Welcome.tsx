@@ -64,6 +64,13 @@ export default function Welcome({
               </span>
             </p>
 
+            {!gardenerNickname && onSaveNickname && <div className="welcome-nickname-invite">
+              <p>Sprig would love to know what to call you.</p>
+              <button type="button" className="garden-nickname-shortcut" aria-haspopup="dialog"
+                onClick={() => nicknameDialog.current?.showModal()}>
+                Enter your gardening nickname if you want to.
+              </button>
+            </div>}
             <button type="button" className="enter-button" onClick={onEnter}>
               {enterLabel}
             </button>
@@ -74,9 +81,6 @@ export default function Welcome({
         </section>
       </div>
       {onSaveNickname && <>
-        <button type="button" className="garden-nickname-shortcut" aria-haspopup="dialog" onClick={() => nicknameDialog.current?.showModal()}>
-          {gardenerNickname ? 'Edit your garden nickname' : 'Add a garden nickname (optional)'}
-        </button>
         <dialog ref={nicknameDialog} className="garden-nickname-dialog" aria-labelledby="welcome-nickname-title"
           onClose={() => setDialogSession(session => session + 1)}>
           <h2 id="welcome-nickname-title">Your garden nickname</h2>
