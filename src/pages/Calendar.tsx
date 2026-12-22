@@ -3938,7 +3938,7 @@ import FormTemplate from '../components/templates/FormTemplate'
       onNavigate={onNavigate}
       pageId="sprig-calendar-top"
       className="garden-category-page sprig-calendar-page"
-      journeyBackLabel={guideParams.get('from') === 'map' ? 'Back to Garden Map' : 'Dashboard'}
+      journeyBackLabel={guideParams.get('from') === 'map' ? 'Back to Garden Map' : 'Garden Gate'}
       onJourneyBack={() => {
         if (guideParams.get('from') === 'map') {
           const place = guideParams.get('place')

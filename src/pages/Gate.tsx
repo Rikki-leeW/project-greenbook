@@ -699,7 +699,7 @@ export default function Gate({
       pageAs="div"
       className="gate-page sprig-today-page garden-category-page"
       headerClassName="sprig-today-header"
-      eyebrow="Today’s Dashboard"
+      eyebrow="Garden Gate"
       title={gardenerNickname ? <>{getGreeting()}, <bdi>{gardenerNickname}</bdi></> : getGreeting()}
       intro={new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}
       showBackToTop={false}

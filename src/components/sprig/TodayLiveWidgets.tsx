@@ -174,7 +174,7 @@ export default function TodayLiveWidgets({ garden, onNavigate, onPlanWateringChe
       onClose={() => editButton.current?.focus()}>
       <header>
         <h2 id="today-widgets-editor-title">Choose your live widgets</h2>
-        <p>Pick what you want to see on your Dashboard. These choices stay on this device and don’t change your garden records.</p>
+        <p>Pick what you want to see at your Garden Gate. These choices stay on this device and don’t change your garden records.</p>
       </header>
       <div className="today-widgets-editor-body">
         <h3>Available widgets</h3>
@@ -185,7 +185,7 @@ export default function TodayLiveWidgets({ garden, onNavigate, onPlanWateringChe
           </label>)}
         </div>
         <div className="today-widget-order-head">
-          <h3 ref={orderTitle} tabIndex={-1}>Widget order on your Dashboard</h3>
+          <h3 ref={orderTitle} tabIndex={-1}>Widget order at your Garden Gate</h3>
           <button type="button" className="today-widgets-edit" onClick={() => {
             setDraft([...DEFAULT_TODAY_WIDGETS])
             setEditNote('The four default widgets are ready. Save to apply them.')
@@ -205,7 +205,7 @@ export default function TodayLiveWidgets({ garden, onNavigate, onPlanWateringChe
         <p className="today-widget-status" role="status">{editNote}</p>
       </div>
       <footer>
-        <button type="button" className="today-widgets-edit" disabled={!draft.length} onClick={() => { setDraft([]); setEditNote('Everything removed from the draft. Save to update your Dashboard.') }}>Clear all</button>
+        <button type="button" className="today-widgets-edit" disabled={!draft.length} onClick={() => { setDraft([]); setEditNote('Everything removed from the draft. Save to update your Garden Gate.') }}>Clear all</button>
         <button type="button" className="today-widgets-edit" onClick={() => dialog.current?.close()}>Cancel</button>
         <button type="button" className="today-widgets-save" onClick={() => {
           setSelected(draft)

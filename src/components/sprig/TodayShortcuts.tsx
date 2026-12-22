@@ -50,7 +50,7 @@ export default function TodayShortcuts({ onShortcut }: { onShortcut: (item: Spri
   function toggle(item: SprigNavigationItem) {
     const isAdded = draft.includes(item.id)
     setDraft(current => isAdded ? current.filter(id => id !== item.id) : [...current, item.id])
-    setEditorMessage(item.label + (isAdded ? ' removed from Today.' : ' added to the end of Today.'))
+    setEditorMessage(item.label + (isAdded ? ' removed from the Garden Gate.' : ' added to the end of the Garden Gate.'))
   }
   function moveTo(item: SprigNavigationItem, index: number) {
     const position = draftItems.findIndex(candidate => candidate.id === item.id)
@@ -116,11 +116,11 @@ export default function TodayShortcuts({ onShortcut }: { onShortcut: (item: Spri
     <dialog ref={dialog} className="today-shortcuts-dialog" aria-labelledby="today-shortcuts-title" onClose={() => { cancelDrag(); editButton.current?.focus() }}>
       <header>
         <h2 id="today-shortcuts-title">Customise shortcuts</h2>
-        <p>Keep your favourite features on Today. You can still find everything in the Satchel. These choices stay on this device.</p>
+        <p>Keep your favourite features at the Garden Gate. You can still find everything in the Satchel. These choices stay on this device.</p>
       </header>
       <div className="today-shortcuts-editor-body">
         <div className="today-shortcuts-order-heading">
-          <h3 ref={orderTitle} tabIndex={-1}>On my Today page</h3>
+          <h3 ref={orderTitle} tabIndex={-1}>At my Garden Gate</h3>
           <button type="button" className="today-shortcuts-edit" onClick={() => featureSearch.current?.focus()}>Add a shortcut</button>
         </div>
         {!draftItems.length && <p>No shortcuts selected. Choose some below, or restore the defaults.</p>}

@@ -987,7 +987,7 @@ export default function SprigSmart(
       className="garden-category-page sprig-smart-page"
       journeyBackLabel="Back"
       onJourneyBack={onBack}
-      homeLabel="Dashboard"
+      homeLabel="Garden Gate"
       onHome={() => handleNavigate('gate')}
       navigationAriaLabel="Sprig Smart navigation"
       eyebrow="Garden intelligence"

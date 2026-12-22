@@ -51,7 +51,7 @@ const bottomItems:
       page:
         'gate',
       label:
-        'Dashboard',
+        'Garden Gate',
       icon:
         '🌿',
     },
@@ -199,7 +199,8 @@ export default function BottomNavigation({
               <span
                 style={{
                   fontSize:
-                    '0.75rem',
+                    item.page === 'gate' ? '0.6875rem' : '0.75rem',
+                  whiteSpace: item.page === 'gate' ? 'nowrap' : undefined,
                 }}
               >
                 {

@@ -810,7 +810,7 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
       page
     ) {
       case 'gate':
-        return 'Today in the Garden';
+        return 'Garden Gate';
       case 'compost':
         return 'Compost';
       case 'how-to-use':

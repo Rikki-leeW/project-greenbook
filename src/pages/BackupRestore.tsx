@@ -261,7 +261,7 @@ export default function BackupRestore({
       }
       pageId="backup-restore-top"
       className="garden-category-page backup-restore-page"
-      journeyBackLabel="Dashboard"
+      journeyBackLabel="Garden Gate"
       onJourneyBack={() =>
       onNavigate(
       'gate',

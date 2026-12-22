@@ -171,7 +171,7 @@ export default function SatchelMenu({
           data-dialog-initial-focus
           type="button"
           onClick={() => openSprigNavigationItem(dashboard, handleNavigate)}
-        ><span aria-hidden="true">{dashboard.icon}</span> Dashboard</button>}
+        ><span aria-hidden="true">{dashboard.icon}</span> Garden Gate</button>}
 
         {searchItem?.page && (
           <button
