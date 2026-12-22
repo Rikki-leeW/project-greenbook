@@ -12,6 +12,36 @@
     <title>Garden of Mine</title>
   </head>
   <body>
+    <script>
+      (() => {
+        // Check the original launch, before the app consumes any access link.
+        if (window.top !== window || location.href !== 'https://rikki-leew.github.io/project-greenbook/' ||
+            navigator.globalPrivacyControl === true ||
+            [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack].some(value => value === '1' || value === 'yes')) return;
+        let path = 'open.html';
+        try {
+          // Pass only a fixed bucket, not the original referral URL.
+          const incoming = new URL(document.referrer).origin;
+          if (incoming === 'https://gardenofmine.app' || incoming === 'https://www.gardenofmine.app') {
+            path = 'from-homepage.html';
+          }
+        } catch { /* Direct visits usually have no referrer. */ }
+        window.addEventListener('load', () => {
+          try {
+            const frame = document.createElement('iframe');
+            frame.title = 'Aggregate visit measurement';
+            frame.hidden = true;
+            frame.setAttribute('aria-hidden', 'true');
+            // The collector needs a non-opaque source origin. This frame
+            // stays empty and loads only review-pinned vendor bytes.
+            frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+            frame.referrerPolicy = 'origin';
+            frame.src = '/project-greenbook/metrics/' + path;
+            document.body.appendChild(frame);
+          } catch { /* Measurement must never affect opening the garden. */ }
+        }, { once: true });
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

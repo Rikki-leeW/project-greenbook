@@ -42,6 +42,10 @@ export default function GettingStarted({ onNavigate }: Props) {
     <GardenLayout activePage="how-to-use" onNavigate={onNavigate}>
       <main className="garden-page garden-category-page garden-guide">
         <h1>How to use Garden of Mine</h1>
+        <details>
+          <summary>Privacy and visit counts</summary>
+          <p>The published web app uses Cloudflare Web Analytics to count ordinary opens and visits from our homepage in aggregate. It does not measure what you view inside the app or send your garden records, photos, chats or access links. <a href="https://gardenofmine.app/#privacy" target="_blank" rel="noopener noreferrer">Read the Garden of Mine privacy notice</a>.</p>
+        </details>
         <iframe
           ref={frame}
           className="garden-guide-frame"

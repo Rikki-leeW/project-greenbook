@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+<title>Garden of Mine visit measurement</title>
+<script>
+  // No garden app or user content is loaded in this document. The parent
+  // passes only a fixed launch category, never its URL or application state.
+  if (window.parent !== window &&
+      location.origin === 'https://rikki-leew.github.io' &&
+      ['/project-greenbook/metrics/open.html', '/project-greenbook/metrics/from-homepage.html'].includes(location.pathname) &&
+      location.href === location.origin + location.pathname &&
+      document.referrer === 'https://rikki-leew.github.io/') {
+    const beacon = document.createElement('script');
+    beacon.type = 'module';
+    beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    // Verified release 2026.10.1. If Cloudflare replaces it, reporting stops
+    // until the replacement has been reviewed and the pin updated.
+    beacon.integrity = 'sha384-DSBfgE0somecFTMgit0M4sNXN8O0JQ/LGM3DGGPVvgXIPZvW+H1zSYjc6O83LLBv';
+    beacon.crossOrigin = 'anonymous';
+    beacon.referrerPolicy = 'origin';
+    beacon.setAttribute('data-cf-beacon', JSON.stringify({
+      token: '1e4f30eeeb37444e9b54a30578518ae5',
+      spa: false,
+    }));
+    document.head.appendChild(beacon);
+  }
+</script>
+</head>
+<body></body>
+</html>
