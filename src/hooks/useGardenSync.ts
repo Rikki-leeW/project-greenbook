@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GardenData } from '../types'
 import { downloadGardenBackup } from '../services/backup'
 import { makeGardenSyncReceipt } from '../services/gardenSyncReceipt'
+import { reconcileGeneratedWeatherOnly } from '../services/gardenSyncWeather'
 import {
   commitGardenSync, createGardenLinkCode, describeGardenSyncSnapshot, fetchLinkedGarden, gardenHasLocalData,
   gardenSyncEnabled, gardenSyncFingerprint, matchesGardenSyncBaseline, sendIncrementalGarden, sendLinkedGarden,
@@ -234,22 +235,39 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     const unchanged = await matchesGardenSyncBaseline(current, fingerprint, currentLink.fingerprint, signal)
     let revision = currentLink.revision
     let incoming: GardenData | undefined
+    let receivedGarden: GardenData | undefined
+    let preservedGeneratedWeather = false
     let nextFingerprint = fingerprint
     if (remote) {
       const remoteFingerprint = await gardenSyncFingerprint(remote.garden, signal)
       signal.throwIfAborted()
       if (!unchanged && fingerprint !== remoteFingerprint) {
-        resetRetryWait()
-        pausedConflict.current = { code:currentLink.code, revision:currentLink.revision }
-        setSyncConflict({ code:currentLink.code, previousRevision:currentLink.revision, revision:remote.revision,
-          incoming:remote.garden, incomingFingerprint:remoteFingerprint, local:current, localUpdatedAt:updatedAt,
-          localFingerprint:fingerprint, useIncremental })
-        setStatus('Both devices changed. Neither copy was overwritten.')
-        return
+        const reconciled = await reconcileGeneratedWeatherOnly(current, remote.garden, currentLink.fingerprint, currentLink.syncedAt, signal)
+        if (!reconciled) {
+          resetRetryWait()
+          pausedConflict.current = { code:currentLink.code, revision:currentLink.revision }
+          setSyncConflict({ code:currentLink.code, previousRevision:currentLink.revision, revision:remote.revision,
+            incoming:remote.garden, incomingFingerprint:remoteFingerprint, local:current, localUpdatedAt:updatedAt,
+            localFingerprint:fingerprint, useIncremental })
+          setStatus('Both devices changed. Neither copy was overwritten.')
+          return
+        }
+        // Reconfirm the remote revision before automatically resolving a difference.
+        // A later send for retained estimates will use the ordinary If-Match guard.
+        const newer = await fetchLinkedGarden(currentLink.code, remote.revision, { ...receiveCallbacks(signal), localGarden: current })
+        if (newer) {
+          setStatus('A newer copy is available. Sync will check both gardens again.')
+          return
+        }
+        incoming = reconciled
+        preservedGeneratedWeather = reconciled !== remote.garden
       }
       revision = remote.revision
       nextFingerprint = remoteFingerprint
-      if (fingerprint !== remoteFingerprint) incoming = remote.garden
+      if (fingerprint !== remoteFingerprint) {
+        receivedGarden = remote.garden
+        incoming ??= remote.garden
+      }
     } else if (!unchanged) {
       beginTransfer()
       let sentParts = 0
@@ -306,7 +324,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     const next: SprigGardenLink = {
       ...currentLink, revision, fingerprint: nextFingerprint, syncedAt,
       ...(sent ? { lastSent: makeGardenSyncReceipt(current, revision, syncedAt) } : {}),
-      ...(incoming ? { lastReceived: makeGardenSyncReceipt(incoming, revision, syncedAt) } : {}),
+      ...(receivedGarden ? { lastReceived: makeGardenSyncReceipt(receivedGarden, revision, syncedAt) } : {}),
     }
     if (await commitGardenSync(updatedAt, currentLink, next, incoming, signal)) {
       // If a database commit had already finished, show the committed copy.
@@ -320,7 +338,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       setLink(next)
       if (unlinkRequested.current) return
       setSyncConflict(undefined)
-      setStatus(incoming ? 'Linked garden received and saved here.' : sent ? 'Garden sent from this device.' : 'Garden is up to date.')
+      setStatus(incoming ? (preservedGeneratedWeather ? 'Linked garden received. New local weather estimates were kept.' : 'Linked garden received and saved here.') : sent ? 'Garden sent from this device.' : 'Garden is up to date.')
     } else {
       setStatus('Couldn’t record this sync check. The app will check both gardens again.')
     }

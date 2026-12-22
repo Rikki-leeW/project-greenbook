@@ -61,6 +61,7 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
     react: mockReact,
     '../services/backup': {downloadGardenBackup: garden => backups.push(garden)},
     '../services/gardenSyncReceipt': { makeGardenSyncReceipt },
+    '../services/gardenSyncWeather': load('src/services/gardenSyncWeather.ts', () => {}),
     '../services/gardenSync': {
       gardenSyncEnabled: true,
       gardenSyncFingerprint: async data => data.tag,
