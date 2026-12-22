@@ -1,3 +1,4 @@
+import type { WateringCheckDraft } from './utils/wateringChecks';
 import { GardenNicknameContext } from './components/sprig/gardenNicknameContext';
 import Archives from './pages/Archives';
 import { readSprigTrialLink } from './utils/sprigTrialAi';
@@ -650,6 +651,7 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
   const [investigationNoteId, setInvestigationNoteId] = useState<string | null>(null);
   const [trialInvestigationId, setTrialInvestigationId] = useState<string | null>(null);
   const [trialObservationId, setTrialObservationId] = useState<string>();
+  const [wateringCheckDraft, setWateringCheckDraft] = useState<WateringCheckDraft>();
   const [plantingTrialDraft, setPlantingTrialDraft] = useState<PlantingTrialDraft>();
   const [plantingHelpQuestion, setPlantingHelpQuestion] = useState('');
 
@@ -1713,6 +1715,11 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
     handleNavigate('calendar');
   }
 
+  function openWateringCheck(draft: WateringCheckDraft = {}) {
+    handleNavigate('calendar');
+    setWateringCheckDraft(draft);
+  }
+
   function handleNavigate(
     page:
       AppPage,
@@ -1724,6 +1731,7 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
       >,
   ) {
     if (page !== activePage) setFirstSprigPlant(undefined);
+    if (page !== 'calendar') setWateringCheckDraft(undefined);
     if (page !== 'ask-sprig' || activePage !== 'ask-sprig') setPlantingHelpQuestion('');
     if (page !== 'garden-trials' || activePage !== 'garden-trials') setPlantingTrialDraft(undefined);
     const hasOpenRecord =
@@ -6634,6 +6642,7 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
     return (
       <>
         <GrowingPlaceDetail
+          onPlanWateringCheck={() => openWateringCheck({ placeId: selectedGrowingPlace.id })}
           onPlantingAdvice={(id, following, topic) => openPlantingAdvice(id, following, topic, !following && !topic)}
           compostSection={compostApplications({ bedId: selectedGrowingPlace.id })}
           placeHistory={buildGrowingPlaceHistory(gardenData, selectedGrowingPlace)}
@@ -6868,6 +6877,7 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
     return (
       <>
             <PlantDetail
+          onPlanWateringCheck={() => openWateringCheck({ plantId: selectedPlant.id })}
           compostSection={compostApplications({ plantId: selectedPlant.id })}
           onOpenObservation={id => handleOpenKnowledgeRelationship('garden-note', id)}
           onAddPlan={handleAddGardenPlan}
@@ -8396,6 +8406,8 @@ if (
     return (
       <>
         <Calendar
+          initialWateringCheck={wateringCheckDraft}
+          onWateringCheckConsumed={() => setWateringCheckDraft(undefined)}
           onSavePlace={async place => {
             const updatedGarden = {
               ...gardenData,
@@ -9121,6 +9133,7 @@ if (
   return (
     <>
       <Gate
+        onPlanWateringCheck={openWateringCheck}
         gardenerNickname={gardenerNickname}
         firstPlantMoment={renderFirstSprigPlant('gate')}
         onOpenCompostBatch={openCompostBatch}

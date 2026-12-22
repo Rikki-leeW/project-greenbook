@@ -94,6 +94,10 @@ assert.equal(feb.cells[0], null)
 assert.equal(feb.cells[1], 1)
 assert.equal(feb.cells[29], 29)
 assert.equal(feb.cells.length, 35)
+const check=(date,status='planned',customKindLabel='Watering check')=>({id:date,kind:'other',customKindLabel,date,status})
+assert.equal(widget('watering-check',{plans:[check('2026-12-28'),check('2026-12-29'),check('2026-12-30'),check('2026-12-27','recorded'),check('2026-12-26','not-done'),check('2026-12-25','planned','Water these plants'),check('2026-11-31')]}).detail,'1 today · 1 overdue · Check soil moisture before watering.')
+assert.equal(widget('watering-check',{plans:[check('2026-12-29'),check('2026-12-28')]}).plan.date,'2026-12-28')
+assert.equal(widget('watering-check').value,'0')
 assert.equal(widget('date-calendar').anchor,'#sprig-calendar-home')
 const loc={label:'Example Town, Queensland',latitude:-27,longitude:153,countryCode:'AU'}
 const observation=(date,original,extra={})=>({date,original,corrections:[],sourceName:'Demo gauge',...extra})
@@ -135,4 +139,4 @@ async function testPassiveWeather() {
     assert.equal(updates,1)
   } finally {stop();global.fetch=prevFetch;Date.now=prevNow}
 }
-testPassiveWeather().then(()=>console.log('Dashboard widgets: four original defaults, all ten options, crop groups, active records, sow dates, weather provenance and passive cache expiry passed.')).catch(error=>{console.error(error);process.exitCode=1})
+testPassiveWeather().then(()=>console.log('Dashboard widgets: four original defaults, all eleven options, crop groups, active records, sow dates, weather provenance and passive cache expiry passed.')).catch(error=>{console.error(error);process.exitCode=1})

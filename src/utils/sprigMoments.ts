@@ -1,6 +1,8 @@
 import { canonicalCropKey, cropIdentityOptions, cropKey } from '../data/cropIdentity'
 import type { GardenData, GalleryPhoto, HarvestRecord } from '../types'
 import type { SprigInsight } from './sprigInsights'
+import { dueWateringChecks, isWateringCheck } from './wateringChecks'
+import { getPlantDisplayName } from './plantDisplayName'
 
 const DAY_MS = 86400000
 const TIP_DAYS = 90
@@ -120,7 +122,7 @@ export function getSprigGalleryTip(data: Pick<GardenData, 'gardenNotes' | 'galle
 
 export type SprigContextMoment = {
   id: string
-  kind: 'plan' | 'trial' | 'compost'
+  kind: 'plan' | 'trial' | 'compost' | 'watering-check'
   line: string
   actionLabel: string
   targetId: string
@@ -159,7 +161,7 @@ export function resolveSprigContextMoment(memory: SprigContextMemory, id: string
 }
 
 export function getSprigContextMoment(
-  data: Pick<GardenData, 'plans' | 'gardenTrials' | 'compost'>,
+  data: Pick<GardenData, 'plans' | 'gardenTrials' | 'compost'> & Partial<Pick<GardenData, 'plantStories' | 'growingPlaces'>>,
   memory: SprigContextMemory,
   today: string,
   now = Date.now(),
@@ -168,9 +170,31 @@ export function getSprigContextMoment(
   if (stamp === undefined || contextCoolingDown(memory, now)) return undefined
   const seen = new Set(memory.seen)
 
+  // A missed log is not evidence of dry soil; only use a recent actual reminder.
+  const watering = dueWateringChecks(data.plans, today).filter(plan => {
+    const age = calendarDays(plan.date, stamp)
+    return age !== undefined && age >= -7 && !seen.has('watering-check:' + plan.id) &&
+      !seen.has('plan:' + plan.id + ':' + plan.date)
+  }).at(-1)
+  if (watering) {
+    const linkedPlants = (data.plantStories ?? []).filter(plant => !plant.isArchived && watering.plantStoryIds?.includes(plant.id))
+    const linkedPlaces = (data.growingPlaces ?? []).filter(place => watering.growingPlaceIds?.includes(place.id))
+    const linkedPlant = linkedPlants.length === 1 ? linkedPlants[0] : undefined
+    const plant = linkedPlant && (linkedPlant.plantName?.trim() || linkedPlant.variety?.trim() || linkedPlant.displayName?.trim())
+      ? getPlantDisplayName(linkedPlant).trim() : ''
+    const place = linkedPlaces.length === 1 ? linkedPlaces[0].name.trim() : ''
+    const subject = plant ? ' for ' + plant : place ? ' at ' + place : ''
+    return {
+      id: 'watering-check:' + watering.id, kind: 'watering-check', targetId: watering.id, date: watering.date,
+      actionLabel: 'Check watering',
+      line: 'Your watering check' + subject + (watering.date === today ? ' is due today.' : ' is overdue.') +
+        (plant ? ' Might be thirsty! Shall we feel the soil?' : ' Shall we feel the soil first?'),
+    }
+  }
+
   const nextPlans = data.plans.filter(plan => {
     const days = calendarDays(plan.date, stamp)
-    return plan.status === 'planned' && days !== undefined && days >= 0 && days <= 3 &&
+    return !isWateringCheck(plan) && plan.status === 'planned' && days !== undefined && days >= 0 && days <= 3 &&
       Boolean(plan.title.trim()) && !seen.has('plan:' + plan.id + ':' + plan.date)
   }).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
   const plan = nextPlans[0]

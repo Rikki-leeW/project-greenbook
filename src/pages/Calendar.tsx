@@ -59,6 +59,7 @@ import FormTemplate from '../components/templates/FormTemplate'
   import { indexWeatherByDate } from '../utils/weatherEvidence'
   import { addHistoricalWeather, effectiveWeatherMeasurements } from '../utils/weatherReadings'
   import type { GardenWeatherReading, HistoricalWeatherDay } from '../types'
+  import { isWateringCheck, WATERING_CHECK_LABEL, type WateringCheckDraft } from '../utils/wateringChecks'
 
   interface CalendarProps {
     onOpenCompostBatch?: (id: string) => void
@@ -84,6 +85,8 @@ import FormTemplate from '../components/templates/FormTemplate'
     initialPlanId?: string | null
   
     onDestinationConsumed?: () => void
+    initialWateringCheck?: WateringCheckDraft
+    onWateringCheckConsumed?: () => void
   
     onAddPlan: (
       plan: GardenPlan,
@@ -871,6 +874,8 @@ import FormTemplate from '../components/templates/FormTemplate'
     initialDate,
     initialPlanId,
     onDestinationConsumed,
+    initialWateringCheck,
+    onWateringCheckConsumed,
     onAddPlan,
     onUpdatePlan,
     onRecordPlan,
@@ -1295,11 +1300,8 @@ import FormTemplate from '../components/templates/FormTemplate'
       isPlantOutNewPlant
 
 
-    const usesExistingPlants =
-      planKindUsesExistingPlants(
-        planKind,
-      ) &&
-      !isPlantOutNewPlant
+    const wateringCheck = isWateringCheck({ kind: planKind, customKindLabel: planCustomKindLabel })
+    const usesExistingPlants = wateringCheck || (planKindUsesExistingPlants(planKind) && !isPlantOutNewPlant)
   
   
     const canUseGrowingPlace =
@@ -1569,6 +1571,22 @@ import FormTemplate from '../components/templates/FormTemplate'
     }
   
   
+    function openWateringCheck(date: string, draft?: WateringCheckDraft) {
+      openPlanComposer(date)
+      setFieldView('calendar')
+      setPlanKind('other')
+      setPlanCustomKindLabel(WATERING_CHECK_LABEL)
+      setPlanTitle('Check whether to water')
+      if (draft?.plantId && gardenData.plantStories.some(plant => plant.id === draft.plantId)) setSelectedPlanPlantIds([draft.plantId])
+      if (draft?.placeId && gardenData.growingPlaces.some(place => place.id === draft.placeId)) setSelectedPlanPlaceIds([draft.placeId])
+    }
+
+    useEffect(() => {
+      if (!initialWateringCheck) return
+      openWateringCheck(todayDate, initialWateringCheck)
+      onWateringCheckConsumed?.()
+    }, [initialWateringCheck])
+
     function openExistingPlan(
       plan: GardenPlan,
     ) {
@@ -3936,7 +3954,7 @@ import FormTemplate from '../components/templates/FormTemplate'
           See what happened, what is happening now, and what may be waiting further along the path.
         </>
       }
-      headerActions={
+      headerActions={<>
         <button
           type="button"
           className="sprig-calendar-today-button"
@@ -3948,7 +3966,10 @@ import FormTemplate from '../components/templates/FormTemplate'
         >
           + Add a plan
         </button>
-      }
+        <button type="button" className="secondary-button" onClick={() => openWateringCheck(selectedDate)}>
+          Plan a watering check
+        </button>
+      </>}
     >
 
 
@@ -4793,11 +4814,13 @@ import FormTemplate from '../components/templates/FormTemplate'
                       ? generatedPlanTitle ||
                         editingPlan?.title ||
                         'Review this plan'
-                      : 'Add something ahead'}
+                      : wateringCheck ? 'Plan a watering check' : 'Add something ahead'}
                   </h2>
 
                   <p>
-                    {isEditingPlan
+                    {wateringCheck
+                      ? 'Check the soil near the roots before deciding whether to water. This is a one-time reminder in Garden of Mine, not a phone notification.'
+                      : isEditingPlan
                       ? 'This is the original intention behind the Calendar possibilities Sprig shows from it. Changing the Plan does not rewrite garden history.'
                       : 'Plan what you would like to do. Nothing here becomes garden history until it actually happens.'}
                   </p>
@@ -5483,7 +5506,7 @@ import FormTemplate from '../components/templates/FormTemplate'
                   </p>
 
                   <span>
-                    Which existing plants does this involve?
+                    Which existing plants does this involve?{wateringCheck && ' (optional)'}
                   </span>
 
 
@@ -6007,15 +6030,13 @@ import FormTemplate from '../components/templates/FormTemplate'
                   </p>
 
                   <h3>
-                    Record reality separately
+                    {wateringCheck ? 'How did the check go?' : 'Record reality separately'}
                   </h3>
 
                   <p>
-                    The Plan stays as what you intended.
-                    Sprig will open the real record with
-                    what this Plan already knows, and you
-                    can change anything that happened
-                    differently.
+                    {wateringCheck
+                      ? 'Mark this check done even if no water was needed. It won’t log watering automatically.'
+                      : 'The Plan stays as what you intended. Sprig will open the real record with what this Plan already knows, and you can change anything that happened differently.'}
                   </p>
 
 
@@ -6026,10 +6047,10 @@ import FormTemplate from '../components/templates/FormTemplate'
                       className="sprig-calendar-plan-save"
 
                       onClick={
-                        recordEditingPlan
+                        wateringCheck ? () => updateEditingPlanStatus('recorded') : recordEditingPlan
                       }
                     >
-                      Record what happened
+                      {wateringCheck ? 'Mark check done' : 'Record what happened'}
                     </button>
                   )}
 
@@ -6045,7 +6066,7 @@ import FormTemplate from '../components/templates/FormTemplate'
                       )
                     }
                   >
-                    Decided not to
+                    {wateringCheck ? 'Skip this check' : 'Decided not to'}
                   </button>
                 </div>
               )}

@@ -157,3 +157,20 @@ const lineage = { id: 'lin', sourcePlantStoryId: 'plant1', date, allocations: [{
 assert.equal(setback({ plantStories: [lost], plantStoryLineageEvents: [lineage] }).id, 'plant-loss:lin')
 assert.equal(setback({ plantStories: [{ ...lost, isArchived: true }], plantStoryLineageEvents: [lineage] }), undefined)
 console.log('Setbacks: explicit poor ratings and losses, cautious positive pest observations, only matched recorded treatment, date limits and repeat guard passed.')
+
+const wateringDay='2026-12-22'
+const wateringCheck={id:'water-demo',title:'Check whether to water',kind:'other',customKindLabel:'Watering check',status:'planned',date:wateringDay,plantStoryIds:['demo']}
+const wateringContext=(plan=wateringCheck,memory={seen:[]},demo={plantName:'Tomato',variety:'Roma',id:'demo'}) => getSprigContextMoment({plans:[plan],plantStories:[demo]},memory,wateringDay)
+let watering=wateringContext()
+assert.equal(watering.kind,'watering-check')
+assert.equal(watering.actionLabel,'Check watering')
+assert.match(watering.line,/Roma Tomato.*due today.*Might be thirsty.*feel the soil/)
+assert.match(wateringContext({...wateringCheck,date:'2026-12-20'}).line,/overdue/)
+assert.equal(wateringContext({...wateringCheck,date:'2026-12-01'}),undefined)
+assert.equal(wateringContext({...wateringCheck,date:'2026-12-23'}),undefined)
+assert.equal(wateringContext({...wateringCheck,status:'recorded'}),undefined)
+assert.equal(wateringContext({...wateringCheck,status:'not-done'}),undefined)
+assert.equal(wateringContext(wateringCheck,{seen:[watering.id]}),undefined)
+assert.equal(wateringContext(wateringCheck,{seen:[watering.id],lastResolved:Date.now()}),undefined)
+assert.doesNotMatch(wateringContext(wateringCheck,{seen:[]},{id:'demo',isArchived:true,plantName:'Tomato'}).line,/Tomato|thirsty/)
+console.log('Watering moments: exact due plan, actual plant, no future or completed, one-time dismissal and no guessed watering.')

@@ -79,6 +79,8 @@ interface GrowingPlaceDetailProps {
       string,
   ) => void
 
+  onPlanWateringCheck: () => void
+
   onNavigate: (
     page:
       AppPage,
@@ -329,6 +331,7 @@ export default function GrowingPlaceDetail({
   weatherReadings,
   onOpenWeatherReading,
   onPlantingAdvice,
+  onPlanWateringCheck,
   plants,
   events,
   growingSetups,
@@ -627,6 +630,7 @@ export default function GrowingPlaceDetail({
           <button type="button" className="secondary-button" onClick={onOpenGardenMap}>Back to Garden Map</button>
           <a className="secondary-button" href="#growing-place-history">Place history</a>
           <button type="button" className="secondary-button" onClick={onRecordPlaceChange}>Record a change to this place</button>
+          <button type="button" className="secondary-button" onClick={onPlanWateringCheck}>Plan a watering check</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id)}>What can I plant here?</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, true)}>Plan what goes here next</button>
           <button type="button" className="secondary-button" onClick={() => onPlantingAdvice(growingPlace.id, false, 'pair')}>Companion planting</button>

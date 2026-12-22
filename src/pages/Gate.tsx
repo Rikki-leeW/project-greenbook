@@ -32,6 +32,7 @@ import '../css/gate-intelligence.css'
 ======================================= */
 
 interface GateProps {
+  onPlanWateringCheck: () => void
   onInsightHistoryChange: (history: NonNullable<GardenData['sprigInsightHistory']>) => void
   gardenData:
     GardenData
@@ -496,6 +497,7 @@ function chooseTodayInsights(
 export default function Gate({
   gardenData,
   onInsightHistoryChange,
+  onPlanWateringCheck,
 
   onOpenPlant,
 
@@ -724,11 +726,12 @@ export default function Gate({
             else if (setback.kind === 'garden-note') onOpenSetbackNote(setback.targetId)
             else onOpenPlant(setback.targetId)
           } }} />}
-        {context && <SprigMoment mood={context.kind === 'trial' ? 'curious' : 'peek'} line={context.line}
+        {context && <SprigMoment mood={context.kind === 'trial' || context.kind === 'watering-check' ? 'curious' : 'peek'}
+          line={context.kind === 'watering-check' && gardenerNickname ? gardenerNickname + ', your' + context.line.slice(4) : context.line}
           onDismiss={() => setContextMemory(resolveSprigContextMoment(contextMemory, context.id))}
           action={{ label: context.actionLabel, onClick: () => {
             setContextMemory(resolveSprigContextMoment(contextMemory, context.id))
-            if (context.kind === 'plan') onOpenPlan(context.targetId, context.date)
+            if (context.kind === 'plan' || context.kind === 'watering-check') onOpenPlan(context.targetId, context.date)
             else if (context.kind === 'trial') onOpenTrial(context.targetId)
             else onOpenCompostBatch(context.targetId)
           } }} />}
@@ -770,7 +773,7 @@ export default function Gate({
             default: openSprigNavigationItem(item, onNavigate)
           }
         }} />
-        <TodayLiveWidgets garden={gardenData} onNavigate={onNavigate} />
+        <TodayLiveWidgets garden={gardenData} onNavigate={onNavigate} onOpenPlan={onOpenPlan} onPlanWateringCheck={onPlanWateringCheck} />
 
 
         {/* =====================================

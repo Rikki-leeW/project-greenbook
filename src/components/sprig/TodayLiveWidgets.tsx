@@ -4,6 +4,7 @@ import type { AppPage } from '../../types/navigation'
 import { CLIMATE_KEY, DEFAULT_TODAY_WIDGETS, TODAY_WIDGETS, TODAY_WIDGETS_KEY, dashboardMonth, getTodayWidget, moveTodayWidget, readDashboardClimate, readTodayWidgets,
   saveTodayWidgets, type TodayWidgetId } from '../../utils/todayWidgets'
 import { peekSharedLocalForecast, subscribeSharedLocalForecast } from '../../utils/localWeatherForecast'
+import { type WateringCheckDraft } from '../../utils/wateringChecks'
 import '../../css/today-live-widgets.css'
 
 const byId = new Map(TODAY_WIDGETS.map(item => [item.id, item]))
@@ -28,6 +29,9 @@ function BotanicalIcon({ id }: { id: TodayWidgetId }) {
       {id === 'harvest' && <>
         <path d="M17 46h50l-9 20H26ZM28 46l2-7c2-5 7-7 12-6 6-1 11 3 13 7l2 6M31 53l4 8m7-8v8m11-8-4 8M43 33c1-8 6-12 13-12-1 7-4 11-12 12M42 33c-1-5-4-7-9-9" />
         <path d="M22 32c-6 1-11-3-12-10 6 1 11 5 12 10M62 34c7 0 12-5 12-10-7-1-11 3-12 10" opacity=".58" />
+      </>}
+      {id === 'watering-check' && <>
+        <path d="M42 16C37 28 27 36 27 46a15 15 0 0 0 30 0c0-10-10-18-15-30Zm-7 33 5 5 9-10M18 65c7-2 15-2 22 0m4 0c7-2 15-2 22 0" />
       </>}
       {id === 'weather' && <>
         <path d="M31 40a13 13 0 1 1 18-15m-24 0-5-5m16-3v-6m-17 24h-6m35-16 4-4" />
@@ -96,7 +100,12 @@ function useDashboardClock(showWeather: boolean) {
   return clock
 }
 
-export default function TodayLiveWidgets({ garden, onNavigate }: { garden: GardenData; onNavigate: (page: AppPage) => void }) {
+export default function TodayLiveWidgets({ garden, onNavigate, onPlanWateringCheck, onOpenPlan }: {
+  garden: GardenData
+  onNavigate: (page: AppPage) => void
+  onPlanWateringCheck: (draft?: WateringCheckDraft) => void
+  onOpenPlan: (id: string, date: string) => void
+}) {
   const [selected, setSelected] = useState(readTodayWidgets)
   const [draft, setDraft] = useState(selected)
   const [announcement, setAnnouncement] = useState('')
@@ -149,7 +158,10 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
             <p className={'today-widget-reading' + (view.compact ? ' today-widget-reading-compact' : '')}><strong aria-hidden={view.value === '—' || undefined}>{view.value}</strong>{view.unit && <span>{view.unit}</span>}</p>
             <p className="today-widget-detail">{view.detail}</p>
           </>}
+          {id === 'watering-check' && view.plan && <button type="button" className="today-widget-link today-widget-aux"
+            onClick={() => onOpenPlan(view.plan!.id, view.plan!.date)}>Open due check<Direction to="right" /></button>}
           <button type="button" className="today-widget-link" onClick={() => {
+            if (id === 'watering-check') { onPlanWateringCheck(); return }
             if (view.anchor) window.location.hash = view.anchor
             onNavigate(item.page)
           }}>{view.action ?? item.action}<Direction to="right" /></button>

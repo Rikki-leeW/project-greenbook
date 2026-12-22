@@ -57,6 +57,7 @@ interface PlantDetailProps {
     compostSection?: ReactNode;
     onOpenObservation: (id: string) => void
     onAddPlan: (plan: GardenPlan) => void;
+    onPlanWateringCheck: () => void;
     onSaveWeatherHistory: (days: import('../types').HistoricalWeatherDay[]) => number;
     plant: PlantStory;
     gardenData: GardenData;
@@ -391,6 +392,7 @@ export default function PlantDetail({
     compostSection,
     onOpenObservation,
     onAddPlan,
+    onPlanWateringCheck,
     plant,
     gardenData,
     onSaveWeatherHistory,
@@ -1805,6 +1807,9 @@ export default function PlantDetail({
                             onClick={() => onAddHarvest([plant.id])}
                         >
                             🧺 Add a harvest
+                        </button>
+                        <button type="button" className="secondary-button" onClick={onPlanWateringCheck}>
+                            Plan a watering check
                         </button>
 
                         <button

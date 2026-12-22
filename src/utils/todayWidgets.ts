@@ -5,6 +5,7 @@ import { getCurrentSowingGroups } from '../data/sowingGuideCatalog'
 import { supportedSowingRegion } from './placePlanting'
 import { effectiveWeatherMeasurements } from './weatherReadings'
 import { formatWeatherDate, formatWeatherLocalTime } from './recordDate'
+import { dueWateringChecks } from './wateringChecks'
 import { forecastLocationKey, isWeatherLocation, type LocalWeatherForecast } from './localWeatherForecast'
 
 export const TODAY_WIDGETS = [
@@ -17,6 +18,7 @@ export const TODAY_WIDGETS = [
   { id: 'compost', title: 'Compost in progress', description: 'Started compost batches not finished or emptied.', action: 'Open Compost', page: 'compost' },
   { id: 'investigations', title: 'Open investigations', description: 'The garden questions you are still investigating.', action: 'Open Investigations', page: 'investigations' },
   { id: 'next-sowing', title: 'Next planned sowing', description: 'Your next saved sowing plan, not a suggested planting date.', action: 'Open Calendar', page: 'calendar' },
+  { id: 'watering-check', title: 'Watering checks', description: 'Your saved soil-moisture checks due today or overdue.', action: 'Plan a watering check', page: 'calendar' },
   { id: 'date-calendar', title: 'Calendar', description: 'A small calendar of this month, with today marked.', action: 'Open Calendar', page: 'calendar' },
 ] as const satisfies readonly { id: string; title: string; description: string; action: string; page: AppPage }[]
 export type TodayWidgetId = typeof TODAY_WIDGETS[number]['id']
@@ -95,7 +97,7 @@ export function formatKnownWeight(grams: number) {
     : grams.toLocaleString('en-AU', { maximumFractionDigits: 2 }) + ' g'
 }
 
-export type WidgetValue = { value: string; unit: string; detail: string; action?: string; anchor?: string; compact?: boolean }
+export type WidgetValue = { value: string; unit: string; detail: string; action?: string; anchor?: string; compact?: boolean; plan?: { id: string; date: string } }
 
 type DashboardData = Pick<GardenData, 'weatherLocation' | 'plans' | 'harvests' | 'gardenTrials'> &
   Partial<Pick<GardenData, 'plantStories' | 'compost' | 'gardenInvestigations' | 'weatherReadings' | 'growingPlaces'>>
@@ -189,7 +191,7 @@ export function getTodayWidget(id: TodayWidgetId, garden: DashboardData, date: D
   }
   if (id === 'weather') return weatherWidget(garden, dateKey, forecast)
   if (id === 'growing') {
-    const count = (garden.plantStories ?? []).filter(plant => plant.status === 'growing' || plant.status === 'harvesting').length
+    const count = (garden.plantStories ?? []).filter(plant => !plant.isArchived && (plant.status === 'growing' || plant.status === 'harvesting')).length
     return { value: String(count), unit: count === 1 ? 'active Plant Story' : 'active Plant Stories',
       detail: count ? 'Marked growing or harvesting.' : 'No Plant Stories marked growing or harvesting yet.' }
   }
@@ -204,6 +206,14 @@ export function getTodayWidget(id: TodayWidgetId, garden: DashboardData, date: D
     const count = (garden.gardenInvestigations ?? []).filter(investigation => investigation.status === 'open').length
     return { value: String(count), unit: count === 1 ? 'open investigation' : 'open investigations',
       detail: count ? 'Marked open in Garden Investigations.' : 'No garden investigations open.' }
+  }
+  if (id === 'watering-check') {
+    const due = dueWateringChecks(garden.plans ?? [], dateKey)
+    const late = due.filter(plan => plan.date < dateKey).length
+    return { value: String(due.length), unit: due.length === 1 ? 'check due' : 'checks due',
+      detail: !due.length ? 'No saved checks due. Check soil moisture before watering.'
+        : [due.length > late ? (due.length - late) + ' today' : '', late ? late + ' overdue' : '', 'Check soil moisture before watering.'].filter(Boolean).join(' · '),
+      plan: due[0] && { id: due[0].id, date: due[0].date } }
   }
   if (id === 'date-calendar') return { value: '', unit: '', detail: '', anchor: '#sprig-calendar-home' }
   const next = (garden.plans ?? []).filter(plan => plan.kind === 'sow' && plan.status === 'planned' &&
