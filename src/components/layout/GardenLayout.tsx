@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useState,
   type ReactNode,
@@ -12,6 +14,14 @@ import BottomNavigation from '../navigation/BottomNavigation'
 import { gardenMapHash } from '../navigation/appNavigation'
 
 import SatchelMenu from '../navigation/SatchelMenu'
+
+
+const OpenSatchel = createContext<(() => void) | null>(null)
+
+export function GardenSatchelTrigger({ children, className }: { children: ReactNode; className?: string }) {
+  const open = useContext(OpenSatchel)
+  return open ? <button type="button" className={className} onClick={open} aria-haspopup="dialog">{children}</button> : null
+}
 
 
 type LibraryDestination =
@@ -110,7 +120,9 @@ export default function GardenLayout({
         className="garden-layout-content"
         tabIndex={-1}
       >
-        {children}
+        <OpenSatchel.Provider value={() => setIsSatchelOpen(true)}>
+          {children}
+        </OpenSatchel.Provider>
       </div>
 
 

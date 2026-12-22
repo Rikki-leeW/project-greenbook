@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { GardenSatchelTrigger } from '../components/layout/GardenLayout'
 import SprigMoment from '../components/sprig/SprigMoment'
 import { getSprigContextMoment, getSprigDiscovery, getSprigSetbackMoment, readSprigContextMemory, resolveSprigContextMoment, type SprigDiscovery } from '../utils/sprigMoments'
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
@@ -704,7 +705,16 @@ export default function Gate({
       intro={new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}
       showBackToTop={false}
       headerActions={
-        <img className="sprig-today-avatar" src={sprigAdultWave} alt="" width={352} height={528} />
+        <>
+          <img className="sprig-today-avatar" src={sprigAdultWave} alt="" width={352} height={528} />
+          <GardenSatchelTrigger className="garden-gate-satchel">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8.5 7V5.5a3.5 3.5 0 0 1 7 0V7M4 7h16l1 13H3L4 7Zm0 0 4 7h8l4-7M10 14v2h4v-2" />
+            </svg>
+            <span>Open Satchel</span>
+          </GardenSatchelTrigger>
+        </>
       }
     >
         <button type="button" className="garden-satchel-search" onClick={() => onNavigate('search')}>

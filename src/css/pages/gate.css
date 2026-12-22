@@ -76,24 +76,53 @@
   line-height: 1.4;
 }
 
+.garden-gate-satchel { display: none; }
+
 @media (max-width: 700px) {
   .gate-page > .garden-header.sprig-today-header {
-    --today-portrait-width: clamp(56px, 17vw, 72px);
-    grid-template-columns: minmax(0, 1fr) var(--today-portrait-width);
+    --today-portrait-width: clamp(44px, 13vw, 62px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
     margin-top: 8px;
   }
 
   .gate-page > .garden-header.sprig-today-header .garden-header-copy {
     grid-column: 1;
     min-width: 0;
+    text-align: center;
   }
   .gate-page > .garden-header.sprig-today-header .garden-title {
+    max-width: none;
+    margin-inline: auto;
     font-size: clamp(1.55rem, 7.5vw, 2.28rem);
     overflow-wrap: anywhere;
   }
 
   .gate-page > .garden-header.sprig-today-header .garden-page-header-actions {
-    grid-column: 2;
+    grid-column: 1;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .gate-page .garden-gate-satchel {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 7px 14px;
+    border: 1px solid #aabb98;
+    border-radius: 999px;
+    background: #edf2e2;
+    color: #304b35;
+    line-height: 1.2;
+    font-size: .88rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .gate-page .garden-gate-satchel:focus-visible {
+    outline: 2px solid #466b4b;
+    outline-offset: 3px;
   }
 
   .gate-page .quick-actions { --today-action-columns: 2; }
