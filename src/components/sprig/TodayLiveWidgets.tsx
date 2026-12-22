@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GardenData } from '../../types'
 import type { AppPage } from '../../types/navigation'
-import { CLIMATE_KEY, TODAY_WIDGETS, TODAY_WIDGETS_KEY, getTodayWidget, moveTodayWidget, readDashboardClimate, readTodayWidgets,
+import { CLIMATE_KEY, DEFAULT_TODAY_WIDGETS, TODAY_WIDGETS, TODAY_WIDGETS_KEY, getTodayWidget, moveTodayWidget, readDashboardClimate, readTodayWidgets,
   saveTodayWidgets, type TodayWidgetId } from '../../utils/todayWidgets'
 import '../../css/today-live-widgets.css'
 
@@ -134,7 +134,13 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
             <span><strong>{item.title}</strong><small>{item.description}</small></span>
           </label>)}
         </div>
-        <h3 ref={orderTitle} tabIndex={-1}>Widget order on your Dashboard</h3>
+        <div className="today-widget-order-head">
+          <h3 ref={orderTitle} tabIndex={-1}>Widget order on your Dashboard</h3>
+          <button type="button" className="today-widgets-edit" onClick={() => {
+            setDraft([...DEFAULT_TODAY_WIDGETS])
+            setEditNote('The four default widgets are ready. Save to apply them.')
+          }}>Reset defaults</button>
+        </div>
         {draft.length === 0 && <p>No widgets selected.</p>}
         <ol className="today-widget-order">
           {draft.map((id, index) => <li key={id}>

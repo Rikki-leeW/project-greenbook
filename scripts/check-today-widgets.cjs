@@ -57,14 +57,16 @@ assert.equal(widget('trials',{gardenTrials:[{status:'active'},{status:'active'},
 assert.deepEqual(cleanTodayWidgets(['trials','bogus','sowing','trials',false,'plans']),['trials','sowing','plans'])
 assert.deepEqual(moveTodayWidget(['trials','sowing','plans'],'plans',-1),['trials','plans','sowing'])
 assert.deepEqual(moveTodayWidget(['trials','sowing','plans'],'trials',-1),['trials','sowing','plans'])
-assert.deepEqual(readTodayWidgets(),[])
+const defaultWidgets = ['sowing','plans','harvest','trials']
+assert.deepEqual(readTodayWidgets(),defaultWidgets)
 const preferences = new Map()
 global.localStorage = { getItem:key=>preferences.get(key), setItem:(key,value)=>preferences.set(key,value) }
-assert.deepEqual(readTodayWidgets(),[])
+assert.deepEqual(readTodayWidgets(),defaultWidgets)
+assert.equal(preferences.size,0)
 assert(saveTodayWidgets(['harvest','plans']))
 assert.deepEqual(readTodayWidgets(),['harvest','plans'])
 assert(saveTodayWidgets([]))
 assert.deepEqual(readTodayWidgets(),[])
 assert.equal(preferences.size,1)
 delete global.localStorage
-console.log('Dashboard widget checks passed: exact sowing catalogue/regions, local seven-day window, measured-only weight, explicit active trials, order, optional default and device storage.')
+console.log('Dashboard widget checks passed: exact sowing catalogue/regions, local seven-day window, measured-only weight, explicit active trials, order, four fresh defaults, explicit empty and device storage.')

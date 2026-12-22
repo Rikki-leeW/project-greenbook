@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { GardenData, PlantStory } from '../../types'
 import {
   getSprigInsightStrengthDescription, getSprigInsightStrengthLabel,
@@ -6,6 +6,8 @@ import {
 } from '../../utils/sprigInsights'
 import { InsightArchive, InsightControls, type getSprigInsightHistory } from './SprigInsightHistory'
 import poses from '../../images/sprig/sprig-moment-poses.webp'
+
+const INSIGHT_VISIBILITY_KEY = 'gom-today-insights-hidden-v1'
 
 type History = ReturnType<typeof getSprigInsightHistory>
 interface Props {
@@ -124,8 +126,8 @@ function glance(insight: SprigInsight): { title: string; message?: string; facts
 }
 
 function NoticeFacts({ facts }: { facts: string[] }) {
-  return facts.length ? <div className="today-insight-facts">
-    {facts.map((fact, index) => <p className="today-insight-fact" key={index}>{fact}</p>)}
+  return facts.length ? <div className="today-insight-facts plant-smart-comparison-reasons">
+    {facts.map((fact, index) => <span className="today-insight-fact" key={index}>{fact}</span>)}
   </div> : null
 }
 
@@ -136,7 +138,7 @@ function actionList(insight: SprigInsight) {
 function InsightActionButton({ action, onAction, primary }: {
   action: SprigInsightAction; onAction: Props['onAction']; primary?: boolean;
 }) {
-  return <button className={primary ? 'sprig-notice-primary-action' : 'sprig-notice-secondary-action'}
+  return <button className={'secondary-button plant-smart-comparison-button' + (primary ? ' today-insight-primary' : '')}
     type="button" onClick={() => onAction(action)}>{action.label}</button>
 }
 
@@ -190,30 +192,47 @@ function isHappyHarvestMilestone(garden: GardenData, insight: SprigInsight): boo
 
 export default function TodaySprigNotices({ garden, insights, history, onAction, canOpenEvidence, onEvidence }: Props) {
   const groups = groupTodayInsights(garden, insights)
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem(INSIGHT_VISIBILITY_KEY) === '1' } catch { return false }
+  })
   const celebrate = insights.length > 0 && insights.every(insight => isHappyHarvestMilestone(garden, insight))
   const poseClipId = useId()
   const pose = celebrate ? [528, 95, 462, 840] : [1025, 125, 511, 810]
-  return <section className="sprig-notices-section today-insight-section" aria-labelledby="sprig-notices-title">
-    <header className="today-insight-heading">
-      <p className="sprig-today-kicker">From Sprig</p>
-      <h2 id="sprig-notices-title">{celebrate ? 'Look what grew!' : 'What I’ve noticed'}</h2>
-      <svg className={'today-insight-sprig' + (celebrate ? ' is-celebrating' : '')}
-        viewBox={pose.join(' ')} aria-hidden="true" focusable="false">
-        <defs><clipPath id={poseClipId}><rect x={pose[0]} y={pose[1]} width={pose[2]} height={pose[3]} /></clipPath></defs>
-        <image href={poses} width="1536" height="1024" clipPath={`url(#${poseClipId})`} />
-      </svg>
-    </header>
-    {groups.length ? <div className="sprig-notice-list">
+  return <section className="sprig-notices-section today-insight-section" aria-label="Sprig insights">
+    <details className="plant-smart-comparisons today-insight-panel" open={!hidden} onToggle={event => {
+      const nextHidden = !event.currentTarget.open
+      if (nextHidden === hidden) return
+      setHidden(nextHidden)
+      try { localStorage.setItem(INSIGHT_VISIBILITY_KEY, nextHidden ? '1' : '0') } catch { /* Visit-only preference. */ }
+    }}>
+      <summary className="plant-smart-comparison-summary today-insight-heading">
+        <span className="plant-smart-comparison-summary-copy">
+          <span className="section-label">Sprig noticed</span>
+          <strong role="heading" aria-level={2}>{groups.length} {groups.length === 1 ? 'insight' : 'insights'}</strong>
+        </span>
+        <svg className={'today-insight-sprig' + (celebrate ? ' is-celebrating' : '')}
+          viewBox={pose.join(' ')} aria-hidden="true" focusable="false">
+          <defs><clipPath id={poseClipId}><rect x={pose[0]} y={pose[1]} width={pose[2]} height={pose[3]} /></clipPath></defs>
+          <image href={poses} width="1536" height="1024" clipPath={`url(#${poseClipId})`} />
+        </svg>
+        <span className="plant-smart-comparison-summary-action">
+          <span className="plant-smart-comparison-open-label">Show</span>
+          <span className="plant-smart-comparison-close-label">Hide</span>
+          <span className="plant-smart-comparison-chevron" aria-hidden="true">›</span>
+        </span>
+      </summary>
+      <div className="plant-smart-comparison-content today-insight-content">
+    {groups.length ? <div className="sprig-notice-list plant-smart-comparison-list">
       {groups.map(group => {
         const insight = group[0]
         const summary = glance(insight)
         const primary = actionList(insight)[0]
         const context = storyContext(garden, insight)
         const isGroup = group.length > 1
-        return <article key={insight.id} className={'sprig-notice-card sprig-notice-' + insight.family}>
+        return <article key={insight.id} className={'sprig-notice-card plant-smart-comparison sprig-notice-' + insight.family}>
           <header className="today-insight-card-heading">
+            <span className="plant-smart-comparison-crop">{isGroup ? group.length + ' Plant Stories' : insightStatus(history, insight)}</span>
             <h3>{summary.title}</h3>
-            <span className="sprig-strength-pill">{isGroup ? group.length + ' Plant Stories' : insightStatus(history, insight)}</span>
           </header>
           {!isGroup && context && <p className="today-insight-context">{context}</p>}
           {!isGroup && <NoticeFacts facts={summary.facts} />}
@@ -248,6 +267,8 @@ export default function TodaySprigNotices({ garden, insights, history, onAction,
         </article>
       })}
     </div> : <p className="today-insight-quiet">Nothing that needs your attention here today. I’ll keep an eye on what your garden records show.</p>}
-    <InsightArchive history={history} />
+        <InsightArchive history={history} />
+      </div>
+    </details>
   </section>
 }

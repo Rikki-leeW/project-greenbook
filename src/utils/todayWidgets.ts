@@ -13,7 +13,8 @@ export const TODAY_WIDGETS = [
 export type TodayWidgetId = typeof TODAY_WIDGETS[number]['id']
 export const TODAY_WIDGETS_KEY = 'gom-today-live-widgets-v1'
 export const CLIMATE_KEY = 'sprig-sowing-climate'
-const widgetIds = new Set<string>(TODAY_WIDGETS.map(item => item.id))
+export const DEFAULT_TODAY_WIDGETS: readonly TodayWidgetId[] = TODAY_WIDGETS.map(item => item.id)
+const widgetIds = new Set<string>(DEFAULT_TODAY_WIDGETS)
 
 export function cleanTodayWidgets(value: unknown): TodayWidgetId[] {
   if (!Array.isArray(value)) return []
@@ -21,8 +22,10 @@ export function cleanTodayWidgets(value: unknown): TodayWidgetId[] {
 }
 
 export function readTodayWidgets(): TodayWidgetId[] {
-  try { return cleanTodayWidgets(JSON.parse(localStorage.getItem(TODAY_WIDGETS_KEY) ?? '[]')) }
-  catch { return [] }
+  try {
+    const value = localStorage.getItem(TODAY_WIDGETS_KEY)
+    return value == null ? [...DEFAULT_TODAY_WIDGETS] : cleanTodayWidgets(JSON.parse(value))
+  } catch { return [...DEFAULT_TODAY_WIDGETS] }
 }
 
 export function saveTodayWidgets(items: TodayWidgetId[]): boolean {

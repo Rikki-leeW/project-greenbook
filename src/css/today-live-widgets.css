@@ -38,3 +38,10 @@
 @media(max-width:500px){.today-live-widgets{padding:.72rem}.today-widget-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}.today-widget{padding:.6rem .52rem .45rem}.today-widget-art{inline-size:42px;opacity:.4}.today-widget h3{padding-inline-end:17%}}
 @media(max-width:350px){.today-widget-grid{grid-template-columns:minmax(0,1fr)}.today-widget-art{inline-size:60px}}
 .today-widget-link svg{flex:none}.today-widget-order button svg{vertical-align:middle}
+
+.today-widget-order-head{display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap}
+.today-widget-order-head .today-widgets-edit{margin-inline-start:auto}
+
+.today-widgets-head > .today-widgets-edit{margin-inline-start:auto}
+/* Four defaults stay balanced in the tablet range rather than leaving a lone tile. */
+@media(min-width:501px) and (max-width:940px){.today-widget-grid:has(> li:nth-child(4)):not(:has(> li:nth-child(5))){grid-template-columns:repeat(2,minmax(0,1fr))}}

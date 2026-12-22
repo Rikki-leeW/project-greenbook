@@ -281,17 +281,11 @@
 .today-pin-suggestion > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .today-pin-suggestion button { min-height: 44px; }
 
-.gate-page .today-shortcuts-heading { justify-content: flex-start; gap: 5px 15px; }
-.gate-page .today-shortcuts-heading .today-shortcuts-launch {
-  padding: 6px 11px;
-  border: 1px solid #7f9870;
-  border-radius: 9px;
-  background: #e6eddc;
-  color: #314c32;
-  text-decoration: none;
-  max-width: 100%;
+
+.gate-page .today-shortcuts-heading {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem .6rem;
 }
-.gate-page .today-shortcuts-heading .today-shortcuts-launch:hover { background: #d9e6cc; }
-@media (max-width: 700px) {
-  .gate-page .today-shortcuts-heading { flex-direction: column; align-items: flex-start; }
-}
+.gate-page .today-shortcuts-heading > .today-widgets-edit { margin-inline-start: auto; }

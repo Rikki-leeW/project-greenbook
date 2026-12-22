@@ -634,107 +634,72 @@
     }
   }
 
-/* Today’s Dashboard: a short, optional reading list from Sprig. */
-.today-insight-section {
-  margin-top: 35px;
-  padding: 14px;
-  border: 1px solid #acb99c;
-  border-radius: 21px;
-  background: #f4f4e6;
+
+/* Today borrows the Growing Stories comparison panel and its botanical palette. */
+.today-insight-section { margin: 1.15rem 0 1.45rem; }
+.today-insight-panel > .today-insight-heading {
+  min-height: 57px; padding: 7px 12px; gap: 8px; justify-content: flex-start;
 }
-.today-insight-section .today-insight-heading {
-  position: relative;
-  box-sizing: border-box;
-  min-height: 90px;
-  margin: -14px -14px 13px;
-  padding: 16px clamp(78px, 19vw, 140px) 15px 18px;
-  border-radius: 20px 20px 0 0;
-  background: #dce7ce;
-  border-bottom: 1px solid #b0bd9e;
-}
-.today-insight-heading .sprig-today-kicker {
-  color: #3e5a38;
-}
-.today-insight-heading h2 {
-  margin: 4px 0 0;
-  color: #304630;
-  font-family: Georgia, serif;
-  font-size: clamp(1.28rem, 5vw, 1.85rem);
-  line-height: 1.14;
-  text-wrap: balance;
-}
+.today-insight-panel .plant-smart-comparison-summary-copy .section-label { color: #536c46; }
+.today-insight-panel .plant-smart-comparison-summary-copy strong { font-size: .94rem; }
+.today-insight-panel .plant-smart-comparison-summary-action { margin-inline-start: 0; }
 .today-insight-sprig {
-  position: absolute;
-  inset: auto clamp(11px, 3.6vw, 42px) 0 auto;
-  width: clamp(76px, 19vw, 112px);
-  height: clamp(104px, 24vw, 143px);
-  pointer-events: none;
-  overflow: hidden;
-  clip-path: inset(0 0 0 0 round 0 0 10px 0);
+  display: block; width: 34px; height: 43px; flex: 0 0 auto;
+  margin-inline-start: auto; overflow: hidden; pointer-events: none;
 }
+.today-insight-sprig:not(.is-celebrating) { transform: scaleX(-1); }
 @media (prefers-reduced-motion: no-preference) {
   .today-insight-sprig.is-celebrating { animation: today-sprig-hello 450ms ease-out both; }
-  @keyframes today-sprig-hello { 0% { transform: translateY(4px); } 55% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
+  @keyframes today-sprig-hello { 0% { transform: translateY(3px); } 55% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
 }
-.today-insight-section .sprig-notice-card {
-  padding: 12px clamp(10px, 3vw, 18px) 9px;
-  border: 1px solid #c9cfb7;
-  background: #fffdf3;
-  box-shadow: none;
+.today-insight-panel > .today-insight-content { padding: 10px 11px; }
+.today-insight-section .sprig-notice-list {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 0; align-items: start;
 }
+@media (min-width: 760px) {
+  .today-insight-section .sprig-notice-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .today-insight-section .sprig-notice-list:has(> article:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.today-insight-section .sprig-notice-card.plant-smart-comparison {
+  min-width: 0; padding: 10px 11px;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px;
+  border: 1px solid rgba(82, 112, 71, 0.13); border-radius: 14px;
+  background: rgba(255, 254, 248, 0.82); box-shadow: none;
+}
+.today-insight-section .sprig-notice-card::before { content: none; }
+.today-insight-card-heading { display: grid; gap: 5px; }
+.today-insight-card-heading .plant-smart-comparison-crop { font-size: .63rem; }
 .today-insight-section .sprig-notice-card h3 {
-  margin: 4px 0;
-  font-size: clamp(1.04rem, 4.5vw, 1.38rem);
+  margin: 0; font: 700 1rem/1.3 Georgia, serif; color: var(--ink); overflow-wrap: anywhere;
 }
-.today-insight-section .sprig-notice-topline {
-  justify-content: flex-start;
-  gap: 6px 10px;
-  flex-wrap: wrap;
+.today-insight-section .sprig-notice-message,
+.today-insight-context { margin: 0; color: #48553f; font-size: .8rem; line-height: 1.45; overflow-wrap: anywhere; }
+.today-insight-context { font-size: .74rem; }
+.today-insight-section .today-insight-facts { gap: 4px; }
+.today-insight-section .today-insight-fact {
+  min-height: 22px; padding: 3px 7px; font-size: .69rem; background: #e9efdd; color: #405638;
+  border-color: #83987233; overflow-wrap: anywhere;
 }
-.today-insight-section .sprig-strength-pill {
-  background: #e9f0e0;
-  font-size: .72rem;
-}
-.today-insight-context { margin: 4px 0 1px; color: #4a6041; font-size: .8rem; line-height: 1.42; }
-.today-insight-facts { display: flex; flex-wrap: wrap; gap: 4px 7px; margin-top: 7px; }
-.today-insight-fact {
-  display: table; margin: 0; padding: 4px 8px; border-radius: 5px;
-  background: #e9edda; color: #355035; font-weight: 750; font-size: .84rem; line-height: 1.4;
-}
-.today-insight-section .sprig-notice-message { margin-top: 6px; color: #48533e; line-height: 1.48; }
-.today-insight-section .sprig-notice-actions { display: flex; flex-wrap: wrap; grid-template-columns: none; margin-top: 7px; }
-.today-insight-section .sprig-notice-actions button { width: auto; min-height: 44px; border-radius: 9px; font-size: .82rem; }
-.today-insight-section .sprig-notice-primary-action { background: #415c3d; border-color: #415c3d; }
-.today-insight-section .sprig-why { margin: 6px 0 0; }
-.today-insight-section .sprig-why summary {
-  box-sizing: border-box; min-height: 44px; padding-block: 10px; line-height: 1.5;
-  color: #3f5b3b; font-size: .79rem; padding-inline-start: 0;
-}
-.today-insight-section .today-insight-group > summary {
-  width: fit-content; border: 1px solid #415c3d; padding-inline: 9px;
-  color: #fffdf1; background: #415c3d; border-radius: 9px; margin-top: 8px;
-}
+.today-insight-section .sprig-notice-actions { display: flex; flex-wrap: wrap; grid-template-columns: none; margin: 1px 0 0; }
+.today-insight-section .sprig-notice-actions button,
+.today-insight-section .sprig-why > summary { width: auto; min-height: 44px; font-size: .76rem; }
+.today-insight-section .sprig-notice-actions button { padding: 5px 10px; background: rgba(255, 253, 243, .8); color: #405a3b; }
+.today-insight-section .sprig-why { margin: 0; }
+.today-insight-section .sprig-why > summary { box-sizing: border-box; padding: 10px 0; color: #425d3e; line-height: 1.5; }
 .today-insight-section .today-insight-group { border-top: 0; }
-.today-insight-group-items { display: grid; gap: 8px; padding-top: 8px; }
-.today-insight-record { padding: 8px; border: 1px solid #d6dbc5; border-radius: 9px; background: #f7f8ee; }
-.today-insight-record > p { margin: 0; }
-.today-insight-record > p > span { display: block; font-size: .8rem; margin-top: 2px; }
-.sprig-notice-management { padding-top: 6px; border-top: 1px solid #dce2cd; }
+.today-insight-section .today-insight-group > summary {
+  width: fit-content; padding-inline: 9px; border-radius: 999px; border: 1px solid rgba(68, 89, 55, .24);
+  background: rgba(255, 253, 243, .8); color: #405a3b;
+}
+.today-insight-group-items { display: grid; gap: 6px; padding-top: 7px; }
+.today-insight-record { display: grid; min-width: 0; gap: 6px; padding: 8px; border: 1px solid #d6dbc5; border-radius: 9px; background: #f7f8ee; }
+.today-insight-record > p { margin: 0; font-size: .84rem; }
+.today-insight-record > p > span { display: block; font-size: .75rem; margin-top: 2px; }
+.sprig-notice-management { padding-top: 5px; border-top: 1px solid #dce2cd; }
 .sprig-notice-management p { margin: 0; }
 .sprig-notice-management button { margin-right: 8px; min-height: 44px; }
-.today-insight-quiet { margin: 2px 0; color: #48533e; font-size: .88rem; line-height: 1.5; }
-.today-insight-section .sprig-insight-archive { margin: 11px 0 0; }
-.today-insight-section .sprig-insight-archive > summary { min-height: 44px; align-content: center; }
-
-.today-insight-sprig:not(.is-celebrating) { transform: scaleX(-1); }
-.today-insight-section .sprig-notice-list { gap: 13px; }
-.today-insight-section .sprig-notice-card { padding-top: 0; }
-.today-insight-card-heading {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 10px;
-  padding: 9px clamp(10px, 3vw, 18px); margin: 0 calc(-1 * clamp(10px, 3vw, 18px)) 10px;
-  background: #eadbb8; border-bottom: 1px solid #d0bd93;
-}
-.today-insight-section .today-insight-card-heading h3 { margin: 0; color: #2c402a; line-height: 1.2; }
-.today-insight-section .today-insight-group > summary { margin-top: 0; }
-.today-insight-section .today-insight-group { margin-top: 2px; }
-.today-insight-record { padding: 10px; }
+.today-insight-quiet { margin: 0; color: #48533e; font-size: .8rem; line-height: 1.45; }
+.today-insight-section .sprig-insight-archive { margin: 8px 0 0; }
+.today-insight-section .sprig-insight-archive > summary { min-height: 44px; align-content: center; font-size: .77rem; }
