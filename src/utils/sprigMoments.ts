@@ -116,3 +116,100 @@ export function getSprigGalleryTip(data: Pick<GardenData, 'gardenNotes' | 'galle
     ? 'A little reminder: you can save this photo as an observation, even if you’re not sure what’s growing.'
     : 'Did you know you can save this photo as an observation? You don’t even need to know what plant it is.' }
 }
+
+export type SprigContextMoment = {
+  id: string
+  kind: 'plan' | 'trial' | 'compost'
+  line: string
+  actionLabel: string
+  targetId: string
+  date: string
+}
+
+export type SprigContextMemory = { lastResolved?: number; seen: string[] }
+const CONTEXT_MEMORY_KEY = 'gom-sprig-context-moments-v1'
+const CONTEXT_COOLDOWN_DAYS = 7
+const dayStamp = (date: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined
+  const stamp = usableDate(date)
+  return stamp !== undefined && new Date(stamp).toISOString().slice(0, 10) === date ? stamp : undefined
+}
+const calendarDays = (date: string, today: number) => {
+  const day = dayStamp(date)
+  return day === undefined ? undefined : (day - today) / DAY_MS
+}
+
+export function readSprigContextMemory(): SprigContextMemory {
+  try {
+    const value = JSON.parse(localStorage.getItem(CONTEXT_MEMORY_KEY) ?? '{}') as Partial<SprigContextMemory>
+    return {
+      lastResolved: typeof value?.lastResolved === 'number' && Number.isFinite(value.lastResolved) ? value.lastResolved : undefined,
+      seen: Array.isArray(value?.seen) ? value.seen.filter(id => typeof id === 'string').slice(-48) : [],
+    }
+  } catch { return { seen: [] } }
+}
+
+export function resolveSprigContextMoment(memory: SprigContextMemory, id: string, now = Date.now()): SprigContextMemory {
+  const next = { lastResolved: now, seen: [...memory.seen.filter(seen => seen !== id), id].slice(-48) }
+  try { localStorage.setItem(CONTEXT_MEMORY_KEY, JSON.stringify(next)) } catch { /* Still dismissed for this page. */ }
+  return next
+}
+
+export function getSprigContextMoment(
+  data: Pick<GardenData, 'plans' | 'gardenTrials' | 'compost'>,
+  memory: SprigContextMemory,
+  today: string,
+  now = Date.now(),
+): SprigContextMoment | undefined {
+  const stamp = dayStamp(today)
+  if (stamp === undefined || (memory.lastResolved !== undefined && now >= memory.lastResolved &&
+      now - memory.lastResolved < CONTEXT_COOLDOWN_DAYS * DAY_MS)) return undefined
+  const seen = new Set(memory.seen)
+
+  const nextPlans = data.plans.filter(plan => {
+    const days = calendarDays(plan.date, stamp)
+    return plan.status === 'planned' && days !== undefined && days >= 0 && days <= 3 &&
+      Boolean(plan.title.trim()) && !seen.has('plan:' + plan.id + ':' + plan.date)
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const plan = nextPlans[0]
+  if (plan) return {
+    id: 'plan:' + plan.id + ':' + plan.date, kind: 'plan', targetId: plan.id, date: plan.date,
+    actionLabel: 'See your plan',
+    line: plan.date === today ? 'You pencilled in “' + plan.title.trim() + '” for today. Still suit you?'
+      : '“' + plan.title.trim() + '” is coming up in your garden plan. Want a quick look?',
+  }
+
+  const trial = (data.gardenTrials ?? []).filter(trial => {
+    const days = calendarDays(trial.expectedFinishDate ?? '', stamp)
+    return trial.status === 'active' && days !== undefined && days >= -7 && days <= 0 &&
+      Boolean(trial.title.trim()) && !seen.has('trial:' + trial.id + ':' + trial.expectedFinishDate) &&
+      !(trial.observations ?? []).some(observation => {
+        const activity = calendarDays(observation.date, stamp)
+        return activity !== undefined && activity >= -7 && activity <= 0
+      })
+  }).sort((a, b) => b.expectedFinishDate!.localeCompare(a.expectedFinishDate!) || a.id.localeCompare(b.id))[0]
+  if (trial?.expectedFinishDate) return {
+    id: 'trial:' + trial.id + ':' + trial.expectedFinishDate, kind: 'trial', targetId: trial.id,
+    date: trial.expectedFinishDate, actionLabel: 'Open your trial',
+    line: 'You’d marked “' + trial.title.trim() + '” around now. Anything you’d like to jot down?',
+  }
+
+  const compost = data.compost
+  if (!compost) return undefined
+  const usedApplicationRecently = compost.applications.some(application => {
+    const days = calendarDays(application.date, stamp)
+    return days !== undefined && days <= 0 && days > -TIP_DAYS
+  })
+  if (usedApplicationRecently) return undefined
+  const usedBatches = new Set(compost.applications.map(application => application.batchId))
+  const batch = compost.batches.filter(batch => {
+    const days = calendarDays(batch.finished ?? '', stamp)
+    return days !== undefined && days >= -30 && days <= 0 && !batch.emptied && !usedBatches.has(batch.id) &&
+      !seen.has('compost:' + batch.id)
+  }).sort((a, b) => b.finished!.localeCompare(a.finished!) || a.id.localeCompare(b.id))[0]
+  const setup = compost.setups.find(setup => setup.id === batch?.setupId)
+  if (batch?.finished && setup?.name.trim()) return {
+    id: 'compost:' + batch.id, kind: 'compost', targetId: batch.id, date: batch.finished, actionLabel: 'Open compost',
+    line: 'You marked a batch in ' + setup.name.trim() + ' finished. If you use it in a bed, you can record where it went.',
+  }
+}

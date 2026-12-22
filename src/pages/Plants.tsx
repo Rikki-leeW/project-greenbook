@@ -2,6 +2,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ReactNode,
 } from 'react'
 
 import PlantCard from '../components/cards/PlantCard'
@@ -46,6 +47,7 @@ interface PlantsProps {
   ) => void
 
   onAddPlant: () => void
+  firstPlantMoment?: ReactNode
 
   onNavigate: (
     page: AppPage,
@@ -1719,6 +1721,7 @@ export default function Plants({
   harvests,
   onOpenPlant,
   onAddPlant,
+  firstPlantMoment,
   onNavigate,
   journeyBackLabel,
   onJourneyBack,
@@ -2599,6 +2602,7 @@ export default function Plants({
     >
   
   
+        {firstPlantMoment}
         <div className="plant-story-view-tabs">
           <button
             type="button"

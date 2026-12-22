@@ -16,6 +16,7 @@ import AppLibrary from './components/app/AppLibrary';
 
 import AddEventForm from './components/forms/AddEventForm';
 import AddPlantForm from './components/forms/AddPlantForm';
+import SprigMoment from './components/sprig/SprigMoment';
 import AddRecipeForm from './components/forms/AddRecipeForm';
 import AddGrowingPlaceForm from './components/forms/AddGrowingPlaceForm';
 import AddIngredientForm from './components/forms/AddIngredientForm';
@@ -402,6 +403,7 @@ function App() {
 
   const [isQuickObservationOpen, setIsQuickObservationOpen] = useState(false);
   const [justSavedObservationId, setJustSavedObservationId] = useState<string>();
+  const [firstSprigPlant, setFirstSprigPlant] = useState<{ id: string; page: 'gate' | 'plants' }>();
   const [justSavedHarvestId, setJustSavedHarvestId] = useState<string>();
   const [sprigHarvestDismissed, setSprigHarvestDismissed] = useState<string>();
   const [sprigGalleryTipDismissed, setSprigGalleryTipDismissed] = useState(() => {
@@ -1691,6 +1693,7 @@ function App() {
         null
       >,
   ) {
+    if (page !== activePage) setFirstSprigPlant(undefined);
     if (page !== 'ask-sprig' || activePage !== 'ask-sprig') setPlantingHelpQuestion('');
     if (page !== 'garden-trials' || activePage !== 'garden-trials') setPlantingTrialDraft(undefined);
     const hasOpenRecord =
@@ -2999,6 +3002,9 @@ function App() {
       PlantStory,
     observationId?: string,
   ) {
+    const firstPlantPage = !gardenData.plantStories.length && (activePage === 'gate' || activePage === 'plants')
+      ? activePage
+      : undefined;
     const updatedGardenData = {
       ...gardenData,
       gardenNotes: gardenData.gardenNotes?.map(note => note.id === observationId
@@ -3020,13 +3026,33 @@ function App() {
       updatedGardenData,
     );
 
-    saveGardenData(
-      updatedGardenData,
-    );
+    void saveGardenData(updatedGardenData).then(saved => {
+      if (!saved || !firstPlantPage) return;
+      try {
+        const key = 'gom-sprig-first-story-celebrated';
+        if (localStorage.getItem(key) === '1') return;
+        localStorage.setItem(key, '1');
+      } catch { /* A successful save can still be celebrated during this session. */ }
+      setFirstSprigPlant({ id: newPlant.id, page: firstPlantPage });
+    });
 
     setIsAddPlantOpen(
       false,
     );
+  }
+
+
+  function renderFirstSprigPlant(page: 'gate' | 'plants') {
+    if (firstSprigPlant?.page !== page || isAddPlantOpen) return undefined;
+    const story = gardenData.plantStories.find(plant => plant.id === firstSprigPlant.id);
+    if (!story || story.isArchived) return undefined;
+    return <SprigMoment mood="celebrate"
+      line="Your first Plant Story is saved! You can pop in a photo or note whenever you like."
+      onDismiss={() => setFirstSprigPlant(undefined)}
+      action={{ label: 'See your Plant Story', onClick: () => {
+        setFirstSprigPlant(undefined);
+        handleOpenPlantRecord(story.id);
+      } }} />;
   }
 
 
@@ -7352,6 +7378,7 @@ if (
     return (
       <>
                 <Plants
+          firstPlantMoment={renderFirstSprigPlant('plants')}
           plants={
             gardenData.plantStories
           }
@@ -9034,6 +9061,8 @@ if (
   return (
     <>
       <Gate
+        firstPlantMoment={renderFirstSprigPlant('gate')}
+        onOpenCompostBatch={openCompostBatch}
         onInsightHistoryChange={sprigInsightHistory => handleGardenKnowledgeDataChange({ ...gardenData, sprigInsightHistory })}
         gardenData={
           gardenData

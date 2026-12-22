@@ -75,3 +75,44 @@ assert.doesNotMatch(render('celebrate'), /viewBox="513 95 505 840"/)
 assert.match(render('peek'), /viewBox="1025 125 511 810"/)
 assert.doesNotMatch(render('celebrate'), /Compare harvests/)
 console.log('Sprig comparison evidence, ambiguity and units, new/lapsed/recent feature eligibility, asset fallbacks and distinctive poses passed.')
+
+const { getSprigContextMoment, readSprigContextMemory, resolveSprigContextMoment } = load('src/utils/sprigMoments.ts')
+const date = '2026-12-21'
+const plan = { id: 'plan1', title: 'Sow dwarf beans', status: 'planned', date }
+const trial = { id: 'trial1', title: 'Two soil mixes', status: 'active', expectedFinishDate: '2026-12-18' }
+const compost = { setups: [{ id: 'setup1', name: 'Tumbler' }], batches: [{ id: 'batch1', setupId: 'setup1', finished: '2026-12-18' }], applications: [] }
+const records = { plans: [plan], gardenTrials: [trial], compost }
+const at = (data = {}, memory = { seen: [] }, nowTime = now, localDate = date) =>
+  getSprigContextMoment({ plans: [], gardenTrials: [], ...data }, memory, localDate, nowTime)
+assert.equal(at(), undefined)
+assert.match(at(records).line, /Sow dwarf beans/)
+assert.equal(at(records).kind, 'plan')
+assert.equal(at(records).targetId, 'plan1')
+assert.equal(at(records).date, date)
+assert.equal(at({ plans: [{ ...plan, date: '2026-12-24' }] }).kind, 'plan')
+assert.equal(at({ plans: [{ ...plan, date: '2026-12-25' }] }), undefined)
+assert.equal(at({ plans: [{ ...plan, date: '2026-12-20' }] }), undefined)
+assert.equal(at({ plans: [{ ...plan, date: '2026-02-30' }] }, undefined, now, '2026-03-01'), undefined)
+assert.equal(at({ plans: [{ ...plan, status: 'recorded' }, { ...plan, status: 'not-done' }] }), undefined)
+assert.equal(at({ ...records, plans: [] }).targetId, 'trial1')
+assert.equal(at({ gardenTrials: [{ ...trial, observations: [{ date: date }] }] }), undefined)
+assert.equal(at({ gardenTrials: [{ ...trial, expectedFinishDate: '2026-12-22' }] }), undefined)
+assert.equal(at({ gardenTrials: [{ ...trial, expectedFinishDate: undefined }] }), undefined)
+assert.equal(at({ gardenTrials: [{ ...trial, status: 'completed' }, { ...trial, status: 'set-aside' }] }), undefined)
+assert.equal(at({ compost }).kind, 'compost')
+assert.equal(at({ compost: { ...compost, applications: [{ batchId: 'old', date: '2026-12-20' }] } }), undefined)
+assert.equal(at({ compost: { ...compost, applications: [{ batchId: 'batch1', date: '2026-01-01' }] } }), undefined)
+assert.equal(at({ compost: { ...compost, applications: [{ batchId: 'old', date: '2026-01-01' }] } }).kind, 'compost')
+assert.equal(at({ compost: { ...compost, batches: [{ ...compost.batches[0], emptied: date }] } }), undefined)
+assert.equal(at({ compost: { ...compost, batches: [{ ...compost.batches[0], finished: '2026-10-25' }] } }), undefined)
+assert.equal(at(records, { seen: [at(records).id] }).kind, 'trial')
+const memory = resolveSprigContextMoment({ seen: [] }, at(records).id, now)
+assert.equal(at(records, memory, now + 6 * 86400000), undefined)
+assert.equal(at(records, memory, now + 7 * 86400000).kind, 'trial')
+global.localStorage = { value: '', setItem(_, value) { this.value = value }, getItem() { return this.value } }
+resolveSprigContextMoment({ seen: [] }, 'plan:demo', now)
+assert.deepEqual(readSprigContextMemory(), { lastResolved: now, seen: ['plan:demo'] })
+localStorage.value = 'null'
+assert.deepEqual(readSprigContextMemory().seen, [])
+delete global.localStorage
+console.log('A single local Sprig plan/trial/compost moment honors saved evidence, timeframe, recency, dismissals, and cross-type cooldown.')

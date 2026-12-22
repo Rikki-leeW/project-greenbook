@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import SprigMoment from '../components/sprig/SprigMoment'
-import { getSprigDiscovery, type SprigDiscovery } from '../utils/sprigMoments'
+import { getSprigContextMoment, getSprigDiscovery, readSprigContextMemory, resolveSprigContextMoment, type SprigDiscovery } from '../utils/sprigMoments'
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
 import { gardenMapHash } from '../components/navigation/appNavigation'
 import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
@@ -74,6 +74,8 @@ interface GateProps {
   onRecordHarvest: () => void
   onOpenHarvest: (id: string) => void
   onQuickObservation: () => void
+  onOpenCompostBatch: (id: string) => void
+  firstPlantMoment?: ReactNode
 
   onNavigate:
     (
@@ -482,60 +484,12 @@ function chooseTodayInsights(
     >,
 ):
   SprigInsight[] {
-  const initial =
-    getSprigTodayInsights(
-      allInsights,
-      6,
-    )
-
-
-  const moreInteresting =
-    initial.filter(
-      insight =>
-        insight.family !==
-        'garden-maths',
-    )
-
-
-  const gardenMaths =
-    initial.find(
-      insight =>
-        insight.family ===
-        'garden-maths',
-    )
-
-
-  const result =
-    moreInteresting.slice(
-      0,
-      3,
-    )
-
-
-  /*
-   * If Sprig has very little else to say,
-   * one useful bit of garden maths is welcome.
-   *
-   * We deliberately do not fill Today with
-   * three cards saying three plants are
-   * different ages.
-   */
-
-  if (
-    result.length <
-      2 &&
-    gardenMaths
-  ) {
-    result.push(
-      gardenMaths,
-    )
-  }
-
-
-  return result.slice(
-    0,
-    3,
-  )
+  // A raw age calculation is useful on the Plant Story, not as an unsolicited
+  // Today suggestion (especially immediately after the user created it).
+  return getSprigTodayInsights({
+    ...allInsights,
+    insights: allInsights.insights.filter(insight => insight.family !== 'garden-maths'),
+  })
 }
 
 
@@ -562,6 +516,8 @@ export default function Gate({
   onRecordHarvest,
   onOpenHarvest,
   onQuickObservation,
+  onOpenCompostBatch,
+  firstPlantMoment,
 
   onNavigate,
 }: GateProps) {
@@ -579,8 +535,12 @@ export default function Gate({
   const insightHistory = getSprigInsightHistory(gardenData.sprigInsightHistory, onInsightHistoryChange)
   const [comparison, setComparison] = useState<SprigDiscovery | null>(null)
   const [momentClosed, setMomentClosed] = useState(false)
+  const [contextMemory, setContextMemory] = useState(readSprigContextMemory)
   const discovery = !momentClosed && !comparison ? getSprigDiscovery(gardenData, new Set()) : undefined
-  const eligibleDiscovery = discovery && !insightHistory.entries[discovery.insight.id] ? discovery : undefined
+  const eligibleDiscovery = !firstPlantMoment && discovery && !insightHistory.entries[discovery.insight.id] ? discovery : undefined
+  const context = !firstPlantMoment && !eligibleDiscovery && !comparison && !momentClosed
+    ? getSprigContextMoment(gardenData, contextMemory, getLocalDateKey(new Date()))
+    : undefined
 
   const todayInsights = chooseTodayInsights({
     ...intelligence,
@@ -753,6 +713,15 @@ export default function Gate({
           <span>Search Garden of Mine…</span>
         </button>
 
+        {firstPlantMoment}
+        {context && <SprigMoment mood={context.kind === 'trial' ? 'curious' : 'peek'} line={context.line}
+          onDismiss={() => setContextMemory(resolveSprigContextMoment(contextMemory, context.id))}
+          action={{ label: context.actionLabel, onClick: () => {
+            setContextMemory(resolveSprigContextMoment(contextMemory, context.id))
+            if (context.kind === 'plan') onOpenPlan(context.targetId, context.date)
+            else if (context.kind === 'trial') onOpenTrial(context.targetId)
+            else onOpenCompostBatch(context.targetId)
+          } }} />}
         {eligibleDiscovery && <SprigMoment mood="curious" line={eligibleDiscovery.line}
           onDismiss={() => {
             setMomentClosed(true)

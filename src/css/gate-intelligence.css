@@ -646,3 +646,9 @@
       padding: 0.55rem 0.65rem;
     }
   }
+/* Keep the fixed top-right Satchel out of Sprig's face on small screens. */
+@media (max-width: 620px) {
+  .gate-page .sprig-today-avatar {
+    top: -69px;
+  }
+}
