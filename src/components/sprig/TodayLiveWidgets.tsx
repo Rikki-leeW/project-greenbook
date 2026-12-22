@@ -3,6 +3,7 @@ import type { GardenData } from '../../types'
 import type { AppPage } from '../../types/navigation'
 import { CLIMATE_KEY, DEFAULT_TODAY_WIDGETS, TODAY_WIDGETS, TODAY_WIDGETS_KEY, getTodayWidget, moveTodayWidget, readDashboardClimate, readTodayWidgets,
   saveTodayWidgets, type TodayWidgetId } from '../../utils/todayWidgets'
+import { peekSharedLocalForecast, subscribeSharedLocalForecast } from '../../utils/localWeatherForecast'
 import '../../css/today-live-widgets.css'
 
 const byId = new Map(TODAY_WIDGETS.map(item => [item.id, item]))
@@ -28,6 +29,24 @@ function BotanicalIcon({ id }: { id: TodayWidgetId }) {
         <path d="M17 46h50l-9 20H26ZM28 46l2-7c2-5 7-7 12-6 6-1 11 3 13 7l2 6M31 53l4 8m7-8v8m11-8-4 8M43 33c1-8 6-12 13-12-1 7-4 11-12 12M42 33c-1-5-4-7-9-9" />
         <path d="M22 32c-6 1-11-3-12-10 6 1 11 5 12 10M62 34c7 0 12-5 12-10-7-1-11 3-12 10" opacity=".58" />
       </>}
+      {id === 'weather' && <>
+        <path d="M31 40a13 13 0 1 1 18-15m-24 0-5-5m16-3v-6m-17 24h-6m35-16 4-4" />
+        <path d="M29 55h32a8 8 0 0 0 0-16 12 12 0 0 0-23-4 10 10 0 0 0-9 20ZM35 63l-2 5m13-5-2 5m13-5-2 5" />
+      </>}
+      {id === 'growing' && <>
+        <path d="M27 49h30l-5 17H32ZM42 49V31m0 7c-9 1-15-4-15-12 8 0 14 3 15 12Zm0-4c0-10 5-16 15-17 0 8-5 14-15 17ZM22 48h40" />
+        <path d="m63 34 4-3m-47 2-4-3M57 60l6-2" opacity=".6" />
+      </>}
+      {id === 'compost' && <>
+        <path d="M24 34h36l-4 30H28Zm-3 0h42l-3-8H24Zm14-8v-6h14v6M42 60V48m0 9c-7 0-11-3-12-8 6-1 10 1 12 8Zm0-4c0-8 4-12 11-13 0 6-4 11-11 13Z" />
+      </>}
+      {id === 'investigations' && <>
+        <circle cx="36" cy="35" r="14" /><path d="m46 45 17 17-4 4-17-17m-7-4c-7-6-4-13 4-17 3 8 0 13-4 17Zm5 11c-7 1-12 6-13 13" />
+        <path d="m58 28 5-4m-8 12 7 1" opacity=".6" />
+      </>}
+      {id === 'next-sowing' && <>
+        <path d="M16 60c9-7 18-7 26 0 9-7 17-7 26 0m-40-8 4-8m20 8 4-8M42 51V23m-4 4 4-4 4 4m-15 5c-9 1-13 7-11 13 8 0 13-5 11-13Zm29 0c-9 1-13 7-11 13 8 0 13-5 11-13Z" />
+      </>}
       {id === 'trials' && <>
         <path d="M36 20h12m-9 1v17L26 58c-2 3 0 7 4 7h25c4 0 6-4 4-7L45 38V21M32 50h21M42 64V52c0-5 4-8 9-9M42 56c-4-4-9-4-12-3" />
         <path d="m63 44 5-4m-45 2-4-4m38-8 3-6M23 31l-4-5" opacity=".65" />
@@ -36,7 +55,7 @@ function BotanicalIcon({ id }: { id: TodayWidgetId }) {
   </svg>
 }
 
-function useDashboardClock() {
+function useDashboardClock(showWeather: boolean) {
   const [clock, setClock] = useState(() => ({ date: new Date(), climate: readDashboardClimate() }))
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -45,20 +64,23 @@ function useDashboardClock() {
       setClock({ date, climate: readDashboardClimate() })
       clearTimeout(timer)
       const nextDay = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime()
-      timer = setTimeout(update, Math.max(250, nextDay - date.getTime() + 100))
+      const untilNextDay = Math.max(250, nextDay - date.getTime() + 100)
+      timer = setTimeout(update, showWeather ? Math.min(30_000, untilNextDay) : untilNextDay)
     }
     function storage(event: StorageEvent) { if (event.key === CLIMATE_KEY || event.key === null) update() }
     update()
     window.addEventListener('focus', update)
     window.addEventListener('storage', storage)
     document.addEventListener('visibilitychange', update)
+    const unsubscribe = showWeather ? subscribeSharedLocalForecast(update) : undefined
     return () => {
+      unsubscribe?.()
       clearTimeout(timer)
       window.removeEventListener('focus', update)
       window.removeEventListener('storage', storage)
       document.removeEventListener('visibilitychange', update)
     }
-  }, [])
+  }, [showWeather])
   return clock
 }
 
@@ -70,7 +92,9 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
   const editButton = useRef<HTMLButtonElement>(null)
   const orderTitle = useRef<HTMLHeadingElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
-  const { date, climate } = useDashboardClock()
+  const showWeather = selected.includes('weather')
+  const { date, climate } = useDashboardClock(showWeather)
+  const forecast = showWeather ? peekSharedLocalForecast(garden.weatherLocation) : undefined
   useEffect(() => {
     function refresh(event: StorageEvent) {
       if (event.key === TODAY_WIDGETS_KEY || event.key === null) setSelected(readTodayWidgets())
@@ -105,11 +129,11 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
     {selected.length ? <ul className="today-widget-grid">
       {selected.map(id => {
         const item = byId.get(id)!
-        const view = getTodayWidget(id, garden, date, climate)
+        const view = getTodayWidget(id, garden, date, climate, forecast)
         return <li className={'today-widget today-widget-' + id} key={id} data-widget={id}>
           <BotanicalIcon id={id} />
           <h3>{item.title}</h3>
-          <p className="today-widget-reading"><strong aria-hidden={view.value === '—' || undefined}>{view.value}</strong> <span>{view.unit}</span></p>
+          <p className={'today-widget-reading' + (view.compact ? ' today-widget-reading-compact' : '')}><strong aria-hidden={view.value === '—' || undefined}>{view.value}</strong>{view.unit && <span>{view.unit}</span>}</p>
           <p className="today-widget-detail">{view.detail}</p>
           <button type="button" className="today-widget-link" onClick={() => {
             if (view.anchor) window.location.hash = view.anchor
@@ -117,7 +141,7 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
           }}>{view.action ?? item.action}<Direction to="right" /></button>
         </li>
       })}
-    </ul> : <p className="today-widgets-empty">Optional live snapshots of what to sow, what’s coming up, your harvests and trials.</p>}
+    </ul> : <p className="today-widgets-empty">Optional live snapshots of your weather, sowing plans, harvests and more.</p>}
     <p className="today-widget-status" role="status">{announcement}</p>
 
     <dialog ref={dialog} className="today-widgets-dialog" aria-labelledby="today-widgets-editor-title"

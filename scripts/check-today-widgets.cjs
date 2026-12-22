@@ -24,7 +24,7 @@ const { getTodayWidget, cleanTodayWidgets, moveTodayWidget, readTodayWidgets, sa
 const { getCurrentSowingGroups } = load('src/data/sowingGuideCatalog.ts')
 const now = new Date(2026,11,29,23,30)
 const garden = { plans: [], harvests: [], gardenTrials: [] }
-const widget = (id, extra = {}, climate = 'Subtropical', date = now) => getTodayWidget(id, { ...garden, ...extra }, date, climate)
+const widget = (id, extra = {}, climate = 'Subtropical', date = now, forecast) => getTodayWidget(id, { ...garden, ...extra }, date, climate, forecast)
 assert.equal(widget('sowing').value, String(getCurrentSowingGroups('Subtropical','Dec').length))
 assert(Number(widget('sowing').value) > 15)
 assert.notEqual(widget('sowing', {}, 'Cool').value, widget('sowing', {}, 'Subtropical').value)
@@ -69,4 +69,60 @@ assert(saveTodayWidgets([]))
 assert.deepEqual(readTodayWidgets(),[])
 assert.equal(preferences.size,1)
 delete global.localStorage
-console.log('Dashboard widget checks passed: exact sowing catalogue/regions, local seven-day window, measured-only weight, explicit active trials, order, four fresh defaults, explicit empty and device storage.')
+assert.deepEqual(cleanTodayWidgets(['weather','growing','compost','investigations','next-sowing','bogus','weather']), ['weather','growing','compost','investigations','next-sowing'])
+assert.equal(widget('growing',{plantStories:['growing','harvesting','planned','failed','finished',undefined].map(status=>({status}))}).value,'2')
+assert.equal(widget('investigations',{gardenInvestigations:['open','open','concluded',undefined].map(status=>({status}))}).value,'2')
+const batch = extra=>({setupId:'demo',started:'2026-12-20',...extra})
+assert.equal(widget('compost',{compost:{setups:[{id:'demo'},{id:'no-batch'}],batches:[
+  batch({}),batch({sealed:'2026-12-21'}),batch({finished:'2026-12-28'}),batch({emptied:'2026-12-27'}),
+  batch({setupId:'missing'}),batch({started:'2026-12-30'}),batch({started:''}),
+]}}).value,'2')
+const sow=(date,extra)=>({kind:'sow',status:'planned',date,title:'Test sowing',...extra})
+assert.equal(widget('next-sowing',{plans:[
+  sow('2026-12-28'),sow('2026-12-29',{kind:'plant'}),sow('2026-12-29',{status:'recorded'}),
+  sow('2027-01-02',{plannedPlant:{plantName:'Tomato',variety:'Roma',quantity:3}}),sow('2027-01-03'),
+]}).detail,'Tomato · Roma · Planned quantity: 3')
+assert.match(widget('next-sowing',{plans:[sow('2027-01-02')]}).value,/2027/)
+assert.equal(widget('next-sowing',{plans:[sow('2026-12-29')]}).value,'Today')
+assert.equal(widget('next-sowing').unit,'Nothing scheduled')
+const loc={label:'Example Town, Queensland',latitude:-27,longitude:153,countryCode:'AU'}
+const observation=(date,original,extra={})=>({date,original,corrections:[],sourceName:'Demo gauge',...extra})
+assert.equal(widget('weather').action,'Choose weather location')
+assert.equal(widget('weather',{weatherLocation:loc}).action,'Open Weather to update')
+const measurement=widget('weather',{weatherLocation:loc,growingPlaces:[{id:'bed',name:'Demo bed'}],weatherReadings:[
+  observation('2026-12-30',{rainfallMm:99}),observation('2026-12-29',{rainfallMm:99},{corrections:[{metric:'rainfallMm',value:null}]}),
+  observation('2026-12-29',{rainfallMm:99},{historicalEstimate:{locationKey:'0,0',locationLabel:'Unrelated forecast'}}),
+  observation('2026-12-28',{rainfallMm:0,maxTemperatureC:34},{growingPlaceId:'bed'}),
+]})
+assert.deepEqual(measurement,{value:'0',unit:'mm rain',compact:true,detail:'Last saved observation · 28/12/2026 · Demo gauge · Demo bed · 34 °C max'})
+assert.match(widget('weather',{weatherReadings:[observation('2026-12-27',{maxTemperatureC:32},{historicalEstimate:{locationLabel:'Somewhere'}})]}).detail,/Saved historical estimate/)
+const forecast={current:{time:'2026-12-29T14:30'},hours:[],days:[{date:'2026-12-29',min:19,max:32,rainChance:0}],completedDays:[]}
+assert.deepEqual(widget('weather',{weatherLocation:loc},'Subtropical',now,forecast),{
+  value:'19–32',unit:'°C',compact:true,detail:'Forecast for Example Town, Queensland · Open-Meteo · 29/12/2026 2:30 pm local · 0% rain chance',
+})
+const {peekSharedLocalForecast, loadSharedLocalForecast, subscribeSharedLocalForecast}=load('src/utils/localWeatherForecast.ts')
+const prevFetch=global.fetch, prevNow=Date.now
+async function testPassiveWeather() {
+  let fetched=0, updates=0
+  let time=1000
+  Date.now=()=>time
+  global.fetch=async()=>{fetched++;return {ok:true,json:async()=>({current:{time:'2026-12-29T14:30'},daily:{time:['2026-12-29'],temperature_2m_max:[32]}})}}
+  const stop=subscribeSharedLocalForecast(()=>updates++)
+  try {
+    assert.equal(peekSharedLocalForecast(loc),undefined)
+    assert.equal(fetched,0)
+    const loaded=await loadSharedLocalForecast(loc)
+    assert.deepEqual(peekSharedLocalForecast(loc),loaded)
+    assert.equal(peekSharedLocalForecast({...loc,longitude:155}),undefined)
+    assert.equal(fetched,1)
+    assert.equal(updates,1)
+    time+=600_000
+    assert.equal(peekSharedLocalForecast(loc),undefined)
+    assert.equal(fetched,1,'expiry alone never fetches')
+    global.fetch=async()=>{fetched++;return {ok:false}}
+    await assert.rejects(loadSharedLocalForecast(loc))
+    assert.equal(peekSharedLocalForecast(loc),undefined)
+    assert.equal(updates,1)
+  } finally {stop();global.fetch=prevFetch;Date.now=prevNow}
+}
+testPassiveWeather().then(()=>console.log('Dashboard widgets: four original defaults, all nine options, crop groups, active records, sow dates, weather provenance and passive cache expiry passed.')).catch(error=>{console.error(error);process.exitCode=1})

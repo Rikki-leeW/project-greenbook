@@ -172,14 +172,28 @@ export async function loadHistoricalWeather(location: GardenWeatherLocation, sta
 
 let recent: { key: string; expires: number; forecast: LocalWeatherForecast } | undefined
 const pending = new Map<string, Promise<LocalWeatherForecast>>()
+const forecastListeners = new Set<() => void>()
+
+// Passive only: Dashboard can show the forecast Weather already retrieved.
+export function peekSharedLocalForecast(location?: GardenWeatherLocation): LocalWeatherForecast | undefined {
+  return isWeatherLocation(location) && recent?.key === forecastLocationKey(location) && recent.expires > Date.now()
+    ? recent.forecast : undefined
+}
+
+export function subscribeSharedLocalForecast(listener: () => void) {
+  forecastListeners.add(listener)
+  return () => { forecastListeners.delete(listener) }
+}
 
 export function loadSharedLocalForecast(location: GardenWeatherLocation): Promise<LocalWeatherForecast> {
   const key = forecastLocationKey(location)
-  if (recent?.key === key && recent.expires > Date.now()) return Promise.resolve(recent.forecast)
+  const cached = peekSharedLocalForecast(location)
+  if (cached) return Promise.resolve(cached)
   const existing = pending.get(key)
   if (existing) return existing
   const request = loadLocalForecast(location).then(forecast => {
     recent = { key, expires: Date.now() + 10 * 60_000, forecast }
+    forecastListeners.forEach(listener => listener())
     return forecast
   }).finally(() => pending.delete(key))
   pending.set(key, request)
