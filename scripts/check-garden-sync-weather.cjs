@@ -15,21 +15,25 @@ function load(path, modules = {}, globals = {}) {
 
 const date = load('src/utils/recordDate.ts')
 const compost = load('src/utils/compostFill.ts', { './recordDate':date })
-const storage = load('src/services/storage.ts', { '../utils/compostFill':compost })
+const nickname = load('src/utils/gardenNickname.ts')
+const storage = load('src/services/storage.ts', { '../utils/compostFill':compost,'../utils/gardenNickname':nickname })
 const part = load('src/services/gardenSyncParts.ts', { './storage':storage })
 const api = load('src/services/gardenSync.ts', { './storage':storage, './gardenSyncParts':part })
 const receipts = load('src/services/gardenSyncReceipt.ts')
 const weather = load('src/utils/weatherReadings.ts', { './recordDate':date })
 const resolver = load('src/services/gardenSyncWeather.ts', { './gardenSync':api, './gardenSyncParts':part })
+const nickResolver = load('src/services/gardenSyncNickname.ts',{
+  './gardenSync':api,'./gardenSyncWeather':resolver,
+})
 const clone = value => JSON.parse(JSON.stringify(value))
 const day = {date:'2026-12-21', locationKey:'synthetic', locationLabel:'Fixture', capturedAt:'2026-12-22T07:00:00.000Z', rainfallMm:7}
 const previousSync = '2026-12-18T07:00:00.000Z'
 const norm = storage.normalizeGardenData
 const withWeather = (garden, ...days) => ({...garden,weatherReadings:weather.addHistoricalWeather(garden.weatherReadings,days)})
 
-async function scenario({local, linked, baseline, race, stamp = previousSync, actualTransport, code = 'fixture only', initialRevision = '"16"'}) {
+async function scenario({local, linked, baseline, race, stamp = previousSync, actualTransport, code = 'fixture only', initialRevision = '"16"', legacyNickname, nicknameBaseline, offline = false}) {
   let current = { gardenData:clone(local), updatedAt:'local-v16' }
-  let link = { id:'link', code, revision:initialRevision, fingerprint:baseline, syncedAt:stamp,
+  let link = { id:'link', code, revision:initialRevision, fingerprint:baseline, syncedAt:stamp, gardenerNicknameBaseline:nicknameBaseline,
     lastSent:receipts.makeGardenSyncReceipt(local, initialRevision, previousSync) }
   let cloud = { garden:clone(linked), revision:'"26"' }
   const sent = [], committed = [], checks = []
@@ -38,6 +42,7 @@ async function scenario({local, linked, baseline, race, stamp = previousSync, ac
     fetchLinkedGarden: async (_code, known, options) => {
       options?.onIncremental?.(true)
       checks.push(known)
+      if (race === 'network-fail') throw new Error('Network fixture disconnected')
       if (race === 'newer-link' && known === '"26"') return { ...cloud, revision:'"27"' }
       if (race === 'local-save' && known === '"26"') current.updatedAt = 'newer-local-edit'
       return known === cloud.revision ? null : clone(cloud)
@@ -49,6 +54,7 @@ async function scenario({local, linked, baseline, race, stamp = previousSync, ac
       return cloud.revision
     },
     commitGardenSync: async (updatedAt, oldLink, next, incoming) => {
+      if (race === 'reject-store') return false
       if (link.revision !== oldLink.revision || updatedAt !== current.updatedAt) return false
       committed.push({next:clone(next),incoming:incoming && clone(incoming)})
       link = clone(next)
@@ -70,12 +76,13 @@ async function scenario({local, linked, baseline, race, stamp = previousSync, ac
     const db = {gardenLinks:{get:async () => clone(link)},gardenSnapshots:{get:async () => clone(current)}}
     return load('src/hooks/useGardenSync.ts',{
       react, '../services/backup':{}, '../services/gardenSync':fixture, '../services/gardenSyncWeather':resolver,
+      '../services/gardenSyncNickname':nickResolver, '../utils/gardenNickname':nickname,
       '../services/gardenSyncReceipt':receipts, '../services/sprigDatabase':{sprigDatabase:db}, '../services/storage':{waitForPendingGardenSaves:async () => {}},
-    }, {document:{hidden:false,querySelector:() => null}, navigator:{onLine:true}}).default(
-      clone(current.gardenData), true, garden => { applied = clone(garden) })
+    }, {document:{hidden:false,querySelector:() => null}, navigator:{onLine:!offline}}).default(
+      clone(current.gardenData), true, garden => { applied = clone(garden) }, legacyNickname)
   }
   return {run:async () => { const hook=mount(); await hook.syncNow(); return appState[1] },
-    info:() => ({link:clone(link),sent,committed,checks,applied}) }
+    info:() => ({link:clone(link),sent,committed,checks,applied,agreement:appState[8],agreementCurrent:appState[9]}) }
 }
 
 async function verifyRealWorkerClients(clean) {
@@ -147,6 +154,49 @@ async function verifyRealWorkerClients(clean) {
   assert.equal(mobile.info().link.lastReceived.revision,'"27"')
   assert.equal(mobile.info().applied.weatherReadings[0].id,pcLocal.weatherReadings[0].id)
   assert.deepEqual(mobile.info().applied.gardenNotes,newest.gardenNotes)
+  // Both clients stay on the real worker, with no test shortcut to the transport.
+  const v27 = mobile.info().applied
+  const migration = await scenario({local:v27,linked:v27,baseline:await pc.gardenSyncFingerprint(v27),code,
+    initialRevision:'"27"',actualTransport:pc,legacyNickname:'Rikki'})
+  assert.match(await migration.run(),/Nickname saved here/)
+  assert.equal(migration.info().link.lastSent.revision,'"27"')
+  assert.deepEqual(migration.info().applied.gardenerNickname,{value:'Rikki',kind:'legacy'})
+  assert.equal(await phone.fetchLinkedGarden(code,'"27"'),null,'migration stage did not yet upload')
+  assert.match(await migration.run(),/Garden sent from this device/)
+  assert.equal(migration.info().link.lastSent.revision,'"28"')
+  const blank = await scenario({local:v27,linked:v27,baseline:await phone.gardenSyncFingerprint(v27),code,
+    initialRevision:'"27"',actualTransport:phone})
+  assert.match(await blank.run(), /Linked garden received and saved here/)
+  const v28 = blank.info().applied
+  assert.deepEqual(v28.gardenerNickname,{value:'Rikki',kind:'legacy'})
+  assert.deepEqual(v28.gardenNotes,v27.gardenNotes)
+  const old = v28.gardenerNickname
+  const hash28 = await pc.gardenSyncFingerprint(v28)
+  const explicit = await scenario({local:{...v28,gardenerNickname:{value:'Babe',kind:'explicit'}},linked:v28,baseline:hash28,
+    nicknameBaseline:old,code,initialRevision:'"28"',actualTransport:pc})
+  assert.match(await explicit.run(),/Garden sent from this device/)
+  const conflictingEdit = await scenario({local:{...v28,gardenerNickname:{value:'Fern',kind:'explicit'}},linked:v28,baseline:hash28,
+    nicknameBaseline:old,code,initialRevision:'"28"',actualTransport:phone})
+  assert.match(await conflictingEdit.run(),/Both devices changed/)
+  assert.equal(conflictingEdit.info().committed.length,0)
+  const update = await phone.fetchLinkedGarden(code,'"28"')
+  assert.equal(update.revision,'"29"')
+  assert.equal(update.garden.gardenerNickname.value,'Babe')
+  const clear = await scenario({local:{...update.garden,gardenerNickname:{value:'',kind:'explicit'}},linked:update.garden,
+    baseline:await phone.gardenSyncFingerprint(update.garden),nicknameBaseline:update.garden.gardenerNickname, code,initialRevision:'"29"',actualTransport:phone})
+  assert.match(await clear.run(),/Garden sent from this device/)
+  const receiveClear = await scenario({local:update.garden,linked:update.garden,baseline:await pc.gardenSyncFingerprint(update.garden),
+    nicknameBaseline:update.garden.gardenerNickname,legacyNickname:'Rikki',code,initialRevision:'"29"',actualTransport:pc})
+  assert.match(await receiveClear.run(),/Linked garden received and saved here/)
+  assert.deepEqual(receiveClear.info().applied.gardenerNickname,{value:'',kind:'explicit'})
+  assert.match(await receiveClear.run(),/Garden is up to date/)
+  assert.equal((await pc.fetchLinkedGarden(code,'"30"')),null,'old local nickname cannot resurrect an explicit clear')
+  const agreement = receiveClear.info().agreement
+  assert.equal(agreement.revision,'"30"')
+  assert.equal(receiveClear.info().agreementCurrent,true)
+  assert.equal(receiveClear.info().link.lastReceived.revision,'"30"')
+  assert.equal(receiveClear.info().link.lastSent.revision,'"29"')
+  console.log('Linked nickname: actual worker legacy import, blank device, explicit edit, distinct conflict and intentional clear verified.')
   db.close()
   console.log('Two independent browser adapters using the real SQLite worker: v16/v26, interrupted upload and reopen, version 27 receipt and preservation passed.')
 }
@@ -208,6 +258,35 @@ async function verifyRealWorkerClients(clean) {
   const localRace = await scenario({local:pc,linked:phone,baseline,race:'local-save'})
   assert.match(await localRace.run(),/Couldn’t record this sync check/)
   assert.equal(localRace.info().committed.length,0); assert.equal(localRace.info().sent.length,0)
+  const initialAgreement = await scenario({local:clean,linked:clean,baseline,initialRevision:'"26"'})
+  assert.match(await initialAgreement.run(),/Garden is up to date/)
+  assert.equal(initialAgreement.info().agreement.revision,'"26"')
+  assert.equal(initialAgreement.info().agreementCurrent,true)
+  assert.equal(initialAgreement.info().committed.length,0)
+  const failedMigration = await scenario({local:clean,linked:clean,baseline,initialRevision:'"26"',legacyNickname:'Rikki',race:'reject-store'})
+  assert.match(await failedMigration.run(),/garden changed while preparing/)
+  assert.equal(failedMigration.info().agreementCurrent,false)
+  assert.equal(failedMigration.info().sent.length,0)
+  assert.equal(failedMigration.info().applied,undefined)
+  const offline = await scenario({local:clean,linked:phone,baseline,offline:true})
+  assert.match(await offline.run(),/Offline/)
+  assert.equal(offline.info().agreementCurrent,false)
+  assert.equal(offline.info().checks.length,0)
+  const networkFailure = await scenario({local:clean,linked:phone,baseline,race:'network-fail'})
+  assert.match(await networkFailure.run(),/Network fixture disconnected/)
+  assert.equal(networkFailure.info().agreementCurrent,false)
+  const stagedName = {...clean,gardenerNickname:{value:'Rikki',kind:'legacy'}}
+  const nicknameAndRemote = await scenario({local:stagedName,linked:phone,baseline})
+  assert.match(await nicknameAndRemote.run(),/Your nickname was kept/)
+  assert.equal(nicknameAndRemote.info().applied.gardenerNickname.value,'Rikki')
+  assert.equal(nicknameAndRemote.info().applied.harvests.length,2)
+  const precedence = await scenario({local:stagedName,linked:{...phone,gardenerNickname:{value:'',kind:'explicit'}},baseline})
+  assert.match(await precedence.run(),/received and saved/)
+  assert.deepEqual(precedence.info().applied.gardenerNickname,{value:'',kind:'explicit'})
+  const manualAndName = await scenario({local:{...stagedName,gardenNotes:[{id:'actual-edit',title:'Keep this'}]},linked:phone,baseline})
+  assert.match(await manualAndName.run(),/Both devices changed/)
+  assert.equal(manualAndName.info().committed.length,0)
+  assert.equal(manualAndName.info().agreementCurrent,false)
   await verifyRealWorkerClients(clean)
   console.log('Generated weather sync: baseline proof, v16/v26, receipts, repeat/reload upload, overlap conflicts and revision/save races passed.')
 })().catch(error => { console.error(error); process.exitCode = 1 })

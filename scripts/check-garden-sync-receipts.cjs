@@ -62,6 +62,8 @@ function fixture({ local = baseGarden, incoming, rejectCommit = false, interrupt
     '../services/backup': {downloadGardenBackup: garden => backups.push(garden)},
     '../services/gardenSyncReceipt': { makeGardenSyncReceipt },
     '../services/gardenSyncWeather': load('src/services/gardenSyncWeather.ts', () => {}),
+    '../services/gardenSyncNickname': {reconcileGardenNickname:async () => undefined,sameNickname:() => true},
+    '../utils/gardenNickname': load('src/utils/gardenNickname.ts', () => {}),
     '../services/gardenSync': {
       gardenSyncEnabled: true,
       gardenSyncFingerprint: async data => data.tag,

@@ -46,6 +46,8 @@ export interface SprigGardenLink {
   revision: string
   fingerprint: string
   syncedAt: string
+  /** The nickname metadata contained in the exact stored comparison snapshot. */
+  gardenerNicknameBaseline?: GardenData['gardenerNickname']
   lastSent?: import('./gardenSyncReceipt').GardenSyncReceipt
   lastReceived?: import('./gardenSyncReceipt').GardenSyncReceipt
 }

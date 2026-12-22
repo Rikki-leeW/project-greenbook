@@ -5,6 +5,7 @@ import { readSprigTrialLink } from './utils/sprigTrialAi';
 import {
   useEffect,
   useEffectEvent,
+  useCallback,
   useRef,
   useState,
 } from 'react';
@@ -83,6 +84,7 @@ import {
   initializeGardenData,
   loadGardenData,
   saveGardenData,
+  saveGardenNickname,
 } from './services/storage';
 
 import {
@@ -211,9 +213,10 @@ interface SprigJourneyState {
 }
 
 
-function AppContent({ gardenerNickname, saveGardenerNickname }: {
-  gardenerNickname: string;
-  saveGardenerNickname: (value: string) => boolean;
+function AppContent({ legacyNickname, reportNickname, consumeLegacyNickname }: {
+  legacyNickname: string;
+  reportNickname: (value: string) => void;
+  consumeLegacyNickname: () => void;
 }) {
 
   /* =======================================
@@ -251,7 +254,20 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
     >(
       null,
     );
-  const gardenSync = useGardenSync(gardenData, isGardenDatabaseReady && !gardenDatabaseError, setGardenData);
+  const gardenSync = useGardenSync(gardenData, isGardenDatabaseReady && !gardenDatabaseError, setGardenData, legacyNickname);
+  const gardenerNickname = gardenData.gardenerNickname?.value ?? legacyNickname;
+  useEffect(() => { reportNickname(gardenerNickname); }, [gardenerNickname, reportNickname]);
+  useEffect(() => {
+    if (gardenData.gardenerNickname) consumeLegacyNickname();
+  }, [gardenData.gardenerNickname, consumeLegacyNickname]);
+
+  async function saveGardenerNickname(value: string) {
+    if (!isGardenDatabaseReady || gardenDatabaseError) return false;
+    const nickname = normalizeGardenNickname(value);
+    if (!await saveGardenNickname(nickname, gardenData.gardenerNickname)) return false;
+    setGardenData(current => ({ ...current, gardenerNickname: { value: nickname, kind: 'explicit' } }));
+    return true;
+  }
 
   const [automaticWeatherError, setAutomaticWeatherError] = useState(false);
   const automaticWeatherLocation = gardenData.weatherLocation;
@@ -9433,16 +9449,16 @@ if (
 
 
 function App() {
-  const [gardenerNickname, setGardenerNickname] = useState(readGardenNickname);
-  function saveGardenerNickname(value: string) {
-    const nickname = normalizeGardenNickname(value);
-    setGardenerNickname(nickname);
-    return persistGardenNickname(nickname);
-  }
+  const [legacyNickname, setLegacyNickname] = useState(readGardenNickname);
+  const consumeLegacyNickname = useCallback(() => {
+    persistGardenNickname('');
+    setLegacyNickname('');
+  }, []);
+  const [displayedNickname, setDisplayedNickname] = useState(legacyNickname);
 
   return (
-    <GardenNicknameContext.Provider value={gardenerNickname}>
-      <AppContent gardenerNickname={gardenerNickname} saveGardenerNickname={saveGardenerNickname} />
+    <GardenNicknameContext.Provider value={displayedNickname}>
+      <AppContent legacyNickname={legacyNickname} reportNickname={setDisplayedNickname} consumeLegacyNickname={consumeLegacyNickname} />
     </GardenNicknameContext.Provider>
   );
 }

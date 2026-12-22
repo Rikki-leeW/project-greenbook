@@ -3,6 +3,8 @@ import type { GardenData } from '../types'
 import { downloadGardenBackup } from '../services/backup'
 import { makeGardenSyncReceipt } from '../services/gardenSyncReceipt'
 import { reconcileGeneratedWeatherOnly } from '../services/gardenSyncWeather'
+import { reconcileGardenNickname, sameNickname } from '../services/gardenSyncNickname'
+import { normalizeGardenNickname } from '../utils/gardenNickname'
 import {
   commitGardenSync, createGardenLinkCode, describeGardenSyncSnapshot, fetchLinkedGarden, gardenHasLocalData,
   gardenSyncEnabled, gardenSyncFingerprint, matchesGardenSyncBaseline, sendIncrementalGarden, sendLinkedGarden,
@@ -59,7 +61,7 @@ function pendingCode() {
   return fresh
 }
 
-export default function useGardenSync(garden: GardenData, ready: boolean, applyGarden: (garden: GardenData) => void) {
+export default function useGardenSync(garden: GardenData, ready: boolean, applyGarden: (garden: GardenData) => void, legacyNickname = '') {
   const latest = useRef(garden)
   const active = useRef(false)
   const transferActive = useRef(false)
@@ -77,7 +79,14 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
   const [lastChecked, setLastChecked] = useState<string>()
   const [joinConflict, setJoinConflict] = useState<JoinConflict>()
   const [syncConflict, setSyncConflict] = useState<SyncConflict>()
+  const [lastAgreement, setLastAgreement] = useState<{ revision: string; at: string; garden: GardenData }>()
+  const [agreementCurrent, setAgreementCurrent] = useState(false)
   useLayoutEffect(() => { latest.current = garden }, [garden])
+
+  function confirmAgreement(revision: string, checkedGarden: GardenData, at = new Date().toISOString()) {
+    setLastAgreement({ revision, at, garden: checkedGarden })
+    setAgreementCurrent(navigator.onLine && !document.hidden)
+  }
 
   function beginTransfer() {
     if (transferActive.current) return
@@ -124,6 +133,8 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       setLink(undefined)
       setSyncConflict(undefined)
       setLastChecked(undefined)
+      setLastAgreement(undefined)
+      setAgreementCurrent(false)
       setStatus('This device is unlinked. Its garden is still here.')
     } catch {
       setStatus('Could not unlink this device. Your garden is unchanged. Please try again.')
@@ -201,6 +212,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
   }
 
   async function reconcile(interactive: boolean, signal: AbortSignal) {
+    setAgreementCurrent(false)
     const currentLink = await sprigDatabase.gardenLinks.get('link')
     signal.throwIfAborted()
     setLink(currentLink)
@@ -236,13 +248,15 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     let revision = currentLink.revision
     let incoming: GardenData | undefined
     let receivedGarden: GardenData | undefined
-    let preservedGeneratedWeather = false
+    let retainedLocalChanges = false
+    let retainedLocalNickname = false
     let nextFingerprint = fingerprint
     if (remote) {
       const remoteFingerprint = await gardenSyncFingerprint(remote.garden, signal)
       signal.throwIfAborted()
       if (!unchanged && fingerprint !== remoteFingerprint) {
         const reconciled = await reconcileGeneratedWeatherOnly(current, remote.garden, currentLink.fingerprint, currentLink.syncedAt, signal)
+          ?? await reconcileGardenNickname(current, remote.garden, currentLink.fingerprint, currentLink.syncedAt, currentLink.gardenerNicknameBaseline, signal)
         if (!reconciled) {
           resetRetryWait()
           pausedConflict.current = { code:currentLink.code, revision:currentLink.revision }
@@ -260,7 +274,8 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
           return
         }
         incoming = reconciled
-        preservedGeneratedWeather = reconciled !== remote.garden
+        retainedLocalChanges = reconciled !== remote.garden
+        retainedLocalNickname = !sameNickname(reconciled.gardenerNickname, remote.garden.gardenerNickname)
       }
       revision = remote.revision
       nextFingerprint = remoteFingerprint
@@ -306,9 +321,34 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       revision = updated
       sent = true
     } else {
+      // A successful poll is distinct from a transfer. Verify the same durable
+      // local snapshot still exists before claiming the two copies agree.
+      await waitForPendingGardenSaves()
+      signal.throwIfAborted()
+      const checked = await sprigDatabase.gardenSnapshots.get('current')
+      signal.throwIfAborted()
+      if (latest.current !== displayed || checked?.updatedAt !== updatedAt) {
+        setStatus('This garden changed during the check. Sync will check again.')
+        return
+      }
       resetRetryWait()
       pausedConflict.current = null
       setSyncConflict(undefined)
+      const priorName = normalizeGardenNickname(legacyNickname)
+      if (!current.gardenerNickname && priorName) {
+        // Only stage a legacy name after both copies are proven identical. A
+        // received name or explicit clear is never overwritten by this migration.
+        const migrated: GardenData = { ...current, gardenerNickname: { value: priorName, kind: 'legacy' } }
+        if (await commitGardenSync(updatedAt, currentLink, currentLink, migrated, signal)) {
+          if (latest.current === displayed) {
+            latest.current = migrated
+            applyGarden(migrated)
+          }
+          setStatus('Nickname saved here. It will send with the next sync.')
+        } else setStatus('The garden changed while preparing its nickname. Sync will check again.')
+        return
+      }
+      confirmAgreement(revision, displayed)
       setStatus('Garden is up to date.')
       return
     }
@@ -323,6 +363,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     const syncedAt = new Date().toISOString()
     const next: SprigGardenLink = {
       ...currentLink, revision, fingerprint: nextFingerprint, syncedAt,
+      gardenerNicknameBaseline: receivedGarden ? receivedGarden.gardenerNickname : current.gardenerNickname,
       ...(sent ? { lastSent: makeGardenSyncReceipt(current, revision, syncedAt) } : {}),
       ...(receivedGarden ? { lastReceived: makeGardenSyncReceipt(receivedGarden, revision, syncedAt) } : {}),
     }
@@ -337,8 +378,9 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       }
       setLink(next)
       if (unlinkRequested.current) return
+      if (!retainedLocalChanges && latest.current === (incoming ?? displayed)) confirmAgreement(revision, latest.current, syncedAt)
       setSyncConflict(undefined)
-      setStatus(incoming ? (preservedGeneratedWeather ? 'Linked garden received. New local weather estimates were kept.' : 'Linked garden received and saved here.') : sent ? 'Garden sent from this device.' : 'Garden is up to date.')
+      setStatus(incoming ? (retainedLocalNickname ? 'Linked garden received. Your nickname was kept for the next sync.' : retainedLocalChanges ? 'Linked garden received. New local weather estimates were kept.' : 'Linked garden received and saved here.') : sent ? 'Garden sent from this device.' : 'Garden is up to date.')
     } else {
       setStatus('Couldn’t record this sync check. The app will check both gardens again.')
     }
@@ -370,13 +412,17 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     refresh()
     const timer = window.setInterval(refresh, 15_000)
     window.addEventListener('online', refresh)
-    window.addEventListener('offline', refresh)
-    document.addEventListener('visibilitychange', refresh)
+    const refreshVisibility = () => {
+      if (!navigator.onLine || document.hidden) setAgreementCurrent(false)
+      refresh()
+    }
+    window.addEventListener('offline', refreshVisibility)
+    document.addEventListener('visibilitychange', refreshVisibility)
     return () => {
       clearInterval(timer)
       window.removeEventListener('online', refresh)
-      window.removeEventListener('offline', refresh)
-      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('offline', refreshVisibility)
+      document.removeEventListener('visibilitychange', refreshVisibility)
     }
   }, [ready])
 
@@ -440,6 +486,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     const syncedAt = new Date().toISOString()
     const next: SprigGardenLink = {
       id: 'link', code, revision, fingerprint: nextFingerprint, syncedAt,
+      gardenerNicknameBaseline: uploaded || nextFingerprint === fingerprint ? current.gardenerNickname : incoming?.gardenerNickname,
       ...(uploaded ? { lastSent: makeGardenSyncReceipt(current, revision, syncedAt) } : {}),
       ...(incoming ? { lastReceived: makeGardenSyncReceipt(incoming, revision, syncedAt) } : {}),
     }
@@ -453,6 +500,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
     setLink(next)
     try { localStorage.removeItem(setupCodeKey) } catch { /* Nothing to clear on restricted storage. */ }
     rememberSetup('')
+    if (incoming || uploaded || nextFingerprint === fingerprint) confirmAgreement(revision, latest.current, syncedAt)
     setStatus('Garden linked on this device.')
   }, true, true)
 
@@ -497,6 +545,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       const next: SprigGardenLink = {
         id: 'link', code: conflict.code, revision: conflict.revision,
         fingerprint: conflict.incomingFingerprint, syncedAt,
+        gardenerNicknameBaseline: conflict.incoming.gardenerNickname,
         lastReceived: makeGardenSyncReceipt(conflict.incoming, conflict.revision, syncedAt),
       }
       if (latest.current !== displayed || !await commitGardenSync(updatedAt, undefined, next, conflict.incoming)) {
@@ -508,6 +557,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
       setLink(next)
       setJoinConflict(undefined)
       rememberSetup('')
+      confirmAgreement(conflict.revision, latest.current, syncedAt)
       setStatus('Linked garden loaded in this browser.')
     }, true, true)
   }
@@ -579,6 +629,7 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
         const syncedAt = new Date().toISOString()
         const next: SprigGardenLink = { ...currentLink, revision, syncedAt,
           fingerprint: choice === 'local' ? fingerprint : conflict.incomingFingerprint,
+          gardenerNicknameBaseline: choice === 'local' ? current.gardenerNickname : conflict.incoming.gardenerNickname,
           ...(choice === 'local' ? {lastSent:makeGardenSyncReceipt(current, revision, syncedAt)} :
             {lastReceived:makeGardenSyncReceipt(conflict.incoming, revision, syncedAt)}) }
         if ((incoming && latest.current !== displayed) ||
@@ -607,6 +658,9 @@ export default function useGardenSync(garden: GardenData, ready: boolean, applyG
 
   return {
     enabled: gardenSyncEnabled,
+    lastAgreement: lastAgreement ? { revision:lastAgreement.revision, at:lastAgreement.at,
+      current: agreementCurrent && lastAgreement.revision === link?.revision && lastAgreement.garden === garden && !syncConflict,
+    } : undefined,
     link, status, busy: busy || transferring || unlinking, unlinking, connect, lastChecked,
     joinConflict: joinConflict ? { backupRequested: joinConflict.backupRequested } : undefined,
     keepBrowserGarden, backupBrowserGarden, replaceBrowserGarden,

@@ -1398,7 +1398,10 @@ export interface HistoricalWeatherDay {
   rainfallMm?: number;
 }
 
+export type SyncedGardenerNickname = { value: string; kind: 'legacy' | 'explicit' };
+
 export interface GardenData {
+  gardenerNickname?: SyncedGardenerNickname;
   gardenMapFeatures?: GardenMapFeature[];
   compost?: import('./types/compost').CompostRecords;
   sprigInsightHistory?: Record<string, {

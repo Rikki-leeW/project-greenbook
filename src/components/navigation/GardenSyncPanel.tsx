@@ -68,11 +68,15 @@ export default function GardenSyncPanel({
     {link ? <>
       <p>Linked on this device.</p>
       {sync.conflict && <ConflictCard key={sync.conflict.key} sync={sync} conflict={sync.conflict} />}
+      {sync.lastAgreement ? <p><strong>{sync.lastAgreement.current ? 'Linked version verified:' : 'Last verified match:'}</strong>{' '}
+        Version {sync.lastAgreement.revision.replaceAll('"', '')} at {timeLabel(sync.lastAgreement.at)}.
+        {!sync.lastAgreement.current && ' This does not confirm the gardens match now.'}</p>
+        : <p>No matching version has been verified in this session yet.</p>}
       <p><strong>Last checked this session:</strong> {sync.lastChecked ? timeLabel(sync.lastChecked) : 'No completed check yet.'}</p>
       {link.lastSent && <Receipt label="Last sent from this device" receipt={link.lastSent} />}
       {link.lastReceived && <Receipt label="Last received and saved here" receipt={link.lastReceived} />}
       {!link.lastSent && !link.lastReceived && <p>Previous sync activity: {timeLabel(link.syncedAt)}. A receipt will appear after the next transfer.</p>}
-      {(link.lastSent || link.lastReceived) && <p>Compare the version on both devices. Photo attachments include photos linked more than once. Receipts show the whole transferred garden, not only what changed.</p>}
+      {(link.lastSent || link.lastReceived) && <p>Send and receive times only change when records actually move. Photo attachments include photos linked more than once. Receipts show the whole transferred garden, not only what changed.</p>}
       <div className="garden-imports-actions">
         <button type="button" className="secondary-button" disabled={sync.busy}
           onClick={() => void sync.syncNow()}>Sync now</button>
