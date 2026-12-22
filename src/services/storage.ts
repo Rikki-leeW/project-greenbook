@@ -952,6 +952,7 @@ export async function initializeGardenData():
 async function performGardenSave(
   gardenData:
     GardenData,
+  alertOnFailure: boolean,
 ): Promise<boolean> {
   try {
     await writeGardenToDatabase(
@@ -979,6 +980,7 @@ async function performGardenSave(
 
 
     if (
+      alertOnFailure &&
       typeof window !==
         'undefined' &&
       !saveFailureAlertVisible
@@ -1022,6 +1024,7 @@ async function performGardenSave(
 export function saveGardenData(
   data:
     GardenData,
+  { alertOnFailure = true }: { alertOnFailure?: boolean } = {},
 ): Promise<boolean> {
   /*
    * IMPORTANT:
@@ -1080,6 +1083,7 @@ export function saveGardenData(
             const saved =
               await performGardenSave(
                 gardenSnapshot,
+                alertOnFailure,
               )
 
 

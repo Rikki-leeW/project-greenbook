@@ -27,7 +27,7 @@ interface BackupRestoreProps {
 
   onRestoreGarden: (
     gardenData: GardenData,
-  ) => void
+  ) => Promise<boolean>
 
   onNavigate: (
     page: AppPage,
@@ -80,6 +80,8 @@ export default function BackupRestore({
   onNavigate,
 }: BackupRestoreProps) {
 
+  const restorePending = useRef(false)
+  const [isRestoring, setIsRestoring] = useState(false)
   const fileInputRef =
     useRef<HTMLInputElement>(
       null,
@@ -204,7 +206,8 @@ export default function BackupRestore({
      RESTORE SELECTED BACKUP
   ======================================= */
 
-  function handleRestoreGarden() {
+  async function handleRestoreGarden() {
+    if (restorePending.current) return
     if (isGardenLinked) {
       setBackupError('Unlink this device before restoring a backup into it.')
       return
@@ -229,27 +232,24 @@ export default function BackupRestore({
     }
 
 
-    onRestoreGarden(
-      selectedBackup.gardenData,
-    )
-
-
-    setSelectedBackup(
-      null,
-    )
-
-    setSelectedFileName(
-      '',
-    )
-
-    setBackupError(
-      null,
-    )
-
-
-    window.alert(
-      'Your Garden of Mine garden has been restored.',
-    )
+    restorePending.current = true
+    setIsRestoring(true)
+    setBackupError(null)
+    const reportFailure = () => setBackupError('The backup could not be saved on this device. Your current garden has not been replaced. You can retry this restore.')
+    try {
+      if (!await onRestoreGarden(selectedBackup.gardenData)) {
+        reportFailure()
+        return
+      }
+      setSelectedBackup(null)
+      setSelectedFileName('')
+      window.alert('Your Garden of Mine garden has been restored.')
+    } catch {
+      reportFailure()
+    } finally {
+      restorePending.current = false
+      setIsRestoring(false)
+    }
   }
 
 
@@ -367,7 +367,7 @@ export default function BackupRestore({
               type="button"
               className="secondary-button"
               disabled={
-                isReadingBackup
+                isReadingBackup || isRestoring
               }
               onClick={() =>
                 fileInputRef.current
@@ -584,11 +584,12 @@ export default function BackupRestore({
                 <button
                   type="button"
                   className="primary-button"
+                  disabled={isRestoring}
                   onClick={
-                    handleRestoreGarden
+                    () => void handleRestoreGarden()
                   }
                 >
-                  Restore this garden
+                  {isRestoring ? 'Restoring…' : 'Restore this garden'}
                 </button>
               </div>
             )}

@@ -6112,7 +6112,7 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
      RESTORE GARDEN
   ======================================= */
 
-  function handleRestoreGarden(
+  async function handleRestoreGarden(
     restoredGardenData:
       typeof gardenData,
   ) {
@@ -6140,9 +6140,8 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
     );
 
 
-    saveGardenData(
-      restoredGardenData,
-    );
+    const saved = await saveGardenData(restoredGardenData, { alertOnFailure: false });
+    if (!saved) return false;
 
     setGardenData(
       restoredGardenData,
@@ -6191,6 +6190,7 @@ function AppContent({ gardenerNickname, saveGardenerNickname }: {
     setActivePage(
       'gate',
     );
+    return true;
   }
 
 
