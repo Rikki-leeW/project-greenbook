@@ -55,6 +55,13 @@ export default function Welcome({
               <span />
             </div>
 
+            {!gardenerNickname && onSaveNickname && <div className="welcome-nickname-invite">
+              <p>Sprig would love to know what to call you.</p>
+              <button type="button" className="garden-nickname-shortcut" aria-haspopup="dialog"
+                onClick={() => nicknameDialog.current?.showModal()}>
+                Enter your gardening nickname if you want to.
+              </button>
+            </div>}
             <p className="welcome-intro">
               {gardenerNickname ? <>Welcome, <bdi>{gardenerNickname}</bdi>.</> : 'Every garden tells a story.'}
               <br />
@@ -64,13 +71,6 @@ export default function Welcome({
               </span>
             </p>
 
-            {!gardenerNickname && onSaveNickname && <div className="welcome-nickname-invite">
-              <p>Sprig would love to know what to call you.</p>
-              <button type="button" className="garden-nickname-shortcut" aria-haspopup="dialog"
-                onClick={() => nicknameDialog.current?.showModal()}>
-                Enter your gardening nickname if you want to.
-              </button>
-            </div>}
             <button type="button" className="enter-button" onClick={onEnter}>
               {enterLabel}
             </button>

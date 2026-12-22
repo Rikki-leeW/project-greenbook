@@ -1,5 +1,6 @@
 .welcome-nickname-invite {
-  max-width: 100%; margin: .2rem 0 0; color: #314932;
+  max-width: min(92%, 22rem); margin: 0 0 .25rem; padding: .32rem .4rem 0; color: #314932;
+  border: 1px solid #a99268; border-radius: .65rem; background: #fff5dfef;
   font: 600 clamp(.65rem, 2.65vw, .95rem)/1.25 system-ui,sans-serif;
 }
 .welcome-nickname-invite p { margin: 0; }
@@ -9,7 +10,7 @@
   text-decoration: underline; text-underline-offset: .18em;
 }
 .welcome-nickname-invite .garden-nickname-shortcut:focus-visible { outline: 2px solid #43694a; outline-offset: 1px; }
-.welcome-nickname-invite + .enter-button { margin-top: .35rem; }
+.welcome-nickname-invite ~ .enter-button { margin-top: .35rem; }
 .welcome-intro { overflow-wrap: anywhere; }
 .garden-nickname-dialog {
   width: min(30rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem);

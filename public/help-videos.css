@@ -15,7 +15,7 @@ h1{font-size:clamp(1.8rem,5vw,2.65rem);margin:.2rem 0 .55rem}
 .video-frame{width:min(100%,29rem);margin:1rem auto .8rem;background:#153c2e;border-radius:10px;overflow:hidden}
 video{display:block;width:100%;height:min(62vh,490px);height:min(62svh,490px);aspect-ratio:9/16;object-fit:contain}
 .playback-tools{display:flex;flex-wrap:wrap;gap:.44rem;align-items:center}
-.playback-tools label{display:flex;gap:.35rem;align-items:center;font-weight:700}
+.playback-rate{display:flex;gap:.35rem;align-items:center;font-weight:700}
 button,select{color:#264530;background:#e9eddc;border:1px solid #7b8a70;border-radius:8px;padding:.42rem .65rem;font:700 .9rem/1.2 system-ui,sans-serif}
 button:not(:disabled),select:not(:disabled){cursor:pointer}
 button:disabled,select:disabled{opacity:.63}
