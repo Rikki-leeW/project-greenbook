@@ -107,17 +107,32 @@
   .gate-page .garden-gate-satchel {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
     min-height: 44px;
-    padding: 7px 14px;
-    border: 1px solid #aabb98;
-    border-radius: 999px;
-    background: #edf2e2;
-    color: #304b35;
-    line-height: 1.2;
-    font-size: .88rem;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #3d492a;
+    line-height: 1.1;
+    font-size: .87rem;
     font-weight: 700;
     cursor: pointer;
+  }
+
+  .gate-page .garden-gate-satchel-art {
+    display: block;
+    width: clamp(56px, 17vw, 74px);
+    height: auto;
+    filter: drop-shadow(0 2px 1px #55381524);
+  }
+
+  .gate-page .garden-gate-satchel > span {
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #f9f1dfd9;
   }
 
   .gate-page .garden-gate-satchel:focus-visible {

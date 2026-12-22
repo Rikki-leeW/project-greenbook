@@ -10,6 +10,7 @@ import { getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
 import TodaySprigNotices from '../components/sprig/TodaySprigNotices'
 
 import sprigAdultWave from '../images/sprig/sprig-adult-wave.webp'
+import sprigSatchel from '../images/sprig/sprig-approved-satchel.webp'
 
 
 import type {
@@ -708,9 +709,13 @@ export default function Gate({
         <>
           <img className="sprig-today-avatar" src={sprigAdultWave} alt="" width={352} height={528} />
           <GardenSatchelTrigger className="garden-gate-satchel">
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8.5 7V5.5a3.5 3.5 0 0 1 7 0V7M4 7h16l1 13H3L4 7Zm0 0 4 7h8l4-7M10 14v2h4v-2" />
+            <svg className="garden-gate-satchel-art" aria-hidden="true" viewBox="0 0 312 288">
+              <defs>
+                <clipPath id="garden-gate-satchel-outline">
+                  <path clipRule="evenodd" d="M22 102 C17 92 26 73 44 60 C74 39 112 11 154 6 C184 0 210 13 225 36 C240 56 251 91 268 107 L272 118 L260 126 L270 138 L270 155 C289 166 294 177 302 218 L295 224 L277 209 L265 197 L266 241 C268 258 248 271 224 276 C184 286 127 281 82 274 C40 271 14 265 9 246 C5 225 9 203 15 186 L23 164 C10 148 14 130 22 102 Z M50 72 C84 51 124 21 158 16 C173 13 186 20 195 33 C205 52 215 75 217 90 C180 88 123 79 86 74 Z" />
+                </clipPath>
+              </defs>
+              <image href={sprigSatchel} width="312" height="288" clipPath="url(#garden-gate-satchel-outline)" />
             </svg>
             <span>Open Satchel</span>
           </GardenSatchelTrigger>
