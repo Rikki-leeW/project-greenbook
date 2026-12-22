@@ -22,3 +22,16 @@
   border: 0;
   border-radius: 16px;
 }
+.garden-guide-frame[hidden] { display: none; }
+.garden-help-switch {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem;
+  margin-block: 1rem; scroll-margin-top: 74px;
+}
+.garden-help-switch button {
+  color: #30472f; background: #fff8e8; border: 1px solid #818f73;
+  border-radius: 10px; padding: .5rem .75rem; min-height: 44px;
+  font: 700 .95rem/1.25 system-ui, sans-serif; cursor: pointer;
+}
+.garden-help-switch button[aria-pressed=true] { background: #dbe6cd; border-color: #43694a; }
+.garden-help-switch button:focus-visible { outline: 3px solid #43694a; outline-offset: 2px; }
+.garden-help-notice { text-align: center; }
