@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { GardenData, PlantStory } from '../../types'
 import {
   getSprigInsightStrengthDescription, getSprigInsightStrengthLabel,
@@ -160,13 +161,16 @@ function isHappyHarvestMilestone(garden: GardenData, insight: SprigInsight): boo
 export default function TodaySprigNotices({ garden, insights, history, onAction, canOpenEvidence, onEvidence }: Props) {
   const groups = groupTodayInsights(insights)
   const celebrate = insights.length > 0 && insights.every(insight => isHappyHarvestMilestone(garden, insight))
+  const poseClipId = useId()
+  const pose = celebrate ? [528, 95, 462, 840] : [1025, 125, 511, 810]
   return <section className="sprig-notices-section today-insight-section" aria-labelledby="sprig-notices-title">
     <header className="today-insight-heading">
       <p className="sprig-today-kicker">From Sprig</p>
       <h2 id="sprig-notices-title">{celebrate ? 'Look what grew!' : 'What I’ve noticed'}</h2>
       <svg className={'today-insight-sprig' + (celebrate ? ' is-celebrating' : '')}
-        viewBox={celebrate ? '513 95 505 840' : '1025 125 511 810'} aria-hidden="true" focusable="false">
-        <image href={poses} width="1536" height="1024" />
+        viewBox={pose.join(' ')} aria-hidden="true" focusable="false">
+        <defs><clipPath id={poseClipId}><rect x={pose[0]} y={pose[1]} width={pose[2]} height={pose[3]} /></clipPath></defs>
+        <image href={poses} width="1536" height="1024" clipPath={`url(#${poseClipId})`} />
       </svg>
     </header>
     {groups.length ? <div className="sprig-notice-list">
