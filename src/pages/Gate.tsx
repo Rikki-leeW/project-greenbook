@@ -5,7 +5,7 @@ import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
 import { gardenMapHash } from '../components/navigation/appNavigation'
 import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
 
-import sprigWave from '../images/sprig/sprig-wave.png'
+import sprigStanding from '../images/sprig/sprig-standing.png'
 
 
 import type {
@@ -702,19 +702,14 @@ export default function Gate({
       onNavigate={onNavigate}
       pageId="garden-today-top"
       pageAs="div"
-      className="gate-page sprig-today-page"
+      className="gate-page sprig-today-page garden-category-page"
       headerClassName="sprig-today-header"
-      eyebrow="Garden of Mine"
+      eyebrow="Today in your garden"
       title={gardenerNickname ? <>{getGreeting()}, <bdi>{gardenerNickname}</bdi></> : getGreeting()}
+      intro={new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}
       showBackToTop={false}
       headerActions={
-        <button
-          type="button"
-          className="keeper-avatar sprig-today-avatar"
-          aria-label="Sprig"
-        >
-          <img src={sprigWave} alt="" aria-hidden="true" />
-        </button>
+        <img className="sprig-today-avatar" src={sprigStanding} alt="" width={1024} height={1536} />
       }
     >
         <button type="button" className="garden-satchel-search" onClick={() => onNavigate('search')}>
@@ -775,8 +770,9 @@ export default function Gate({
 
         <section
           className="quick-actions"
-          aria-label="Quick garden actions"
+          aria-labelledby="quick-garden-actions-heading"
         >
+          <h2 className="quick-actions-heading" id="quick-garden-actions-heading">Quick garden actions</h2>
           <button type="button" className="quick-action" onClick={() => {
             window.location.hash = "sprig-when-to-sow"
             onNavigate("calendar")
@@ -833,13 +829,11 @@ export default function Gate({
             Map your garden
           </button>
 
-          <div className="quick-observation-action">
-            <button type="button" className="quick-action" onClick={onQuickObservation} aria-describedby="quick-observation-help">
+          <button type="button" className="quick-action" onClick={onQuickObservation} aria-describedby="quick-observation-help">
               <span aria-hidden="true">📷</span>
               Save a photo or note
-            </button>
-            <p id="quick-observation-help">Not sure when it happened or which plant it belongs to? Save it anyway. You can add the details later.</p>
-          </div>
+          </button>
+          <p className="quick-observation-help" id="quick-observation-help">Not sure when it happened or which plant it belongs to? Save it anyway. You can add the details later.</p>
         </section>
 
 

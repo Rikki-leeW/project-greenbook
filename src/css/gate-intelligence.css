@@ -9,19 +9,6 @@
   
   
   /* =======================================
-     HEADER
-  ======================================= */
-  
-  .sprig-today-header {
-    align-items: flex-start;
-  }
-  
-  .sprig-today-avatar {
-    flex-shrink: 0;
-  }
-  
-  
-  /* =======================================
      SHARED SECTION DETAILS
   ======================================= */
   
@@ -646,9 +633,3 @@
       padding: 0.55rem 0.65rem;
     }
   }
-/* Keep the fixed top-right Satchel out of Sprig's face on small screens. */
-@media (max-width: 620px) {
-  .gate-page .sprig-today-avatar {
-    top: -69px;
-  }
-}
