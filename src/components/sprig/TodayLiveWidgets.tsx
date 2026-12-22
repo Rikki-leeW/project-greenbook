@@ -152,7 +152,7 @@ export default function TodayLiveWidgets({ garden, onNavigate, onPlanWateringChe
         const item = byId.get(id)!
         const view = getTodayWidget(id, garden, date, climate, forecast)
         return <li className={'today-widget today-widget-' + id} key={id} data-widget={id}>
-          <BotanicalIcon id={id} />
+          {id !== 'date-calendar' && <BotanicalIcon id={id} />}
           <h3>{item.title}</h3>
           {id === 'date-calendar' ? <CalendarMonth date={date} /> : <>
             <p className={'today-widget-reading' + (view.compact ? ' today-widget-reading-compact' : '')}><strong aria-hidden={view.value === '—' || undefined}>{view.value}</strong>{view.unit && <span>{view.unit}</span>}</p>

@@ -77,6 +77,16 @@ assert.equal(widget('compost',{compost:{setups:[{id:'demo'},{id:'no-batch'}],bat
   batch({}),batch({sealed:'2026-12-21'}),batch({finished:'2026-12-28'}),batch({emptied:'2026-12-27'}),
   batch({setupId:'missing'}),batch({started:'2026-12-30'}),batch({started:''}),
 ]}}).value,'2')
+const compostWithEstimates = {setups:[{id:'demo',name:'Big bin',continuous:true},{id:'bok',name:'Bokashi'}],batches:[
+  batch({fillLevelPercent:0,fillLevelRecordedOn:'2026-12-21'}),
+  batch({setupId:'bok',sealed:'2026-12-26',fillLevelPercent:100,fillLevelRecordedOn:'2026-12-28'}),
+  batch({setupId:'bok',sealed:'2026-12-27',fillLevelPercent:65,fillLevelRecordedOn:'2026-12-30'}),
+  batch({finished:'2026-12-28',fillLevelPercent:90,fillLevelRecordedOn:'2026-12-29'}),
+]}
+assert.match(widget('compost',{compost:compostWithEstimates}).detail,/Bokashi.*Sealed \/ resting since 26\/12\/2026.*100% full on 28\/12\/2026/)
+compostWithEstimates.batches.splice(1,1)
+assert.match(widget('compost',{compost:compostWithEstimates}).detail,/Big bin.*Continuous.*0% full/)
+assert.match(widget('compost',{compost:{setups:compostWithEstimates.setups,batches:[batch({fillLevelPercent:42})]}}).detail,/Fullness not recorded/)
 const sow=(date,extra)=>({kind:'sow',status:'planned',date,title:'Test sowing',...extra})
 assert.equal(widget('next-sowing',{plans:[
   sow('2026-12-28'),sow('2026-12-29',{kind:'plant'}),sow('2026-12-29',{status:'recorded'}),

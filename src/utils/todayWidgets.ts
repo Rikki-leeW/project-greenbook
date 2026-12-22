@@ -5,6 +5,7 @@ import { getCurrentSowingGroups } from '../data/sowingGuideCatalog'
 import { supportedSowingRegion } from './placePlanting'
 import { effectiveWeatherMeasurements } from './weatherReadings'
 import { formatWeatherDate, formatWeatherLocalTime } from './recordDate'
+import { getCompostFillEstimate } from './compostFill'
 import { dueWateringChecks } from './wateringChecks'
 import { forecastLocationKey, isWeatherLocation, type LocalWeatherForecast } from './localWeatherForecast'
 
@@ -196,11 +197,25 @@ export function getTodayWidget(id: TodayWidgetId, garden: DashboardData, date: D
       detail: count ? 'Marked growing or harvesting.' : 'No Plant Stories marked growing or harvesting yet.' }
   }
   if (id === 'compost') {
-    const setups = new Set(garden.compost?.setups.map(setup => setup.id) ?? [])
-    const count = (garden.compost?.batches ?? []).filter(batch =>
-      setups.has(batch.setupId) && validDay(batch.started) && batch.started <= dateKey && !batch.finished && !batch.emptied).length
+    const setups = new Map(garden.compost?.setups.map(setup => [setup.id, setup]))
+    const active = (garden.compost?.batches ?? []).flatMap(batch => {
+      const setup = setups.get(batch.setupId)
+      if (!setup || !validDay(batch.started) || batch.started > dateKey || batch.finished || batch.emptied) return []
+      const saved = getCompostFillEstimate(batch)
+      const fill = saved && saved.recordedOn >= batch.started && saved.recordedOn <= dateKey ? saved : undefined
+      const sealed = batch.sealed && validDay(batch.sealed) && batch.sealed >= batch.started && batch.sealed <= dateKey
+        ? batch.sealed : undefined
+      return [{ setup, batch, fill, sealed }]
+    })
+    const featured = active.sort((a, b) => Number(Boolean(b.fill)) - Number(Boolean(a.fill)) ||
+      (b.fill?.recordedOn ?? b.sealed ?? b.batch.started).localeCompare(a.fill?.recordedOn ?? a.sealed ?? a.batch.started))[0]
+    const count = active.length
     return { value: String(count), unit: count === 1 ? 'batch in progress' : 'batches in progress',
-      detail: count ? 'Started and not marked finished or emptied.' : 'No compost batches in progress.' }
+      detail: featured ? [
+        featured.setup.name,
+        featured.sealed ? 'Sealed / resting since ' + formatWeatherDate(featured.sealed) : featured.setup.continuous ? 'Continuous' : 'Filling',
+        featured.fill ? 'Est. ' + featured.fill.percent + '% full on ' + formatWeatherDate(featured.fill.recordedOn) : 'Fullness not recorded',
+      ].filter(Boolean).join(' · ') : 'No compost batches in progress.' }
   }
   if (id === 'investigations') {
     const count = (garden.gardenInvestigations ?? []).filter(investigation => investigation.status === 'open').length
