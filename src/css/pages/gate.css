@@ -80,8 +80,7 @@
   .gate-page > .garden-header.sprig-today-header {
     --today-portrait-width: clamp(56px, 17vw, 72px);
     grid-template-columns: minmax(0, 1fr) var(--today-portrait-width);
-    /* Keep both title and illustration below the fixed Satchel. */
-    margin-top: 35px;
+    margin-top: 8px;
   }
 
   .gate-page > .garden-header.sprig-today-header .garden-header-copy {

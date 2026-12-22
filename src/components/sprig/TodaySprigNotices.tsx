@@ -184,7 +184,7 @@ export default function TodaySprigNotices({ garden, insights, history, onAction,
           <h3>{summary.title}</h3>
           {!isGroup && context && <p className="today-insight-context">{context}</p>}
           {(summary.fact || summary.earlier) && <div className="today-insight-facts">
-            {summary.earlier && <p className="today-insight-fact">Earlier first harvests by {summary.earlier}</p>}
+            {summary.earlier && <p className="today-insight-fact">Earlier first harvests took up to {summary.earlier}</p>}
             {summary.fact && <p className="today-insight-fact">{summary.fact}</p>}
           </div>}
           <p className="sprig-notice-message">{summary.message}</p>

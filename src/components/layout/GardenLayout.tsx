@@ -95,7 +95,7 @@ export default function GardenLayout({
           )
         }
         aria-label="Open Sprig Satchel"
-        className="garden-satchel-toggle"
+        className={activePage === 'gate' ? 'garden-satchel-toggle garden-satchel-toggle-dashboard' : 'garden-satchel-toggle'}
       >
         ☰ Satchel
       </button>

@@ -379,3 +379,9 @@ body:has(.form-backdrop) .garden-satchel-toggle {
   background: #edf3e5;
   font-weight: 800;
 }
+
+/* Dashboard already has a persistent Satchel tab on small screens. Keep the
+   floating duplicate off the touch targets as the card grid scrolls. */
+@media (max-width: 700px) {
+  .garden-satchel-toggle.garden-satchel-toggle-dashboard { display: none; }
+}
