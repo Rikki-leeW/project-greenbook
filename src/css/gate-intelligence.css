@@ -633,3 +633,95 @@
       padding: 0.55rem 0.65rem;
     }
   }
+
+/* Today’s Dashboard: a short, optional reading list from Sprig. */
+.today-insight-section {
+  margin-top: 35px;
+  padding: 14px;
+  border: 1px solid #acb99c;
+  border-radius: 21px;
+  background: #f4f4e6;
+}
+.today-insight-section .today-insight-heading {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 90px;
+  margin: -14px -14px 13px;
+  padding: 16px clamp(78px, 19vw, 140px) 15px 18px;
+  border-radius: 20px 20px 0 0;
+  background: #dce7ce;
+  border-bottom: 1px solid #b0bd9e;
+}
+.today-insight-heading .sprig-today-kicker {
+  color: #3e5a38;
+}
+.today-insight-heading h2 {
+  margin: 4px 0 0;
+  color: #304630;
+  font-family: Georgia, serif;
+  font-size: clamp(1.28rem, 5vw, 1.85rem);
+  line-height: 1.14;
+  text-wrap: balance;
+}
+.today-insight-sprig {
+  position: absolute;
+  inset: auto clamp(11px, 3.6vw, 42px) 0 auto;
+  width: clamp(76px, 19vw, 112px);
+  height: clamp(104px, 24vw, 143px);
+  pointer-events: none;
+  overflow: hidden;
+  clip-path: inset(0 0 0 0 round 0 0 10px 0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .today-insight-sprig.is-celebrating { animation: today-sprig-hello 450ms ease-out both; }
+  @keyframes today-sprig-hello { 0% { transform: translateY(4px); } 55% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
+}
+.today-insight-section .sprig-notice-card {
+  padding: 12px clamp(10px, 3vw, 18px) 9px;
+  border: 1px solid #c9cfb7;
+  background: #fffdf3;
+  box-shadow: none;
+}
+.today-insight-section .sprig-notice-card h3 {
+  margin: 4px 0;
+  font-size: clamp(1.04rem, 4.5vw, 1.38rem);
+}
+.today-insight-section .sprig-notice-topline {
+  justify-content: flex-start;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+.today-insight-section .sprig-strength-pill {
+  background: #e9f0e0;
+  font-size: .72rem;
+}
+.today-insight-context { margin: 4px 0 1px; color: #4a6041; font-size: .8rem; line-height: 1.42; }
+.today-insight-facts { display: flex; flex-wrap: wrap; gap: 4px 7px; margin-top: 7px; }
+.today-insight-fact {
+  display: table; margin: 0; padding: 4px 8px; border-radius: 5px;
+  background: #e9edda; color: #355035; font-weight: 750; font-size: .84rem; line-height: 1.4;
+}
+.today-insight-section .sprig-notice-message { margin-top: 6px; color: #48533e; line-height: 1.48; }
+.today-insight-section .sprig-notice-actions { display: flex; flex-wrap: wrap; grid-template-columns: none; margin-top: 7px; }
+.today-insight-section .sprig-notice-actions button { width: auto; min-height: 44px; border-radius: 9px; font-size: .82rem; }
+.today-insight-section .sprig-notice-primary-action { background: #415c3d; border-color: #415c3d; }
+.today-insight-section .sprig-why { margin: 6px 0 0; }
+.today-insight-section .sprig-why summary {
+  box-sizing: border-box; min-height: 44px; padding-block: 10px; line-height: 1.5;
+  color: #3f5b3b; font-size: .79rem; padding-inline-start: 0;
+}
+.today-insight-section .today-insight-group > summary {
+  width: fit-content; border: 1px solid #415c3d; padding-inline: 9px;
+  color: #fffdf1; background: #415c3d; border-radius: 9px; margin-top: 8px;
+}
+.today-insight-section .today-insight-group { border-top: 0; }
+.today-insight-group-items { display: grid; gap: 8px; padding-top: 8px; }
+.today-insight-record { padding: 8px; border: 1px solid #d6dbc5; border-radius: 9px; background: #f7f8ee; }
+.today-insight-record > p { margin: 0; }
+.today-insight-record > p > span { display: block; font-size: .8rem; margin-top: 2px; }
+.sprig-notice-management { padding-top: 6px; border-top: 1px solid #dce2cd; }
+.sprig-notice-management p { margin: 0; }
+.sprig-notice-management button { margin-right: 8px; min-height: 44px; }
+.today-insight-quiet { margin: 2px 0; color: #48533e; font-size: .88rem; line-height: 1.5; }
+.today-insight-section .sprig-insight-archive { margin: 11px 0 0; }
+.today-insight-section .sprig-insight-archive > summary { min-height: 44px; align-content: center; }

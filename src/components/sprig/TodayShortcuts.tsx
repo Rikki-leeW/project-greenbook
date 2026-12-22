@@ -104,7 +104,7 @@ export default function TodayShortcuts({ onShortcut }: { onShortcut: (item: Spri
   return <><section className="quick-actions" aria-labelledby="quick-garden-actions-heading">
     <div className="today-shortcuts-heading">
       <h2 className="quick-actions-heading" id="quick-garden-actions-heading">My garden shortcuts</h2>
-      <button ref={editButton} type="button" className="today-shortcuts-edit" aria-haspopup="dialog" onClick={openEditor}>Customise shortcuts</button>
+      <button ref={editButton} type="button" className="today-shortcuts-edit today-shortcuts-launch" aria-haspopup="dialog" onClick={openEditor}>Customise shortcuts</button>
     </div>
     {savedItems.map(item => <button key={item.id} type="button" className="quick-action"
       onClick={() => onShortcut(item)} aria-describedby={item.id === 'quick-observation' ? 'quick-observation-help' : undefined}>
