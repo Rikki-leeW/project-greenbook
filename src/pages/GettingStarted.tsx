@@ -22,7 +22,7 @@ export default function GettingStarted({ onNavigate }: Props) {
   const [helpNotice, setHelpNotice] = useState('')
   const [tourHeight, setTourHeight] = useState(760)
   const [videosHeight, setVideosHeight] = useState(800)
-  const tourUrl = `${import.meta.env.BASE_URL}Garden-tour-Sprig.html?edition=3`
+  const tourUrl = `${import.meta.env.BASE_URL}Garden-tour-Sprig.html?edition=4`
   const videosUrl = `${import.meta.env.BASE_URL}Garden-help-videos.html`
 
   const showVideos = useCallback(() => {
