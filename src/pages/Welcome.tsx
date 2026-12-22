@@ -8,7 +8,7 @@ interface WelcomeProps {
   onGuide: () => void
   gardenName?: string
   gardenerNickname?: string
-  onSaveNickname?: (nickname: string) => boolean
+  onSaveNickname?: (nickname: string) => boolean | Promise<boolean>
 }
 
 export default function Welcome({

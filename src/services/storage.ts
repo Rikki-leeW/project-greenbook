@@ -1,4 +1,5 @@
 import { normalizeCompostFillEstimates } from '../utils/compostFill'
+import { readSyncedGardenNickname } from '../utils/gardenNickname'
 import type {
   GardenData,
   SavedComparison,
@@ -6,6 +7,7 @@ import type {
 
 import {
   databaseHasGarden,
+  sprigDatabase,
   readGardenFromDatabase,
   requestSprigPersistentStorage,
   verifyGardenInDatabase,
@@ -479,6 +481,7 @@ export function normalizeGardenData(
 
   return {
     ...cleanedData,
+    ...(cleanedData.gardenerNickname !== undefined ? { gardenerNickname: readSyncedGardenNickname(cleanedData.gardenerNickname) } : {}),
     ...(cleanedData.compost ? { compost: normalizeCompostFillEstimates(cleanedData.compost) } : {}),
 
     plantStories:
@@ -1020,6 +1023,23 @@ async function performGardenSave(
  * then written only after every earlier
  * save has completed.
  */
+
+/** Save a nickname against the newest durable garden, never a stale UI snapshot. */
+export function saveGardenNickname(value: string, expected?: GardenData['gardenerNickname']): Promise<boolean> {
+  const nickname = readSyncedGardenNickname({ value, kind: 'explicit' })
+  if (!nickname) return Promise.resolve(false)
+  beginGardenSave()
+  const pending = gardenSaveQueue.catch(() => {}).then(() => sprigDatabase.transaction('rw', sprigDatabase.gardenSnapshots, async () => {
+    const snapshot = await sprigDatabase.gardenSnapshots.get('current')
+    const previous = snapshot?.gardenData.gardenerNickname
+    if (previous?.kind !== expected?.kind || previous?.value !== expected?.value) return false
+    if (!snapshot) return false
+    await writeGardenToDatabase({ ...snapshot.gardenData, gardenerNickname: nickname })
+    return true
+  })).catch(() => false).finally(finishGardenSave)
+  gardenSaveQueue = pending.then(() => {})
+  return pending
+}
 
 export function saveGardenData(
   data:
