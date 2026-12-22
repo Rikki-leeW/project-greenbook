@@ -2114,6 +2114,12 @@ import FormTemplate from '../components/templates/FormTemplate'
                     ? quantityNumber
                     : undefined,
   
+                seedSowingLocation:
+                  planKind === 'sow' && basePlan?.kind === 'sow' &&
+                    (!basePlan.plannedPlant?.startMethod || basePlan.plannedPlant.startMethod === 'seed')
+                    ? basePlan.plannedPlant?.seedSowingLocation
+                    : undefined,
+
                 startMethod:
                   basePlan
                     ?.plannedPlant

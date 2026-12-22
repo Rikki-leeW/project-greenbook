@@ -147,7 +147,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       (parent ? guide.find(entry => key(entry.name) === parent) ?? guide.find(entry => sameCrop(entry.name, initialQuery)) : undefined)
   })
   const [plan, setPlan] = useState<{
-    name: string; kind: 'sow' | 'plant-out' | 'plant'; storyId?: string; placeId?: string; method?: StartMethod; direct?: boolean; crop?: string; notes?: string; successor: boolean
+    name: string; kind: 'sow' | 'plant-out' | 'plant'; storyId?: string; placeId?: string; method?: StartMethod; seedSowingLocation?: "direct" | "elsewhere"; crop?: string; notes?: string; successor: boolean
   }>()
   const savingPlan = useRef(false)
   const [planBusy, setPlanBusy] = useState(false)
@@ -323,7 +323,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       method === 'direct' && !spot?.containerSurface ? 'Sow directly at the Growing Place.' : undefined
     setPlanVariety(choice ? name.slice(choice.entry.name.length).trim() : activeVariety?.name ?? (chosen && name.startsWith(chosen.name + ' ') ? name.slice(chosen.name.length).trim() : ''))
     setPlanQuantity('')
-    setPlan({ name, kind, storyId, crop: choice?.entry.name ?? chosen?.name, direct: kind === 'sow' && method === 'direct', placeId: place?.id, method: start, successor: following,
+    setPlan({ name, kind, storyId, crop: choice?.entry.name ?? chosen?.name, seedSowingLocation: kind === 'sow' && method === 'direct' ? 'direct' : kind === 'sow' && method === 'trays' && place ? 'elsewhere' : undefined, placeId: place?.id, method: start, successor: following,
       notes: [reference?.plantingStock && 'Planting stock: ' + reference.plantingStock + '.', sowingNote, spot?.containerSurface && 'Use suitable pots or grow bags at this place.', following && 'Check the space is free before planting.'].filter(Boolean).join(' ') || undefined })
   }
 
@@ -582,7 +582,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         notes: plan.notes,
         plannedPlant: { plantName: story?.plantName || plan.crop || plan.name, variety: planVariety.trim() || story?.variety,
           quantity: planQuantity ? Number(planQuantity) : undefined,
-          seedSowingLocation: plan.direct ? "direct" : undefined,
+          seedSowingLocation: plan.seedSowingLocation,
           startMethod: plan.method ?? story?.startMethod },
       })
       const title = `${plan.kind === 'sow' ? 'Sow' : plan.kind === 'plant-out' ? 'Plant out' : 'Plant'} ${plan.name}`
