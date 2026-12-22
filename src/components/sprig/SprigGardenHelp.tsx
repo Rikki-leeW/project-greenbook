@@ -151,10 +151,12 @@ export default function SprigGardenHelp({ initialQuestion, onSaveToJournal }: { 
     const value = question.trim() || (photo ? (latest ? 'Here’s another photo.' : 'What could be affecting this plant?') : '')
     if (!value || preparingPhoto || saving || request.current) return
     const guides = sprigStarterGuides(value, Boolean(photo))
+    const starterOnly = !connection && availability === 'unavailable'
     const turn: ChatTurn = {
       id: crypto.randomUUID(), question: value, photo: photo?.blob, preview: photo?.preview,
-      status: !connection && availability === 'unavailable' ? 'guides' : 'working',
-      guides: guides.length > 0 ? guides : latest?.guides ?? [],
+      status: starterOnly ? 'guides' : 'working',
+      // In starter mode, a guide belongs to the message it actually matched.
+      guides: starterOnly || guides.length ? guides : latest?.guides ?? [],
     }
     const conversation = [...turns, turn]
     setTurns(conversation)
