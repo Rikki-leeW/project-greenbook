@@ -4,6 +4,7 @@ import { getSprigContextMoment, getSprigDiscovery, getSprigSetbackMoment, readSp
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
 import { openSprigNavigationItem, type NavigateSprig } from '../components/navigation/openSprigNavigationItem'
 import TodayShortcuts from '../components/sprig/TodayShortcuts'
+import TodayLiveWidgets from '../components/sprig/TodayLiveWidgets'
 import { getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
 import TodaySprigNotices from '../components/sprig/TodaySprigNotices'
 
@@ -769,6 +770,7 @@ export default function Gate({
             default: openSprigNavigationItem(item, onNavigate)
           }
         }} />
+        <TodayLiveWidgets garden={gardenData} onNavigate={onNavigate} />
 
 
         {/* =====================================

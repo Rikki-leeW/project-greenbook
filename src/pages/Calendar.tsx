@@ -3975,7 +3975,7 @@ import FormTemplate from '../components/templates/FormTemplate'
           }} />}
         {fieldView === 'sow' && <SowingGuide key={guideRequest} initialQuery={guideParams.get('plant') ?? ''}
           initialPlaceId={guideParams.get('place') ?? ''} initialStoryId={guideParams.get('story') ?? ''}
-          initialOnlyNow={guideParams.get('from') === 'map'} initialFollowing={guideParams.get('next') === 'yes'} initialTopic={guideParams.get('topic') ?? undefined}
+          initialOnlyNow={guideParams.get('from') === 'map' || guideParams.get('from') === 'dashboard'} initialFollowing={guideParams.get('next') === 'yes'} initialTopic={guideParams.get('topic') ?? undefined}
           garden={gardenData} forecast={outlook.forecast}
           onCheckForecast={outlook.available ? outlook.request : undefined}
           forecastStatus={outlook.loading ? 'Checking…' : outlook.failed ? 'Forecast unavailable.' : undefined}

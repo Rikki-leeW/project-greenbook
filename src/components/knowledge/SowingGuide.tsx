@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { GardenData, GardenPlan, GrowingPlace, StartMethod } from '../../types'
 import { getHarvestEstimate, getHarvestReadiness, harvestEstimateEntries } from '../../data/harvestEstimates'
-import { climates, months, seedStarting, seedStartingSource, sowingRows, sowingSource, windowMonths } from '../../data/sowingWindows'
+import { climates, months, seedStarting, seedStartingSource, sowingSource, windowMonths } from '../../data/sowingWindows'
 import { assessPlantingCandidates, describePlantingPlace, fitsPlantingGoal, growingFamily, hasPlantingProfile, plantingCategory, recommendPlanting, supportedSowingRegion, type PlantingGoal, type PlaceAnswers } from '../../utils/placePlanting'
 import type { LocalWeatherForecast } from '../../utils/localWeatherForecast'
 import PlacePlantingAdvice, { type PlantingChoice } from './PlacePlantingAdvice'
@@ -12,52 +12,12 @@ import PlantingCompanions, { type PlantingTrialDraft } from './PlantingCompanion
 import { localDay, plantIllustrationTile, shiftDay } from './fieldGuideUtils'
 import { canonicalCropKey, cropKey, cropMatchesQuery, sameCrop } from '../../data/cropIdentity'
 import { builtInVarieties, compactPlantName, suggestPlantSpellings, varietyMatches, varietyParent, varietyTimingName, type Variety } from '../../data/plantVarieties'
-import { plantReferences, type PlantReference } from '../../data/plantEncyclopaedia'
+import { guideEntryInMonth, sowingGuideEntries as guide, sowingGuideEntriesByKey as entries, sowingGuideKey as key, sowingReferenceCategories as referenceCategories, type GuideEntry } from '../../data/sowingGuideCatalog'
 import { plantCareFor, plantCareLabels, plantingGuidanceFor } from '../../data/plantCareProfiles'
 import './field-guide.css'
 
-type GuideEntry = { name: string; category: string; aliases: readonly string[]; windows?: readonly string[]; reference?: PlantReference; referenceOnly?: boolean }
-const key = (name: string) => name.trim().toLowerCase().replace(/[-’']/g, ' ').replace(/\s+/g, ' ')
-const entries = new Map<string, GuideEntry>()
-for (const [name, , aliases = []] of harvestEstimateEntries) {
-  entries.set(key(name), { name, aliases, category: 'Food crops' })
-}
-const alternateNames: Record<string, string> = {
-  Amaranth: 'Leaf amaranth', Artichoke: 'Globe artichoke', Cress: 'Garden cress',
-  Collards: 'Collard greens', 'Corn Salad': 'Corn salad', Potatoes: 'Potato',
-}
-for (const [name, category, ...windows] of sowingRows) {
-  const match = key(alternateNames[name] ?? name)
-  const existing = entries.get(match)
-  const aliases = name === 'Peas' ? ['Snow pea', 'Snow peas', 'Sugar snap pea', 'Sugar snap peas', 'Garden pea', 'Garden peas'] : []
-  entries.set(match, { name: existing?.name ?? name, category, aliases: [...(existing?.aliases ?? []), name, ...aliases], windows })
-}
-for (const name of ['Buckwheat', 'Crimson clover', 'Field peas', 'Forage oats', 'Vetch', 'LabLab', 'Phacelia']) {
-  if (!entries.has(key(name))) entries.set(key(name), { name, category: 'Cover crops', aliases: [] })
-}
-for (const name of ['Impatiens', 'Lavender']) {
-  if (!entries.has(key(name))) entries.set(key(name), { name, category: 'Flowers', aliases: [] })
-}
-for (const [name, aliases] of [
-  ['Cordyline', ['cordylines', 'ti plant', 'palm lily', 'tropical foliage']],
-  ['Heliconia', ['heliconias', 'lobster claw', 'tropical flowers']],
-] as const) if (!entries.has(key(name))) entries.set(key(name), { name, category: 'Tropical ornamentals', aliases })
-const referenceCategories = new Map<string, Set<string>>()
-for (const reference of plantReferences) {
-  const name = key(reference.name)
-  const existing = entries.get(name)
-  const extraCategories = referenceCategories.get(name) ?? new Set<string>()
-  extraCategories.add(reference.category)
-  referenceCategories.set(name, extraCategories)
-  entries.set(name, existing ? {
-    ...existing, referenceOnly: existing.referenceOnly ?? existing.category === 'Tropical ornamentals',
-    reference: reference.plantingStock || !existing.reference ? reference : existing.reference,
-    aliases: [...new Set([...existing.aliases, ...reference.aliases])],
-  } : { name: reference.name, category: reference.category, aliases: reference.aliases, reference, referenceOnly: true })
-}
 const ornamentalIndex = (entry: GuideEntry) => ['Tropical ornamentals', 'Flowers', 'Bulbs, corms, tubers and rhizomes'].includes(entry.category)
 const plantingForm = (entry: GuideEntry) => entry.reference?.plantingStock || entry.reference?.start === 'bought-plant' || ornamentalIndex(entry)
-const guide = Array.from(entries.values()).sort((a, b) => a.name.localeCompare(b.name))
 const categories = Array.from(new Set(guide.flatMap(entry => [entry.category, plantingCategory(entry), ...(referenceCategories.get(key(entry.name)) ?? [])]))).sort()
 const plantingMethods: Record<string, StartMethod> = {
   potato: 'seed-potato', 'sweet potato': 'cutting', garlic: 'bulb', 'asparagus crowns': 'division', 'jerusalem artichoke': 'tuber',
@@ -180,7 +140,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     }
   }
   const typeMatches = guide.filter(entry => (!selectedTypes.length || selectedTypes.includes(entry.category) || selectedTypes.includes(plantingCategory(entry)) || selectedTypes.some(type => referenceCategories.get(key(entry.name))?.has(type))))
-  const eligible = typeMatches.filter(entry => !onlyNow || zoneIndex < 0 || windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month))
+  const eligible = typeMatches.filter(entry => !onlyNow || zoneIndex < 0 || guideEntryInMonth(entry, zoneIndex, month))
   const matchesReference = (entry: GuideEntry, search: string) => {
     const term = cropKey(search).replace(/s$/, '')
     return ['bulb', 'corm', 'tuber', 'rhizome'].includes(term) && (entry.reference?.plantingStock?.toLowerCase().includes(term) ||
@@ -331,7 +291,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       <h3>What to plant in {monthNames.format(new Date(2026, months.indexOf(month), 1))}</h3>
       {zoneIndex >= 0 ? <>
         <p>Seasonal picks for {climate.toLowerCase()} gardens</p>
-        <div className="field-index">{guide.filter(entry => entry.category === 'Food crops' && windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month))
+        <div className="field-index">{guide.filter(entry => entry.category === 'Food crops' && guideEntryInMonth(entry, zoneIndex, month))
           .sort((a, b) => Number(plantIllustrationTile(b.name) !== 11) - Number(plantIllustrationTile(a.name) !== 11)).slice(0, 8).map(entry =>
             <button key={entry.name} type="button" className="field-index-entry" onClick={() => openEntry(entry)}>
               <FieldIllustration tile={plantIllustrationTile(entry.name)} />
@@ -351,7 +311,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       const familyHint = key(entry.name) === 'tomato' && /^cherry tomatoes?$/.test(key(query)) ? 'Cherry and small-fruited tomatoes' : ''
       const count = varietyIndex.get(key(entry.name))?.length ?? 0
       const name = key(entry.name)
-      const inSeason = windowMonths(entry.windows?.[zoneIndex] ?? '').includes(month)
+      const inSeason = guideEntryInMonth(entry, zoneIndex, month)
       return <button type="button" key={entry.name} className="field-index-entry" aria-pressed={chosen?.name === entry.name} onClick={() => openEntry(entry, bestVariety(entry, found))}>
         <FieldIllustration tile={plantIllustrationTile(name) === 11 ? (ornamentalIndex(entry) ? 9 : entry.category === 'Herbs' ? 8 : 11) : plantIllustrationTile(name)} />
       <span><strong>{entry.name}</strong><small>{entry.reference?.plantingStock ? entry.reference.plantingStock + ' · ' : ''}{inSeason ? `${found.length ? "Crop window" : "Sow in"} ${monthLabel} · ${entry.category}` : entry.category}</small>
