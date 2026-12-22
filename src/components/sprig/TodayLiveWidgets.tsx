@@ -6,6 +6,11 @@ import { CLIMATE_KEY, TODAY_WIDGETS, TODAY_WIDGETS_KEY, getTodayWidget, moveToda
 import '../../css/today-live-widgets.css'
 
 const byId = new Map(TODAY_WIDGETS.map(item => [item.id, item]))
+function Direction({ to }: { to: 'right' | 'up' | 'down' }) {
+  const d = to === 'right' ? 'M2 7h9m-3-4 4 4-4 4' : to === 'up' ? 'M7 12V3M3 6l4-4 4 4' : 'M7 2v9m-4-3 4 4 4-4'
+  return <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+}
 function BotanicalIcon({ id }: { id: TodayWidgetId }) {
   return <svg className="today-widget-art" viewBox="0 0 84 84" aria-hidden="true" focusable="false">
     <circle cx="42" cy="42" r="36" fill="currentColor" opacity=".10" />
@@ -109,7 +114,7 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
           <button type="button" className="today-widget-link" onClick={() => {
             if (view.anchor) window.location.hash = view.anchor
             onNavigate(item.page)
-          }}>{view.action ?? item.action}<span aria-hidden="true"> ↗</span></button>
+          }}>{view.action ?? item.action}<Direction to="right" /></button>
         </li>
       })}
     </ul> : <p className="today-widgets-empty">Optional live snapshots of what to sow, what’s coming up, your harvests and trials.</p>}
@@ -119,7 +124,7 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
       onClose={() => editButton.current?.focus()}>
       <header>
         <h2 id="today-widgets-editor-title">Choose your live widgets</h2>
-        <p>Pick what you want to see on Today. These choices stay on this device and don’t change your garden records.</p>
+        <p>Pick what you want to see on your Dashboard. These choices stay on this device and don’t change your garden records.</p>
       </header>
       <div className="today-widgets-editor-body">
         <h3>Available widgets</h3>
@@ -129,14 +134,14 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
             <span><strong>{item.title}</strong><small>{item.description}</small></span>
           </label>)}
         </div>
-        <h3 ref={orderTitle} tabIndex={-1}>Widget order on Today</h3>
+        <h3 ref={orderTitle} tabIndex={-1}>Widget order on your Dashboard</h3>
         {draft.length === 0 && <p>No widgets selected.</p>}
         <ol className="today-widget-order">
           {draft.map((id, index) => <li key={id}>
             <span>{byId.get(id)!.title}</span>
             <div>
-              <button type="button" aria-label={'Move ' + byId.get(id)!.title + ' up'} aria-disabled={index === 0} onClick={() => move(id, -1)}>↑</button>
-              <button type="button" aria-label={'Move ' + byId.get(id)!.title + ' down'} aria-disabled={index === draft.length - 1} onClick={() => move(id, 1)}>↓</button>
+              <button type="button" aria-label={'Move ' + byId.get(id)!.title + ' up'} aria-disabled={index === 0} onClick={() => move(id, -1)}><Direction to="up" /></button>
+              <button type="button" aria-label={'Move ' + byId.get(id)!.title + ' down'} aria-disabled={index === draft.length - 1} onClick={() => move(id, 1)}><Direction to="down" /></button>
               <button type="button" aria-label={'Remove ' + byId.get(id)!.title} onClick={() => toggle(id, true)}>Remove</button>
             </div>
           </li>)}
@@ -144,7 +149,7 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
         <p className="today-widget-status" role="status">{editNote}</p>
       </div>
       <footer>
-        <button type="button" className="today-widgets-edit" disabled={!draft.length} onClick={() => { setDraft([]); setEditNote('Everything removed from the draft. Save to update Today.') }}>Clear all</button>
+        <button type="button" className="today-widgets-edit" disabled={!draft.length} onClick={() => { setDraft([]); setEditNote('Everything removed from the draft. Save to update your Dashboard.') }}>Clear all</button>
         <button type="button" className="today-widgets-edit" onClick={() => dialog.current?.close()}>Cancel</button>
         <button type="button" className="today-widgets-save" onClick={() => {
           setSelected(draft)
