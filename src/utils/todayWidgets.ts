@@ -17,6 +17,7 @@ export const TODAY_WIDGETS = [
   { id: 'compost', title: 'Compost in progress', description: 'Started compost batches not finished or emptied.', action: 'Open Compost', page: 'compost' },
   { id: 'investigations', title: 'Open investigations', description: 'The garden questions you are still investigating.', action: 'Open Investigations', page: 'investigations' },
   { id: 'next-sowing', title: 'Next planned sowing', description: 'Your next saved sowing plan, not a suggested planting date.', action: 'Open Calendar', page: 'calendar' },
+  { id: 'date-calendar', title: 'Calendar', description: 'A small calendar of this month, with today marked.', action: 'Open Calendar', page: 'calendar' },
 ] as const satisfies readonly { id: string; title: string; description: string; action: string; page: AppPage }[]
 export type TodayWidgetId = typeof TODAY_WIDGETS[number]['id']
 export const TODAY_WIDGETS_KEY = 'gom-today-live-widgets-v1'
@@ -58,6 +59,22 @@ function validDay(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const parsed = new Date(value + 'T12:00:00')
   return !Number.isNaN(+parsed) && localDashboardDay(parsed) === value
+}
+
+export function dashboardMonth(date: Date, locale?: string) {
+  const year = date.getFullYear(), month = date.getMonth(), today = date.getDate()
+  const first = new Date(year, month, 1, 12)
+  const blank = (first.getDay() + 6) % 7 // Fixed Monday-first ordering; weekday headings make it explicit.
+  const total = new Date(year, month + 1, 0, 12).getDate()
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'narrow' })
+  const months = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' })
+  return {
+    today, dateKey: localDashboardDay(date), month: months.format(first),
+    spoken: new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(date),
+    weekdays: Array.from({ length: 7 }, (_, i) => weekday.format(new Date(2024, 0, 1 + i, 12))),
+    cells: Array.from({ length: Math.ceil((blank + total) / 7) * 7 }, (_, i) =>
+      i >= blank && i < blank + total ? i - blank + 1 : null),
+  }
 }
 
 export function readDashboardClimate(): string {
@@ -188,6 +205,7 @@ export function getTodayWidget(id: TodayWidgetId, garden: DashboardData, date: D
     return { value: String(count), unit: count === 1 ? 'open investigation' : 'open investigations',
       detail: count ? 'Marked open in Garden Investigations.' : 'No garden investigations open.' }
   }
+  if (id === 'date-calendar') return { value: '', unit: '', detail: '', anchor: '#sprig-calendar-home' }
   const next = (garden.plans ?? []).filter(plan => plan.kind === 'sow' && plan.status === 'planned' &&
     validDay(plan.date) && plan.date >= dateKey).sort((a, b) => a.date.localeCompare(b.date))[0]
   const anchor = '#sprig-calendar-home'

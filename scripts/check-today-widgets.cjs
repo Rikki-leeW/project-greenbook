@@ -20,7 +20,7 @@ function load(name) {
   },mod,mod.exports)
   return mod.exports
 }
-const { getTodayWidget, cleanTodayWidgets, moveTodayWidget, readTodayWidgets, saveTodayWidgets, formatKnownWeight } = load('src/utils/todayWidgets.ts')
+const { getTodayWidget, cleanTodayWidgets, moveTodayWidget, readTodayWidgets, saveTodayWidgets, formatKnownWeight, dashboardMonth } = load('src/utils/todayWidgets.ts')
 const { getCurrentSowingGroups } = load('src/data/sowingGuideCatalog.ts')
 const now = new Date(2026,11,29,23,30)
 const garden = { plans: [], harvests: [], gardenTrials: [] }
@@ -85,6 +85,16 @@ assert.equal(widget('next-sowing',{plans:[
 assert.match(widget('next-sowing',{plans:[sow('2027-01-02')]}).value,/2027/)
 assert.equal(widget('next-sowing',{plans:[sow('2026-12-29')]}).value,'Today')
 assert.equal(widget('next-sowing').unit,'Nothing scheduled')
+const feb = dashboardMonth(new Date(2028, 1, 29, 1), 'en-AU')
+assert.equal(feb.today, 29)
+assert.equal(feb.dateKey, '2028-02-29')
+assert.equal(feb.month, 'February 2028')
+assert.match(feb.spoken, /Tuesday.*29 February 2028/)
+assert.equal(feb.cells[0], null)
+assert.equal(feb.cells[1], 1)
+assert.equal(feb.cells[29], 29)
+assert.equal(feb.cells.length, 35)
+assert.equal(widget('date-calendar').anchor,'#sprig-calendar-home')
 const loc={label:'Example Town, Queensland',latitude:-27,longitude:153,countryCode:'AU'}
 const observation=(date,original,extra={})=>({date,original,corrections:[],sourceName:'Demo gauge',...extra})
 assert.equal(widget('weather').action,'Choose weather location')
@@ -125,4 +135,4 @@ async function testPassiveWeather() {
     assert.equal(updates,1)
   } finally {stop();global.fetch=prevFetch;Date.now=prevNow}
 }
-testPassiveWeather().then(()=>console.log('Dashboard widgets: four original defaults, all nine options, crop groups, active records, sow dates, weather provenance and passive cache expiry passed.')).catch(error=>{console.error(error);process.exitCode=1})
+testPassiveWeather().then(()=>console.log('Dashboard widgets: four original defaults, all ten options, crop groups, active records, sow dates, weather provenance and passive cache expiry passed.')).catch(error=>{console.error(error);process.exitCode=1})

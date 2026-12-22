@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GardenData } from '../../types'
 import type { AppPage } from '../../types/navigation'
-import { CLIMATE_KEY, DEFAULT_TODAY_WIDGETS, TODAY_WIDGETS, TODAY_WIDGETS_KEY, getTodayWidget, moveTodayWidget, readDashboardClimate, readTodayWidgets,
+import { CLIMATE_KEY, DEFAULT_TODAY_WIDGETS, TODAY_WIDGETS, TODAY_WIDGETS_KEY, dashboardMonth, getTodayWidget, moveTodayWidget, readDashboardClimate, readTodayWidgets,
   saveTodayWidgets, type TodayWidgetId } from '../../utils/todayWidgets'
 import { peekSharedLocalForecast, subscribeSharedLocalForecast } from '../../utils/localWeatherForecast'
 import '../../css/today-live-widgets.css'
@@ -53,6 +53,18 @@ function BotanicalIcon({ id }: { id: TodayWidgetId }) {
       </>}
     </g>
   </svg>
+}
+
+function CalendarMonth({ date }: { date: Date }) {
+  const calendar = dashboardMonth(date)
+  return <div className="today-widget-month">
+    <time className="today-widget-date" dateTime={calendar.dateKey}>Today: {calendar.spoken}</time>
+    <div className="today-widget-month-name" aria-hidden="true">{calendar.month}</div>
+    <div className="today-widget-month-grid" aria-hidden="true">
+      {calendar.weekdays.map((name, index) => <span className="today-widget-weekday" key={'weekday-' + index}>{name}</span>)}
+      {calendar.cells.map((day, index) => <span key={index} className={day === calendar.today ? 'today-widget-current-day' : undefined}>{day}</span>)}
+    </div>
+  </div>
 }
 
 function useDashboardClock(showWeather: boolean) {
@@ -133,8 +145,10 @@ export default function TodayLiveWidgets({ garden, onNavigate }: { garden: Garde
         return <li className={'today-widget today-widget-' + id} key={id} data-widget={id}>
           <BotanicalIcon id={id} />
           <h3>{item.title}</h3>
-          <p className={'today-widget-reading' + (view.compact ? ' today-widget-reading-compact' : '')}><strong aria-hidden={view.value === '—' || undefined}>{view.value}</strong>{view.unit && <span>{view.unit}</span>}</p>
-          <p className="today-widget-detail">{view.detail}</p>
+          {id === 'date-calendar' ? <CalendarMonth date={date} /> : <>
+            <p className={'today-widget-reading' + (view.compact ? ' today-widget-reading-compact' : '')}><strong aria-hidden={view.value === '—' || undefined}>{view.value}</strong>{view.unit && <span>{view.unit}</span>}</p>
+            <p className="today-widget-detail">{view.detail}</p>
+          </>}
           <button type="button" className="today-widget-link" onClick={() => {
             if (view.anchor) window.location.hash = view.anchor
             onNavigate(item.page)
