@@ -105,3 +105,15 @@
   max-width:100%;
   padding:.35rem 2rem .35rem .65rem;
 }
+
+.gom-map-context { display:flex; align-items:center; gap:.25rem; flex-wrap:wrap; }
+.gom-map-context strong { flex-basis:100%; overflow-wrap:anywhere; }
+.gom-map-first-place { margin-block:.15rem .45rem; }
+@media (max-width:680px) {
+  .gom-property-map { scroll-margin-top: .6rem; }
+  .gom-property-map .gom-map-view:not(.gom-map-expanded) { display:flex; flex-direction:column; }
+  .gom-property-map .gom-map-view:not(.gom-map-expanded) .gom-map-toolbar { order:2; margin-top:.5rem; }
+  .gom-property-map .field-heading p:not(.section-label) { display:none; }
+  .gom-map-expanded .gom-map-frame { background:transparent; }
+  .gom-map-context { flex-basis:100%; }
+}

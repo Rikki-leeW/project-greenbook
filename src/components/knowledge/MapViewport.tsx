@@ -10,14 +10,15 @@ function middle(points: Map<number, Point>) {
   return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) } : { ...a, distance: 0 }
 }
 
-export default function MapViewport({ editing, children, tools, quickTools, fixedTools, selection, focus, naming }: {
-  editing: boolean; children: ReactNode; tools?: ReactNode; quickTools?: ReactNode; fixedTools?: ReactNode; selection?: ReactNode; focus?: readonly Point[]; naming?: boolean
+export default function MapViewport({ editing, children, tools, quickTools, fixedTools, selection, focus, naming, selectionBounds, contextual, primary }: {
+  editing: boolean; children: ReactNode; tools?: ReactNode; quickTools?: ReactNode; fixedTools?: ReactNode; selection?: ReactNode; focus?: readonly Point[]; naming?: boolean; selectionBounds?: readonly Point[]; contextual?: ReactNode; primary?: ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const pointers = useRef(new Map<number, Point>())
   const fitted = useRef(false)
+  const fittedBounds = useRef<readonly Point[] | undefined>(undefined)
   const [movingView, setMovingView] = useState(false)
   const [panel, setPanel] = useState<'tools' | 'selection'>()
   const [expanded, setExpanded] = useState(false)
@@ -27,15 +28,16 @@ export default function MapViewport({ editing, children, tools, quickTools, fixe
     const f = frame.current, c = canvas.current
     if (!f?.clientWidth || !f.clientHeight || !c?.offsetWidth || !c.offsetHeight) return
     fitted.current = true
+    fittedBounds.current = points
     if (!points?.length) {
       setCamera(fitCamera(f.clientWidth, f.clientHeight, c.offsetWidth, c.offsetHeight))
       return
     }
     const xs = points.map(p => p.x / 100 * c.offsetWidth), ys = points.map(p => p.y / 100 * c.offsetHeight)
-    const x = Math.min(...xs), y = Math.min(...ys)
-    const w = Math.max(24, Math.max(...xs) - x), h = Math.max(24, Math.max(...ys) - y)
-    const scale = Math.min(4, Math.max(.1, (f.clientWidth - 40) / w), Math.max(.1, (f.clientHeight - 40) / h))
-    setCamera({ scale, x: f.clientWidth / 2 - (x + w / 2) * scale, y: f.clientHeight / 2 - (y + h / 2) * scale })
+    const x = Math.min(...xs), y = Math.min(...ys), right = Math.max(...xs), bottom = Math.max(...ys)
+    const w = Math.max(36, right - x), h = Math.max(36, bottom - y)
+    const scale = Math.min(3, Math.max(.1, (f.clientWidth - 72) / w), Math.max(.1, (f.clientHeight - 72) / h))
+    setCamera({ scale, x: f.clientWidth / 2 - (x + right) / 2 * scale, y: f.clientHeight / 2 - (y + bottom) / 2 * scale })
   }
   function close() {
     fitted.current = false
@@ -48,7 +50,7 @@ export default function MapViewport({ editing, children, tools, quickTools, fixe
   useEffect(() => {
     const f = frame.current, c = canvas.current
     if (!f || !c) return
-    const observer = new ResizeObserver(() => { if (fitted.current) fit(focus) })
+    const observer = new ResizeObserver(() => { if (fitted.current) fit(fittedBounds.current) })
     observer.observe(f); observer.observe(c)
     return () => observer.disconnect()
   }, [focus, expanded])
@@ -114,9 +116,11 @@ export default function MapViewport({ editing, children, tools, quickTools, fixe
         <button type="button" className="field-button" aria-label="Zoom out" onClick={() => navigate(0, 0, .8)}>−</button>
         <button type="button" className="field-button" aria-label="Zoom in" onClick={() => navigate(0, 0, 1.25)}>+</button>
         <button type="button" className="field-button" onClick={() => fit(focus)}>{expanded ? 'Fit' : focus ? 'Fit this area' : 'Fit all'}</button>
+        {expanded && !editing && selectionBounds && <button type="button" className="field-button" onClick={() => fit(selectionBounds)}>Fit selection</button>}
         <button type="button" className="field-button" aria-pressed={movingView}
           onClick={() => setMovingView(!movingView)}>{movingView ? (expanded ? 'Done' : 'Done moving view') : 'Move view'}</button>
       </div>
+    {primary}
     {!expanded && <div className="gom-map-toolbar">{tools}</div>}
     <div ref={frame} className="gom-map-frame" role="region" aria-label="Garden map canvas" tabIndex={0}
       style={{ touchAction: movingView || expanded || camera.scale !== 1 ? 'none' : undefined, cursor: movingView ? 'grab' : undefined }}
@@ -134,6 +138,7 @@ export default function MapViewport({ editing, children, tools, quickTools, fixe
         {(editing || quickTools) && <div className="gom-map-quick-tools">{quickTools}</div>}
         <div className="gom-map-dock-buttons">
           {fixedTools}
+          {contextual}
           <button type="button" className="field-button" aria-expanded={shownPanel === 'tools'}
             onClick={() => setPanel(shownPanel === 'tools' ? undefined : 'tools')}>Map options</button>
           {selection && <button type="button" className="field-button" aria-expanded={shownPanel === 'selection'}

@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { GrowingPlace, GardenPlan, PlantStory } from '../../types'
 import {
   customMapChoices, customMapLabels, drivewayWidth, drawablePlaces, mapContainerKinds, mapFeatureTypes, mapPresetGroups, mapSurfaceKinds, outlineForPlace,
@@ -351,6 +351,28 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     const point = pointerPoint(event)
     setDraft(old => old ? { ...old, primitive: undefined, points: old.points.map((p, index) => index === active.index ? point : p) } : old)
   }
+  const workspace = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!window.matchMedia('(max-width: 680px)').matches) return
+    const task = requestAnimationFrame(() => workspace.current?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(task)
+  }, [])
+  const emptyMap = !places.length && !features.length
+  const selectedBounds = useMemo(() => {
+    if (selectedFeature) return selectedFeature.points
+    if (!selected) return undefined
+    const center = selected.mapPosition ?? initialPosition(places.indexOf(selected), places.length)
+    const footprint = boundaryForMap(selected)
+    const dx = (footprint?.width ?? 9) / 2, dy = (footprint?.height ?? 9) / 2
+    return [{ x: center.x - dx, y: center.y - dy }, { x: center.x + dx, y: center.y + dy }]
+  }, [selected, selectedFeature, places])
+  const firstPlace = emptyMap && !editing ? <button type="button" className="field-button gom-map-first-place"
+    onClick={() => { setEditing(true); startDrawing('place:garden-bed') }}>Draw your first growing place</button> : undefined
+  const contextual = !editing && selected ? <div className="gom-map-context">
+    <strong>{selected.name}</strong>
+    <button type="button" className="field-button" onClick={() => onOpen(selected.id)}>Open Growing Place</button>
+    <button type="button" className="field-button" onClick={() => onPlantingAdvice(selected.id)}>{mapSurfaceKinds.has(selected.kind) ? 'What can I grow in pots here?' : 'What can I plant here?'}</button>
+  </div> : undefined
   const drawingPoints = tracePreview ?? draft?.points ?? []
   const controls = <>
     <div className="field-actions">
@@ -625,14 +647,14 @@ export default function GrowingPlaceMap({ places, plants, plans, mapFeatures, in
     </form>}
   </article> : undefined
 
-  return <section className="field-guide" aria-label="Garden map">
+  return <section ref={workspace} className="field-guide gom-property-map" aria-label="Garden map">
     <div className="field-heading"><div><p className="section-label">Growing Places</p><h3>Your garden map</h3><p>Sketch the whole property, then open a named area to find what grows there.</p></div></div>
-    <MapViewport editing={editing} tools={controls} fixedTools={editing && !canvasActive ? undoButton : undefined} quickTools={quickTools || addPicker ? <>{addPicker}{quickTools}</> : undefined} selection={canvasActive ? undefined : selection} naming={Boolean(draft && !draft.name.trim())} focus={currentArea?.points}>
+    <MapViewport editing={editing} tools={controls} fixedTools={editing && !canvasActive ? undoButton : undefined} quickTools={quickTools || addPicker ? <>{addPicker}{quickTools}</> : undefined} selection={canvasActive ? undefined : selection} naming={Boolean(draft && !draft.name.trim())} focus={currentArea?.points} selectionBounds={selectedBounds} contextual={contextual} primary={firstPlace}>
       <div className="field-map" ref={board} data-editing={editing} data-action={canvasActive ? 'outline' : undefined}
         data-show-labels={showLabels} data-tall={tall}
         onPointerDown={beginCanvasGesture} onPointerMove={moveCanvasGesture} onPointerUp={event => finishCanvasGesture(event)}
         onPointerCancel={event => finishCanvasGesture(event, true)} onLostPointerCapture={event => finishCanvasGesture(event, true)}>
-        {!places.length && !features.length && <p>Add a Growing Place or start drawing to make your map.</p>}
+        {emptyMap && !editing && <p>You can draw here or use Add Place in Growing to start with a form.</p>}
         <svg className="gom-map-vectors" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <defs><marker id="gom-map-downhill" markerWidth="4" markerHeight="4" refX="3.5" refY="2" orient="auto"><path d="M0 0 L4 2 L0 4 Z" fill="#665542" /></marker></defs>
           {shownFeatures.map(f => f.kind === 'tree' && f.canopyPoints?.length
