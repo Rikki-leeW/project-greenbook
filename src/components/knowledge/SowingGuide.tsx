@@ -97,7 +97,7 @@ interface Props {
   forecast?: LocalWeatherForecast | null
   onCheckForecast?: () => void
   forecastStatus?: string
-  onSavePlans: (plans: GardenPlan[]) => void
+  onSavePlans: (plans: GardenPlan[]) => Promise<boolean>
   onSavePlace: (place: GrowingPlace) => Promise<boolean>
   onOpenPlant: (id: string) => void
   onPlantingTrial: (draft: PlantingTrialDraft) => void
@@ -147,8 +147,12 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       (parent ? guide.find(entry => key(entry.name) === parent) ?? guide.find(entry => sameCrop(entry.name, initialQuery)) : undefined)
   })
   const [plan, setPlan] = useState<{
-    name: string; kind: 'sow' | 'plant-out' | 'plant'; storyId?: string; placeId?: string; method?: StartMethod; notes?: string; successor: boolean
+    name: string; kind: 'sow' | 'plant-out' | 'plant'; storyId?: string; placeId?: string; method?: StartMethod; direct?: boolean; crop?: string; notes?: string; successor: boolean
   }>()
+  const savingPlan = useRef(false)
+  const [planBusy, setPlanBusy] = useState(false)
+  const [planVariety, setPlanVariety] = useState("")
+  const [planQuantity, setPlanQuantity] = useState("")
   const planFormRef = useRef<HTMLFormElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
@@ -317,7 +321,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
     const start = storyId ? undefined : method === 'nursery' ? 'bought-plant' : kind === 'plant' ? reference?.start ?? plantingMethods[crop] : kind === 'sow' ? 'seed' : undefined
     const sowingNote = method === 'trays' ? 'Start in trays. The Growing Place is the intended destination.' :
       method === 'direct' && !spot?.containerSurface ? 'Sow directly at the Growing Place.' : undefined
-    setPlan({ name, kind, storyId, placeId: place?.id, method: start, successor: following,
+    setPlanVariety(choice ? name.slice(choice.entry.name.length).trim() : activeVariety?.name ?? (chosen && name.startsWith(chosen.name + ' ') ? name.slice(chosen.name.length).trim() : ''))
+    setPlanQuantity('')
+    setPlan({ name, kind, storyId, crop: choice?.entry.name ?? chosen?.name, direct: kind === 'sow' && method === 'direct', placeId: place?.id, method: start, successor: following,
       notes: [reference?.plantingStock && 'Planting stock: ' + reference.plantingStock + '.', sowingNote, spot?.containerSurface && 'Use suitable pots or grow bags at this place.', following && 'Check the space is free before planting.'].filter(Boolean).join(' ') || undefined })
   }
 
@@ -486,7 +492,7 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         setGoal(''); setAlternativeStart(0); setQuery(''); setChosen(undefined); setComparePlaces(false)
       }}><option value="">Regional view</option>{garden.growingPlaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label>Find a plant<input ref={searchRef} type="search" value={query} placeholder="Try Genuwine, lemon myrtle or tulip" onChange={event => changeSearch(event.target.value)} /></label>
-      <label>Australian growing climate<select value={climate} disabled={!regionSupported} onChange={event => {
+      <label>Australian growing climate<select aria-describedby="sowing-climate-help" value={climate} disabled={!regionSupported} onChange={event => {
         const next = climates.find(zone => zone === event.target.value) ?? ''
         setClimate(next)
         setMoreChoices(0)
@@ -519,6 +525,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       </details>
       <label className="field-check"><input type="checkbox" disabled={zoneIndex < 0} checked={zoneIndex >= 0 && onlyNow} onChange={event => { setOnlyNow(event.target.checked); setMoreChoices(0) }} /> {spot ? 'Limit dated suggestions to' : 'Show plants to sow in'} {monthLabel}</label>
     </div>
+    <p id="sowing-climate-help">{regionSupported
+      ? !climate ? 'Choose an Australian climate to see which suggestions are in season. If you’re unsure, you can still browse what fits; dates stay unconfirmed.' : 'You can browse by climate alone or use a saved locality for weather checks.'
+      : 'Browse what fits without Australian sowing dates; check local guidance for timing.'}</p>
     {!spot && monthlyPicks}
     {(searchKey || !spot) && <>{catalogue}{plantDetail}</>}
     {spot && <>
@@ -560,8 +569,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         If the space will sit empty, compare a locally suitable cover crop with planting another crop right away. Allow time for the cover crop to finish before the next planting.</p>}
     </>}
     {spot && !searchKey && <>{plantDetail}{catalogue}</>}
-    {plan && <form ref={planFormRef} tabIndex={-1} aria-labelledby="field-sowing-plan-title" className="field-crop" onSubmit={event => {
+    {plan && <form ref={planFormRef} tabIndex={-1} aria-labelledby="field-sowing-plan-title" className="field-crop" onSubmit={async event => {
       event.preventDefault()
+      if (savingPlan.current) return
       const gap = Number(followUp)
       const story = garden.plantStories.find(item => item.id === plan.storyId)
       const timestamp = new Date().toISOString()
@@ -570,7 +580,9 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         referencePlantStoryId: plan.storyId,
         growingPlaceIds: plan.placeId ? [plan.placeId] : [],
         notes: plan.notes,
-        plannedPlant: { plantName: story?.plantName || plan.name, variety: story?.variety,
+        plannedPlant: { plantName: story?.plantName || plan.crop || plan.name, variety: planVariety.trim() || story?.variety,
+          quantity: planQuantity ? Number(planQuantity) : undefined,
+          seedSowingLocation: plan.direct ? "direct" : undefined,
           startMethod: plan.method ?? story?.startMethod },
       })
       const title = `${plan.kind === 'sow' ? 'Sow' : plan.kind === 'plant-out' ? 'Plant out' : 'Plant'} ${plan.name}`
@@ -587,8 +599,14 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
         growingPlaceIds: [planPlace.id],
         notes: `Check whether the current plants are finished and there is space for ${plan.name}. If the space is still occupied, move the planting plan to a later date.`,
       })
-      onSavePlans(batch)
-      setPlan(undefined)
+      savingPlan.current = true
+      setPlanBusy(true)
+      setNotice("")
+      try {
+        if (!await onSavePlans(batch)) { setNotice("Could not save the plan. Your draft is still here; try again."); return }
+      } catch { setNotice("Could not save the plan. Your draft is still here; try again."); return }
+      finally { savingPlan.current = false; setPlanBusy(false) }
+      setPlan(current => current === plan ? undefined : current)
       setNotice(spaceReminder && plan.successor && planPlace ? 'Planting plan and space check added to Calendar.' :
         batch.length === 1 ? 'Plan added to Calendar.' : 'Both sowings were added to Calendar.')
     }}>
@@ -596,12 +614,14 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
       {plan.successor && spot && <PlantingHistory spot={spot} crop={plan.name} />}
       {plan.placeId && <p>Growing Place: {garden.growingPlaces.find(item => item.id === plan.placeId)?.name}</p>}
       <div className="field-controls"><label>{plan.successor ? 'When do you hope to plant?' : 'Date'}<input type="date" required value={date} onChange={event => setDate(event.target.value)} /></label>
+      <label>Variety (optional)<input value={planVariety} onChange={event => setPlanVariety(event.target.value)} /></label>
+      <label>Intended quantity (optional)<input type="number" min="1" step="1" value={planQuantity} onChange={event => setPlanQuantity(event.target.value)} /></label>
       {plan.kind === 'sow' && <label>Second sowing in days (optional)<input type="number" min="1" max="365" value={followUp} onChange={event => setFollowUp(event.target.value)} /></label>}</div>
       {plan.successor && plan.placeId && <label className="field-check">
         <input type="checkbox" checked={spaceReminder} onChange={event => setSpaceReminder(event.target.checked)} />
         Add a Calendar reminder to check for room that day
       </label>}
-      <div className="field-actions"><button className="field-button" type="submit">Save to Calendar</button><button className="field-button" type="button" onClick={() => setPlan(undefined)}>Cancel</button></div>
+      <div className="field-actions"><button className="field-button" type="submit" disabled={planBusy}>{planBusy ? "Saving…" : "Save to Calendar"}</button><button className="field-button" type="button" disabled={planBusy} onClick={() => setPlan(undefined)}>Cancel</button></div>
     </form>}
     {notice && <p role="status">{notice}</p>}
     {(cropForAdvice || initialTopic) && <PlantingCompanions

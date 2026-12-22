@@ -5276,13 +5276,14 @@ function App() {
      ADD GARDEN PLAN
   ======================================= */
 
-  function handleAddGardenPlans(newPlans: GardenPlan[]) {
+  async function handleAddGardenPlans(newPlans: GardenPlan[]) {
     const plans = gardenData.plans ?? [];
     const additions = newPlans.filter(newPlan => !plans.some(plan => plan.id === newPlan.id));
-    if (!additions.length) return;
+    if (!additions.length) return true;
     const updatedGardenData = { ...gardenData, plans: [...plans, ...additions] };
+    if (!await saveGardenData(updatedGardenData)) return false;
     setGardenData(updatedGardenData);
-    saveGardenData(updatedGardenData);
+    return true;
   }
 
   function handleAddGardenPlan(

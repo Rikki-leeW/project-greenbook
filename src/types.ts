@@ -920,6 +920,7 @@ export type GardenPlanStatus =
   | 'not-done';
 
 export interface PlannedPlantDetails {
+  seedSowingLocation?: PlantStory["seedSowingLocation"];
   plantName?: string;
   variety?: string;
   quantity?: number;

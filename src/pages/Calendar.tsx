@@ -62,7 +62,7 @@ import FormTemplate from '../components/templates/FormTemplate'
 
   interface CalendarProps {
     onOpenCompostBatch?: (id: string) => void
-    onAddPlans: (plans: GardenPlan[]) => void
+    onAddPlans: (plans: GardenPlan[]) => Promise<boolean>
     onSavePlace: (place: GrowingPlace) => Promise<boolean>
     onPlantingTrial: (draft: PlantingTrialDraft) => void
     onExplorePlanting: (question: string) => void

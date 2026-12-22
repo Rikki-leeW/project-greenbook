@@ -1343,7 +1343,7 @@ export default function AddPlantForm({
   const [editedHarvestReference, setEditedHarvestReference] = useState<HarvestEstimateReference>()
   const sownForHarvest = startMethod === 'seed'
   const [seedSowingLocation, setSeedSowingLocation] = useState<PlantStory['seedSowingLocation']>(
-    sourcePlant?.seedSowingLocation,
+    sourcePlant?.seedSowingLocation ?? recordingPlan?.plannedPlant?.seedSowingLocation ?? (recordingPlan?.kind === 'sow' && recordingPlan.notes?.includes('Sow directly at the Growing Place.') ? 'direct' : undefined),
   )
   const recordedPlantOutDate = hasBeenPlantedOut ? plantedOutDate : ''
   const harvestEstimate = getHarvestEstimate(plantName, variety, startMethod, Boolean(recordedPlantOutDate))

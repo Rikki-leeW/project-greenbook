@@ -784,6 +784,12 @@ export default function Gate({
           className="quick-actions"
           aria-label="Quick garden actions"
         >
+          <button type="button" className="quick-action" onClick={() => {
+            window.location.hash = "sprig-when-to-sow"
+            onNavigate("calendar")
+          }}>
+            <span aria-hidden="true">🌿</span>What can I grow?
+          </button>
           <button
             type="button"
             className="quick-action"

@@ -726,86 +726,10 @@ export default function GlobalSearch({
             FILTERS
         ======================================= */}
 
-        <section
-          className="sprig-global-search-filters"
-          aria-label="Search areas"
-        >
-          <div className="sprig-global-search-filter-heading">
-            <div>
-              <p className="section-label">
-                Look through
-              </p>
-
-              <p className="form-whisper">
-                Choose one or several parts of the garden.
-              </p>
-            </div>
-
-            {!allCategoriesSelected && (
-              <button
-                type="button"
-                className="text-button"
-                onClick={
-                  selectAllCategories
-                }
-              >
-                All
-              </button>
-            )}
-          </div>
 
 
-          <div className="sprig-global-search-filter-grid">
-            {GLOBAL_SEARCH_CATEGORIES.map(
-              category => {
-                const isSelected =
-                  selectedCategories.includes(
-                    category.id,
-                  )
 
-
-                return (
-                  <button
-                    key={
-                      category.id
-                    }
-                    type="button"
-                    className={
-                      isSelected
-                        ? 'sprig-global-search-filter sprig-global-search-filter--selected'
-                        : 'sprig-global-search-filter'
-                    }
-                    onClick={() =>
-                      toggleCategory(
-                        category.id,
-                      )
-                    }
-                    aria-pressed={
-                      isSelected
-                    }
-                  >
-                    <span aria-hidden="true">
-                      {category.icon}
-                    </span>
-
-                    <span>
-                      {category.label}
-                    </span>
-
-                    <span className="sprig-global-search-filter-count">
-                      {
-                        categoryCounts[
-                          category.id
-                        ]
-                      }
-                    </span>
-                  </button>
-                )
-              },
-            )}
-          </div>
-        </section>
-
+        <a className="text-button" href="#garden-search-filters">Jump to search filters</a>
 
         {/* =======================================
             STARTING VIEW
@@ -1059,6 +983,87 @@ export default function GlobalSearch({
           </section>
         )}
 
+        <details
+          className="sprig-global-search-filters"
+          id="garden-search-filters"
+          aria-label="Search areas"
+        >
+          <summary>Search filters</summary>
+          <div className="sprig-global-search-filter-heading">
+            <div>
+              <p className="section-label">
+                Look through
+              </p>
+
+              <p className="form-whisper">
+                Choose one or several parts of the garden.
+              </p>
+            </div>
+
+            {!allCategoriesSelected && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={
+                  selectAllCategories
+                }
+              >
+                All
+              </button>
+            )}
+          </div>
+
+
+          <div className="sprig-global-search-filter-grid">
+            {GLOBAL_SEARCH_CATEGORIES.map(
+              category => {
+                const isSelected =
+                  selectedCategories.includes(
+                    category.id,
+                  )
+
+
+                return (
+                  <button
+                    key={
+                      category.id
+                    }
+                    type="button"
+                    className={
+                      isSelected
+                        ? 'sprig-global-search-filter sprig-global-search-filter--selected'
+                        : 'sprig-global-search-filter'
+                    }
+                    onClick={() =>
+                      toggleCategory(
+                        category.id,
+                      )
+                    }
+                    aria-pressed={
+                      isSelected
+                    }
+                  >
+                    <span aria-hidden="true">
+                      {category.icon}
+                    </span>
+
+                    <span>
+                      {category.label}
+                    </span>
+
+                    <span className="sprig-global-search-filter-count">
+                      {
+                        categoryCounts[
+                          category.id
+                        ]
+                      }
+                    </span>
+                  </button>
+                )
+              },
+            )}
+          </div>
+        </details>
       </FunctionPageTemplate>
   )
 }

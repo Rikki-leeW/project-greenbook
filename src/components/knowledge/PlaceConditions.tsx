@@ -64,7 +64,7 @@ export default function PlaceConditions({ spot, answers, onAnswers, onSave }: {
   return <div className="field-history">
     {reviewMove && <p>Moved to {lastMove.location}. Has its light or shelter changed?</p>}
     <button type="button" className="field-button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-      {showAll ? 'Hide place conditions' : reviewMove ? 'Check conditions after the move' : 'Update place conditions'}
+      {showAll ? 'Hide place conditions' : reviewMove ? 'Check conditions after the move' : 'Light, including morning or afternoon sun, and other conditions'}
     </button>
     <fieldset className="field-condition-inputs" disabled={saving}>
       <div className="field-controls">
