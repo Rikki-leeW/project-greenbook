@@ -11,6 +11,10 @@ export interface CompostBatch {
   setupId: string
   started: string
   materials: string
+  /** Latest explicitly recorded vessel-fill estimate, independent of readiness. */
+  fillLevelPercent?: number
+  /** Local calendar date on which the estimate was made (YYYY-MM-DD). */
+  fillLevelRecordedOn?: string
   sealed?: string
   finished?: string
   emptied?: string

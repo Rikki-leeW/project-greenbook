@@ -1,3 +1,4 @@
+import { normalizeCompostFillEstimates } from '../utils/compostFill'
 import type {
   GardenData,
   SavedComparison,
@@ -478,6 +479,7 @@ export function normalizeGardenData(
 
   return {
     ...cleanedData,
+    ...(cleanedData.compost ? { compost: normalizeCompostFillEstimates(cleanedData.compost) } : {}),
 
     plantStories:
       (

@@ -140,5 +140,19 @@ function load(file, requires, fetch, device) {
   assert.equal(await api.sendIncrementalGarden(code,'"4"',deleted,await api.gardenSyncFingerprint(deleted)),'"5"')
   assert.deepEqual(copy((await api.fetchLinkedGarden(code,'"4"',{localGarden:backToPc})).garden),deleted)
   assert.ok(db.prepare('SELECT SUM(length(data)) AS bytes FROM blocks').get().bytes < 4096,'old photo blobs are cleaned up')
+  const legacyBatch = { id:'bokashi-batch', setupId:'bokashi', started:'2026-12-15', materials:'scraps' }
+  const fullness = { fillLevelPercent:0, fillLevelRecordedOn:'2026-12-18' }
+  const compost = { setups:[{ id:'bokashi', name:'Bokashi', method:'Bokashi', location:'', continuous:false }],
+    batches:[{ ...legacyBatch, ...fullness }], entries:[], transfers:[], applications:[] }
+  const estimate = { ...deleted, compost }
+  calls.length = 0
+  assert.equal(await api.sendIncrementalGarden(code,'"5"',estimate,await api.gardenSyncFingerprint(estimate)),'"6"')
+  assert.equal(blocks('PUT','3').length,1,'only compost changed')
+  assert.deepEqual(copy((await phone.fetchLinkedGarden(code,'"5"',{localGarden:deleted})).garden),estimate,'an explicit zero estimate and date survive transfer')
+  const cleared = { ...estimate, compost:{ ...compost, batches:[legacyBatch] } }
+  calls.length = 0
+  assert.equal(await phone.sendIncrementalGarden(code,'"6"',cleared,await phone.gardenSyncFingerprint(cleared)),'"7"')
+  assert.equal(blocks('PUT','3').length,1,'clearing an estimate changes only compost')
+  assert.deepEqual(copy((await api.fetchLinkedGarden(code,'"6"',{localGarden:estimate})).garden),cleared,'clearing removes both fields without losing the batch')
   console.log('Incremental sync passed: migration, both directions with a single small note block, fresh join, stale revision, corrupted manifest, and photo removal.')
 })().catch(error => { console.error(error); process.exitCode=1 })

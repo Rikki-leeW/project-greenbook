@@ -121,3 +121,12 @@
 #compost-batch-history {
   scroll-margin-top: 1rem;
 }
+
+.compost-fill-panel .compost-form { max-width: 28rem; }
+.compost-fill-value { color: #395339; font-weight: 700; }
+.compost-batch-row .compost-fill-value {
+  padding: .25rem .5rem;
+  border-radius: .45rem;
+  background: #e0ead4;
+}
+.compost-fill-unknown { color: #526149; font-size: .85rem; }

@@ -5,6 +5,7 @@ import type { CompostApplication, CompostBatch, CompostEntry, CompostRecords, Co
 import type { AppPage } from '../types/navigation'
 import { localWeatherDate } from '../utils/weatherReadings'
 import { shiftWeatherDate } from '../utils/localWeatherForecast'
+import { getCompostFillEstimate, isCompostFillDate, withCompostFillEstimate } from '../utils/compostFill'
 import '../css/pages/compost.css'
 
 const emptyRecords: CompostRecords = { setups: [], batches: [], entries: [], transfers: [], applications: [] }
@@ -21,9 +22,10 @@ interface SaveProps {
   save: (garden: GardenData) => Promise<boolean>
 }
 
-function EntryForm({ children, submit, label, onCancel }: {
+function EntryForm({ children, submit, label, onCancel, clearLabel }: {
   children: ReactNode
-  submit: (form: FormData) => Promise<boolean>
+  submit: (form: FormData, clear: boolean) => Promise<boolean>
+  clearLabel?: string
   label: string
   onCancel?: () => void
 }) {
@@ -35,7 +37,8 @@ function EntryForm({ children, submit, label, onCancel }: {
     setBusy(true)
     setError('')
     try {
-      if (await submit(new FormData(element))) element.reset()
+      const clear = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'clear-estimate'
+      if (await submit(new FormData(element), clear)) element.reset()
       else setError('Could not save. Please try again.')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save. Please try again.')
@@ -46,6 +49,7 @@ function EntryForm({ children, submit, label, onCancel }: {
   return <form onSubmit={handleSubmit} className="compost-form">
     <fieldset disabled={busy}>{children}<div className="compost-row">
       <button className="primary-button" type="submit">{busy ? 'Saving.' : label}</button>
+      {clearLabel && <button className="secondary-button" type="submit" value="clear-estimate" formNoValidate>{clearLabel}</button>}
       {onCancel && <button className="secondary-button" type="button" onClick={onCancel}>Cancel</button>}
     </div></fieldset>
     {error && <p role="alert">{error}</p>}
@@ -296,6 +300,9 @@ export default function Compost({ garden, save, onNavigate, batchId, openBatch, 
             {batch.finished && ' · Finished ' + batch.finished}
             {batch.emptied && ' · Emptied ' + batch.emptied}</p>
         </section>
+        <BatchFillEstimate batch={batch} onSave={updated => update({
+          batches: records.batches.map(item => item.id === updated.id ? updated : item),
+        })} />
         <details className="compost-panel"><summary>Mostly made of {batch.materials || '— add materials'}</summary>
           <EntryForm key={batch.materials} label="Save materials" submit={form => update({ batches: updateBatch({ materials: value(form, 'materials') }) })}>
             <label>Main materials <textarea name="materials" defaultValue={batch.materials} /></label>
@@ -435,11 +442,15 @@ export default function Compost({ garden, save, onNavigate, batchId, openBatch, 
             <h2>{item.name}</h2><p>{[item.method, item.location, item.continuous && 'Continuous'].filter(Boolean).join(' · ')}</p>
             {batches.map(candidate => {
               const reminder = getReminder(candidate.id)
+              const fill = active(candidate) ? getCompostFillEstimate(candidate) : undefined
               return <div className="compost-batch-row" key={candidate.id}>
                 <button className="secondary-button" type="button" onClick={() => openBatch(candidate.id)}>{candidate.started} · {candidate.emptied ? 'Transferred out' : candidate.finished ? 'Finished' : candidate.sealed ? 'Sealed / resting' : item.continuous ? 'Continuous' : 'Filling'}</button>
                 <span>{elapsed(candidate.started, candidate.finished || candidate.emptied || localWeatherDate())} days
                   {candidate.materials && ' · ' + candidate.materials}
                   {reminder?.status === 'planned' && ' · Check ' + reminder.date}</span>
+                {active(candidate) && (fill ? <span className="compost-fill-value">
+                  Estimated {fill.percent}% full · {formatFillDate(fill.recordedOn)}
+                </span> : <span className="compost-fill-unknown">Fullness not recorded</span>)}
               </div>
             })}
             {!batches.some(active) && <details><summary>Start a batch</summary>
@@ -464,6 +475,48 @@ export default function Compost({ garden, save, onNavigate, batchId, openBatch, 
         </details>
       </>}
   </MainPageTemplate>
+}
+
+function formatFillDate(date: string): string {
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(date + 'T12:00:00Z'))
+}
+
+function BatchFillEstimate({ batch, onSave }: {
+  batch: CompostBatch
+  onSave: (updated: CompostBatch) => Promise<boolean>
+}) {
+  const fill = getCompostFillEstimate(batch)
+  const today = localWeatherDate()
+  const ended = batch.emptied ?? batch.finished
+  const latestDate = isCompostFillDate(ended) && ended < today ? ended : today
+  const earliestDate = isCompostFillDate(batch.started) && batch.started <= latestDate ? batch.started : undefined
+  const formKey = fill ? fill.percent + ':' + fill.recordedOn : 'unrecorded'
+  return <details className="compost-panel compost-fill-panel">
+    <summary>Fullness estimate{fill ? ' · ' + fill.percent + '% full' : ' · Not recorded'}</summary>
+    {fill && <p className="compost-fill-value">Last estimated on {formatFillDate(fill.recordedOn)}.</p>}
+    <p>Optional: estimate how much of this bin or chamber is filled. Fullness doesn’t tell you whether the compost is ready.</p>
+    <EntryForm key={formKey} label="Save fullness estimate" clearLabel={fill ? 'Clear fullness estimate' : undefined}
+      submit={async (form, clear) => {
+        if (clear) return onSave(withCompostFillEstimate(batch))
+        const raw = value(form, 'fill')
+        if (!raw) return fill ? onSave(withCompostFillEstimate(batch)) : true
+        const recordedOn = value(form, 'fill-date')
+        if (!isCompostFillDate(recordedOn) || (earliestDate && recordedOn < earliestDate) || recordedOn > latestDate) {
+          throw new Error('Choose a date within this batch’s recorded dates.')
+        }
+        const percent = Number(raw)
+        return onSave(withCompostFillEstimate(batch, { percent, recordedOn }))
+      }}>
+      <label>Percent full (optional)
+        <input name="fill" type="number" min="0" max="100" step="1" inputMode="numeric"
+          placeholder="e.g. 75" defaultValue={fill?.percent} />
+      </label>
+      <label>Estimated on
+        <input name="fill-date" type="date" min={earliestDate} max={latestDate} defaultValue={fill?.recordedOn ?? latestDate} />
+      </label>
+    </EntryForm>
+  </details>
 }
 
 function SetupFields({ setup }: { setup?: CompostSetup }) {
