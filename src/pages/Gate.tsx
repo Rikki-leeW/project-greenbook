@@ -76,6 +76,7 @@ interface GateProps {
   onQuickObservation: () => void
   onOpenCompostBatch: (id: string) => void
   firstPlantMoment?: ReactNode
+  gardenerNickname?: string
 
   onNavigate:
     (
@@ -518,6 +519,7 @@ export default function Gate({
   onQuickObservation,
   onOpenCompostBatch,
   firstPlantMoment,
+  gardenerNickname = '',
 
   onNavigate,
 }: GateProps) {
@@ -696,7 +698,7 @@ export default function Gate({
       className="gate-page sprig-today-page"
       headerClassName="sprig-today-header"
       eyebrow="Garden of Mine"
-      title={getGreeting()}
+      title={gardenerNickname ? <>{getGreeting()}, <bdi>{gardenerNickname}</bdi></> : getGreeting()}
       showBackToTop={false}
       headerActions={
         <button
@@ -722,7 +724,9 @@ export default function Gate({
             else if (context.kind === 'trial') onOpenTrial(context.targetId)
             else onOpenCompostBatch(context.targetId)
           } }} />}
-        {eligibleDiscovery && <SprigMoment mood="curious" line={eligibleDiscovery.line}
+        {eligibleDiscovery && <SprigMoment mood="curious" line={gardenerNickname && eligibleDiscovery.line.startsWith('Hang on…')
+          ? gardenerNickname + ', hang on…' + eligibleDiscovery.line.slice('Hang on…'.length)
+          : eligibleDiscovery.line}
           onDismiss={() => {
             setMomentClosed(true)
             insightHistory.setStatus(eligibleDiscovery.insight, 'put-aside')

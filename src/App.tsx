@@ -17,6 +17,9 @@ import AppLibrary from './components/app/AppLibrary';
 import AddEventForm from './components/forms/AddEventForm';
 import AddPlantForm from './components/forms/AddPlantForm';
 import SprigMoment from './components/sprig/SprigMoment';
+import GardenNicknameEditor from './components/sprig/GardenNicknameEditor';
+import FunctionPageTemplate from './components/templates/FunctionPageTemplate';
+import { normalizeGardenNickname, persistGardenNickname, readGardenNickname } from './utils/gardenNickname';
 import AddRecipeForm from './components/forms/AddRecipeForm';
 import AddGrowingPlaceForm from './components/forms/AddGrowingPlaceForm';
 import AddIngredientForm from './components/forms/AddIngredientForm';
@@ -400,6 +403,13 @@ function App() {
       false,
     );
 
+
+  const [gardenerNickname, setGardenerNickname] = useState(readGardenNickname);
+  function saveGardenerNickname(value: string) {
+    const nickname = normalizeGardenNickname(value);
+    setGardenerNickname(nickname);
+    return persistGardenNickname(nickname);
+  }
 
   const [isQuickObservationOpen, setIsQuickObservationOpen] = useState(false);
   const [justSavedObservationId, setJustSavedObservationId] = useState<string>();
@@ -3047,7 +3057,9 @@ function App() {
     const story = gardenData.plantStories.find(plant => plant.id === firstSprigPlant.id);
     if (!story || story.isArchived) return undefined;
     return <SprigMoment mood="celebrate"
-      line="Your first Plant Story is saved! You can pop in a photo or note whenever you like."
+      line={gardenerNickname
+        ? gardenerNickname + ', your first Plant Story is saved! You can pop in a photo or note whenever you like.'
+        : 'Your first Plant Story is saved! You can pop in a photo or note whenever you like.'}
       onDismiss={() => setFirstSprigPlant(undefined)}
       action={{ label: 'See your Plant Story', onClick: () => {
         setFirstSprigPlant(undefined);
@@ -6245,6 +6257,8 @@ function App() {
   ) {
     return (
       <Welcome
+        gardenerNickname={gardenerNickname}
+        onSaveNickname={saveGardenerNickname}
         onGuide={() => {
           setHasEnteredGarden(true);
           setActivePage('how-to-use');
@@ -6256,6 +6270,15 @@ function App() {
         }
       />
     );
+  }
+
+  if (activePage === 'garden-nickname') {
+    return <FunctionPageTemplate activePage="garden-nickname" onNavigate={handleNavigate}
+      pageId="garden-nickname-top" eyebrow="Garden of Mine" title="Your garden nickname"
+      journeyBackLabel={journeyBackLabel ? 'Back to ' + journeyBackLabel : undefined}
+      onJourneyBack={() => handleJourneyBack('gate')} showBackToTop={false}>
+      <GardenNicknameEditor name={gardenerNickname} onSave={saveGardenerNickname} />
+    </FunctionPageTemplate>;
   }
 
   if (activePage === 'compost') {
@@ -9061,6 +9084,7 @@ if (
   return (
     <>
       <Gate
+        gardenerNickname={gardenerNickname}
         firstPlantMoment={renderFirstSprigPlant('gate')}
         onOpenCompostBatch={openCompostBatch}
         onInsightHistoryChange={sprigInsightHistory => handleGardenKnowledgeDataChange({ ...gardenData, sprigInsightHistory })}

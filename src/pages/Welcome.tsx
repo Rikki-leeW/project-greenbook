@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react'
+import GardenNicknameEditor from '../components/sprig/GardenNicknameEditor'
 import welcomeBackground from '../images/backgrounds/welcome-garden-desktop.png'
 import welcomeBackgroundMobile from '../images/backgrounds/welcome-garden-mobile.png'
 
@@ -5,13 +7,19 @@ interface WelcomeProps {
   onEnter: () => void
   onGuide: () => void
   gardenName?: string
+  gardenerNickname?: string
+  onSaveNickname?: (nickname: string) => boolean
 }
 
 export default function Welcome({
   onEnter,
   onGuide,
   gardenName,
+  gardenerNickname = '',
+  onSaveNickname,
 }: WelcomeProps) {
+  const nicknameDialog = useRef<HTMLDialogElement>(null)
+  const [dialogSession, setDialogSession] = useState(0)
   const trimmedGardenName = gardenName?.trim()
   const enterLabel = trimmedGardenName
     ? `Enter ${trimmedGardenName}`
@@ -48,7 +56,7 @@ export default function Welcome({
             </div>
 
             <p className="welcome-intro">
-              Every garden tells a story.
+              {gardenerNickname ? <>Welcome, <bdi>{gardenerNickname}</bdi>.</> : 'Every garden tells a story.'}
               <br />
               <span className="welcome-intro-detail">
                 <span>You grow the garden.</span>{' '}
@@ -65,6 +73,17 @@ export default function Welcome({
           </div>
         </section>
       </div>
+      {onSaveNickname && <>
+        <button type="button" className="garden-nickname-shortcut" aria-haspopup="dialog" onClick={() => nicknameDialog.current?.showModal()}>
+          {gardenerNickname ? 'Edit your garden nickname' : 'Add a garden nickname (optional)'}
+        </button>
+        <dialog ref={nicknameDialog} className="garden-nickname-dialog" aria-labelledby="welcome-nickname-title"
+          onClose={() => setDialogSession(session => session + 1)}>
+          <h2 id="welcome-nickname-title">Your garden nickname</h2>
+          <GardenNicknameEditor key={dialogSession} name={gardenerNickname} onSave={onSaveNickname}
+            onFinish={() => nicknameDialog.current?.close()} />
+        </dialog>
+      </>}
     </main>
   )
 }

@@ -604,6 +604,7 @@ export const sprigNavigation:
       title: 'Settings and Safety',
       items: [
         { id: 'backup-restore', label: 'Backup & Restore', icon: '💾', status: 'live', page: 'backup', note: 'Keep a safe portable copy of your whole Sprig garden' },
+        { id: 'garden-nickname', label: 'Your garden nickname', icon: '🌱', status: 'live', page: 'garden-nickname', note: 'Choose what Sprig calls you on this device' },
         { id: 'settings', label: 'Settings', icon: '⚙️', status: 'coming-later' },
       ],
     },

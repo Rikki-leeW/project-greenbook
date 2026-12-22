@@ -22,5 +22,6 @@ export type AppPage =
   | 'sprig-smart'
   | 'library'
   | 'backup'
+  | 'garden-nickname'
   | 'how-to-use'
   | 'archives'
