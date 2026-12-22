@@ -644,8 +644,8 @@
 .today-insight-panel .plant-smart-comparison-summary-copy strong { font-size: .94rem; }
 .today-insight-panel .plant-smart-comparison-summary-action { margin-inline-start: 0; }
 .today-insight-sprig {
-  display: block; width: 34px; height: 43px; flex: 0 0 auto;
-  margin-inline-start: auto; overflow: hidden; pointer-events: none;
+  display: block; width: 46px; height: 58px; flex: 0 0 auto;
+  margin-block: -7.5px; margin-inline-start: auto; overflow: hidden; pointer-events: none;
 }
 .today-insight-sprig:not(.is-celebrating) { transform: scaleX(-1); }
 @media (prefers-reduced-motion: no-preference) {
