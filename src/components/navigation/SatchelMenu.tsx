@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { GardenNicknameContext } from '../sprig/gardenNicknameContext'
 import type {
   AppPage,
 } from '../../types/navigation'
@@ -28,6 +30,9 @@ export default function SatchelMenu({
   onNavigate,
 }: SatchelMenuProps) {
   const dialogRef = useModalDialog<HTMLElement>(onClose, isOpen)
+  const nickname = useContext(GardenNicknameContext).replace(/[\s’'.,!?;:…]+$/u, '').trim()
+  const dashboard = sprigNavigation.flatMap(section => section.items).find(item => item.page === 'gate')
+
 
   if (!isOpen) {
     return null
@@ -60,7 +65,7 @@ export default function SatchelMenu({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Garden of Mine Satchel"
+      aria-labelledby="garden-satchel-title"
       onClick={
         onClose
       }
@@ -131,10 +136,8 @@ export default function SatchelMenu({
             </p>
 
 
-            <h2
-              style={{ margin: 0 }}
-            >
-              Satchel
+            <h2 id="garden-satchel-title" style={{ margin: 0 }}>
+              {nickname ? <><bdi>{nickname}{/s$/i.test(nickname) ? '’' : '’s'}</bdi> Satchel</> : 'Satchel'}
             </h2>
 
 
@@ -163,10 +166,16 @@ export default function SatchelMenu({
           </button>
         </div>
 
+        {dashboard && <button
+          className="garden-satchel-item garden-satchel-dashboard"
+          data-dialog-initial-focus
+          type="button"
+          onClick={() => openSprigNavigationItem(dashboard, handleNavigate)}
+        ><span aria-hidden="true">{dashboard.icon}</span> Dashboard</button>}
+
         {searchItem?.page && (
           <button
             className="garden-satchel-search"
-            data-dialog-initial-focus
             type="button"
             onClick={() => handleNavigate(searchItem.page!)}
             aria-label="Search Garden of Mine"
@@ -226,7 +235,7 @@ export default function SatchelMenu({
 
 
                 <div>
-                  {section.items.map(
+                  {section.items.filter(item => item.page !== 'gate').map(
                     (
                       item,
                     ) => {

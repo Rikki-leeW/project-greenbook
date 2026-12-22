@@ -126,7 +126,7 @@ export const sprigNavigation:
       title: 'Start here',
       items: [
         { id: 'garden-map', label: 'Map', icon: '🗺️', status: 'live', page: 'growing-places', openMap: true, note: 'Lay out beds, orchards and patches, and add several plants or a whole block at once' },
-        { id: 'today-in-the-garden', label: 'Today’s Dashboard', icon: '🌿', status: 'live', page: 'gate', note: 'Your garden overview and quick actions' },
+        { id: 'today-in-the-garden', label: 'Dashboard', icon: '🌿', status: 'live', page: 'gate', note: 'Your garden overview and quick actions' },
         { id: 'help', label: 'How to use Garden of Mine', icon: '🌿', status: 'live', page: 'how-to-use', note: 'Take a first tour with Sprig' },
       ],
     },

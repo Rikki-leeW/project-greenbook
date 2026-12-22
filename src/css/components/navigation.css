@@ -370,3 +370,12 @@ body:has(.form-backdrop) .garden-satchel-toggle {
 .garden-satchel-item:hover:enabled {
   background: rgba(255, 253, 247, 0.52);
 }
+
+.garden-satchel-heading #garden-satchel-title { overflow-wrap: anywhere; }
+.garden-satchel-dashboard {
+  padding-inline: 10px;
+  border: 1px solid #b8c5a8;
+  border-radius: 10px;
+  background: #edf3e5;
+  font-weight: 800;
+}

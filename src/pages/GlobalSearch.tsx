@@ -631,7 +631,7 @@ export default function GlobalSearch({
       }
       pageId="global-search-top"
       className="garden-category-page sprig-global-search-page"
-      journeyBackLabel="Today"
+      journeyBackLabel="Dashboard"
       onJourneyBack={() =>
       handleNavigateAway(
       'gate',

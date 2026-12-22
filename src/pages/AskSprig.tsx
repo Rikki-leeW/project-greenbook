@@ -199,7 +199,7 @@ export default function AskSprig(props: AskSprigProps) {
       className="garden-category-page sprig-smart-page ask-sprig-page"
       journeyBackLabel={props.journeyBackLabel ?? 'Back'}
       onJourneyBack={props.onBack}
-      homeLabel="Today"
+      homeLabel="Dashboard"
       onHome={() => props.onNavigate('gate')}
       navigationAriaLabel="Ask Sprig navigation"
       eyebrow="The Garden Keeper"

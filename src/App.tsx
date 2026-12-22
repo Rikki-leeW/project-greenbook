@@ -1,3 +1,4 @@
+import { GardenNicknameContext } from './components/sprig/gardenNicknameContext';
 import Archives from './pages/Archives';
 import { readSprigTrialLink } from './utils/sprigTrialAi';
 import {
@@ -209,7 +210,10 @@ interface SprigJourneyState {
 }
 
 
-function App() {
+function AppContent({ gardenerNickname, saveGardenerNickname }: {
+  gardenerNickname: string;
+  saveGardenerNickname: (value: string) => boolean;
+}) {
 
   /* =======================================
      GARDEN DATA
@@ -404,13 +408,6 @@ function App() {
       false,
     );
 
-
-  const [gardenerNickname, setGardenerNickname] = useState(readGardenNickname);
-  function saveGardenerNickname(value: string) {
-    const nickname = normalizeGardenNickname(value);
-    setGardenerNickname(nickname);
-    return persistGardenNickname(nickname);
-  }
 
   const [isQuickObservationOpen, setIsQuickObservationOpen] = useState(false);
   const [justSavedObservationId, setJustSavedObservationId] = useState<string>();
@@ -9421,5 +9418,20 @@ if (
   );
 }
 
+
+function App() {
+  const [gardenerNickname, setGardenerNickname] = useState(readGardenNickname);
+  function saveGardenerNickname(value: string) {
+    const nickname = normalizeGardenNickname(value);
+    setGardenerNickname(nickname);
+    return persistGardenNickname(nickname);
+  }
+
+  return (
+    <GardenNicknameContext.Provider value={gardenerNickname}>
+      <AppContent gardenerNickname={gardenerNickname} saveGardenerNickname={saveGardenerNickname} />
+    </GardenNicknameContext.Provider>
+  );
+}
 
 export default App;
