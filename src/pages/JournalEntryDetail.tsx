@@ -34,6 +34,7 @@ type DurationUnit =
 
 
 interface JournalEntryDetailProps {
+    sprigSupport?: import('react').ReactNode;
     event: GardenEvent;
     events: GardenEvent[];
     onOpenEvent: (id: string) => void;
@@ -438,6 +439,7 @@ function makeSafeFileName(
 
 export default function JournalEntryDetail({
     event,
+    sprigSupport,
     events,
     onOpenEvent,
     weatherReadings,
@@ -1145,6 +1147,7 @@ export default function JournalEntryDetail({
       onHome={onOpenJournal}
       navigationAriaLabel="Journal record navigation"
     >
+                {sprigSupport}
                 <label className="garden-weather-option"><input type="checkbox" checked={showWeather}
                     onChange={change => setShowWeather(change.target.checked)} /> View weather for this entry</label>
                 {showWeather && <>

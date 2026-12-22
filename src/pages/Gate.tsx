@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import SprigMoment from '../components/sprig/SprigMoment'
-import { getSprigContextMoment, getSprigDiscovery, readSprigContextMemory, resolveSprigContextMoment, type SprigDiscovery } from '../utils/sprigMoments'
+import { getSprigContextMoment, getSprigDiscovery, getSprigSetbackMoment, readSprigContextMemory, resolveSprigContextMoment, type SprigDiscovery } from '../utils/sprigMoments'
 import FunctionPageTemplate from '../components/templates/FunctionPageTemplate'
 import { gardenMapHash } from '../components/navigation/appNavigation'
 import { InsightArchive, InsightControls, getSprigInsightHistory } from '../components/sprig/SprigInsightHistory'
@@ -75,6 +75,8 @@ interface GateProps {
   onOpenHarvest: (id: string) => void
   onQuickObservation: () => void
   onOpenCompostBatch: (id: string) => void
+  onOpenSetbackEvent: (id: string) => void
+  onOpenSetbackNote: (id: string) => void
   firstPlantMoment?: ReactNode
   gardenerNickname?: string
 
@@ -518,6 +520,8 @@ export default function Gate({
   onOpenHarvest,
   onQuickObservation,
   onOpenCompostBatch,
+  onOpenSetbackEvent,
+  onOpenSetbackNote,
   firstPlantMoment,
   gardenerNickname = '',
 
@@ -538,9 +542,12 @@ export default function Gate({
   const [comparison, setComparison] = useState<SprigDiscovery | null>(null)
   const [momentClosed, setMomentClosed] = useState(false)
   const [contextMemory, setContextMemory] = useState(readSprigContextMemory)
-  const discovery = !momentClosed && !comparison ? getSprigDiscovery(gardenData, new Set()) : undefined
+  const setback = !firstPlantMoment && !momentClosed && !comparison
+    ? getSprigSetbackMoment(gardenData, contextMemory, getLocalDateKey(new Date()))
+    : undefined
+  const discovery = !setback && !momentClosed && !comparison ? getSprigDiscovery(gardenData, new Set()) : undefined
   const eligibleDiscovery = !firstPlantMoment && discovery && !insightHistory.entries[discovery.insight.id] ? discovery : undefined
-  const context = !firstPlantMoment && !eligibleDiscovery && !comparison && !momentClosed
+  const context = !firstPlantMoment && !setback && !eligibleDiscovery && !comparison && !momentClosed
     ? getSprigContextMoment(gardenData, contextMemory, getLocalDateKey(new Date()))
     : undefined
 
@@ -716,6 +723,19 @@ export default function Gate({
         </button>
 
         {firstPlantMoment}
+        {setback && <SprigMoment mood="peek" line={setback.line}
+          onDismiss={() => {
+            setMomentClosed(true)
+            setContextMemory(resolveSprigContextMoment(contextMemory, setback.id))
+          }}
+          action={{ label: setback.actionLabel, onClick: () => {
+            setMomentClosed(true)
+            setContextMemory(resolveSprigContextMoment(contextMemory, setback.id))
+            if (setback.kind === 'poor-harvest') onOpenHarvest(setback.targetId)
+            else if (setback.kind === 'garden-event') onOpenSetbackEvent(setback.targetId)
+            else if (setback.kind === 'garden-note') onOpenSetbackNote(setback.targetId)
+            else onOpenPlant(setback.targetId)
+          } }} />}
         {context && <SprigMoment mood={context.kind === 'trial' ? 'curious' : 'peek'} line={context.line}
           onDismiss={() => setContextMemory(resolveSprigContextMoment(contextMemory, context.id))}
           action={{ label: context.actionLabel, onClick: () => {

@@ -116,3 +116,44 @@ localStorage.value = 'null'
 assert.deepEqual(readSprigContextMemory().seen, [])
 delete global.localStorage
 console.log('A single local Sprig plan/trial/compost moment honors saved evidence, timeframe, recency, dismissals, and cross-type cooldown.')
+
+const { getSprigSetbackMoment, poorHarvestLine } = load('src/utils/sprigMoments.ts')
+const observation = { id: 'obs1', type: 'observation', title: 'Spotted aphids on new growth', date, plantStoryIds: ['plant1'] }
+const treatment = { id: 't1', type: 'treated', title: 'Treatment log', treatmentReason: 'Aphids', date: '2026-12-20', plantStoryIds: ['plant1'] }
+const setback = (data = {}, memory = { seen: [] }, target) =>
+  getSprigSetbackMoment({ plantStories: [], events: [], harvests: [], ...data }, memory, date, target, now)
+assert.equal(setback({ harvests: [harvest('small', { measurementAmount: 1 })] }), undefined)
+const poor = harvest('poor', { quality: 'poor', cropDescription: 'Volunteer potato' })
+assert.equal(setback({ harvests: [poor] }).targetId, 'poor')
+assert.match(sprigHarvestLine(poor), /didn’t turn out/)
+assert.doesNotMatch(sprigHarvestLine(poor), /Not bad|Look at that/)
+assert.match(poorHarvestLine({ ...poor, plantOutcome: 'more-expected' }), /next picking/)
+assert.equal(find([first, { ...second, quality: 'poor' }]), undefined)
+assert.equal(setback({ harvests: [{ ...poor, date: '2026-12-12' }] }), undefined)
+assert.equal(setback({ harvests: [{ ...poor, date: '2026-12-22' }] }), undefined)
+assert.match(setback({ events: [observation] }).line, /live pests or fresh damage/)
+assert.match(setback({ events: [observation, treatment] }).line, /logged a treatment/)
+assert.doesNotMatch(setback({ events: [observation, { ...treatment, plantStoryIds: ['different-plant'] }] }).line, /logged a treatment/)
+assert.doesNotMatch(setback({ events: [observation, { ...treatment, treatmentReason: 'spider mites' }] }).line, /logged a treatment/)
+assert.doesNotMatch(setback({ events: [observation, { ...treatment, date: '2026-12-22' }] }).line, /logged a treatment/)
+assert.match(setback({ events: [treatment] }).line, /product label/)
+assert.equal(setback({ events: [{ ...treatment, treatmentReason: 'Just in case, to prevent aphids' }] }), undefined)
+for (const title of ['No aphids today', 'Could be aphids?', 'Maybe aphids', 'A guide to aphids', 'Aphids on leaves?', 'Aphids not found']) {
+  assert.equal(setback({ events: [{ ...observation, title }] }), undefined, title)
+}
+assert.equal(setback({ events: [{ ...observation, type: 'note' }] }).kind, 'garden-event')
+const quickNote = { id: 'n1', kind: 'observation', body: 'Saw aphids on lettuce' }
+assert.equal(setback({ gardenNotes: [quickNote] }), undefined)
+assert.equal(setback({ gardenNotes: [quickNote] }, undefined, { kind: 'garden-note', targetId: 'n1' }).kind, 'garden-note')
+assert.equal(setback({ gardenNotes: [{ ...quickNote, noteDate: date }] }).kind, 'garden-note')
+assert.equal(setback({ gardenNotes: [{ ...quickNote, noteDate: date, importSource: { batchId: 'im1' } }] }), undefined)
+assert.equal(setback({ events: [{ ...observation, title: 'Aphids on the underside' }] }).kind, 'garden-event')
+assert.equal(setback({ events: [observation] }, { seen: ['garden-event:obs1'] }), undefined)
+assert.equal(setback({ events: [observation] }, { seen: [], lastResolved: now }), undefined)
+assert.equal(setback({ events: [observation, treatment] }, undefined, { kind: 'garden-event', targetId: 't1' }).targetId, 't1')
+const lost = { id: 'plant1', status: 'failed', completedAt: date }
+assert.equal(setback({ plantStories: [lost] }).kind, 'plant-loss')
+const lineage = { id: 'lin', sourcePlantStoryId: 'plant1', date, allocations: [{ outcome: 'failed', quantity: 1 }] }
+assert.equal(setback({ plantStories: [lost], plantStoryLineageEvents: [lineage] }).id, 'plant-loss:lin')
+assert.equal(setback({ plantStories: [{ ...lost, isArchived: true }], plantStoryLineageEvents: [lineage] }), undefined)
+console.log('Setbacks: explicit poor ratings and losses, cautious positive pest observations, only matched recorded treatment, date limits and repeat guard passed.')

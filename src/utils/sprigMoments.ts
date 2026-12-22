@@ -45,7 +45,7 @@ export function getSprigDiscovery(data: Pick<GardenData, 'plantStories' | 'harve
   const stories = new Map(data.plantStories.map(story => [story.id, story]))
   const recent: Candidate[] = []
   for (const record of data.harvests) {
-    if (record.plantStoryIds.length > 1 || record.harvestType === 'secondary') continue
+    if (record.plantStoryIds.length > 1 || record.harvestType === 'secondary' || record.quality === 'poor') continue
     const storyId = record.plantStoryIds[0]
     const story = storyId ? stories.get(storyId) : undefined
     const label = story?.plantName.trim() || record.cropDescription?.trim() || ''
@@ -98,6 +98,7 @@ export function getSprigDiscovery(data: Pick<GardenData, 'plantStories' | 'harve
 }
 
 export function sprigHarvestLine(harvest: HarvestRecord) {
+  if (harvest.quality === 'poor') return poorHarvestLine(harvest)
   if (explicitlyVolunteer(harvest)) return 'Not bad for something you didn’t plant!'
   const measured = quantity(harvest)
   return measured ? 'Look at that! ' + measured.display + ' from your garden.' : 'Look at that! You brought something in from the garden.'
@@ -129,6 +130,8 @@ export type SprigContextMoment = {
 export type SprigContextMemory = { lastResolved?: number; seen: string[] }
 const CONTEXT_MEMORY_KEY = 'gom-sprig-context-moments-v1'
 const CONTEXT_COOLDOWN_DAYS = 7
+const contextCoolingDown = (memory: SprigContextMemory, now: number) => memory.lastResolved !== undefined &&
+  now >= memory.lastResolved && now - memory.lastResolved < CONTEXT_COOLDOWN_DAYS * DAY_MS
 const dayStamp = (date: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined
   const stamp = usableDate(date)
@@ -162,8 +165,7 @@ export function getSprigContextMoment(
   now = Date.now(),
 ): SprigContextMoment | undefined {
   const stamp = dayStamp(today)
-  if (stamp === undefined || (memory.lastResolved !== undefined && now >= memory.lastResolved &&
-      now - memory.lastResolved < CONTEXT_COOLDOWN_DAYS * DAY_MS)) return undefined
+  if (stamp === undefined || contextCoolingDown(memory, now)) return undefined
   const seen = new Set(memory.seen)
 
   const nextPlans = data.plans.filter(plan => {
@@ -212,4 +214,124 @@ export function getSprigContextMoment(
     id: 'compost:' + batch.id, kind: 'compost', targetId: batch.id, date: batch.finished, actionLabel: 'Open compost',
     line: 'You marked a batch in ' + setup.name.trim() + ' finished. If you use it in a bed, you can record where it went.',
   }
+}
+
+export type SprigSetback = {
+  id: string
+  kind: 'poor-harvest' | 'garden-event' | 'garden-note' | 'plant-loss'
+  targetId: string
+  date: string
+  line: string
+  actionLabel: string
+}
+
+type SetbackRecords = Pick<GardenData, 'harvests' | 'events' | 'plantStories' | 'plantStoryLineageEvents' | 'gardenNotes'>
+type SetbackEvent = GardenData['events'][number]
+type SetbackTarget = Pick<SprigSetback, 'kind' | 'targetId'>
+const pestNames = /(?:aphids?|spider mites?|two[- ]spotted mites?|whitefl(?:y|ies)|cabbage (?:moths?|white caterpillars?|loopers?)|looper caterpillars?|mealybugs?|thrips|slugs?|snails?|scale insects?)/i
+const uncertainty = /[?]|\b(?:no|not|never|perhaps|maybe|suspect(?:ed)?|possibly|probably|could|might|prevent(?:ive|ion|atively)?|avoid|unsure|unclear|without|look(?:ing)? for)\b/i
+function foundPest(event: SetbackEvent, treated: boolean): string | undefined {
+  const snippets = treated
+    ? [event.treatmentReason ?? '']
+    : [event.title, event.notes ?? '']
+  for (const snippet of snippets) {
+    const text = snippet.trim()
+    if (!text || uncertainty.test(text)) continue
+    const match = new RegExp('^\\s*(?:i\\s+)?(?:(?:saw|found|spotted|observed)\\s+(?:some\\s+)?|(?:for\\s+)?)('
+      + pestNames.source + ')(?=$|[.:!,;\\s])', 'i').exec(text)
+    if (!match) continue
+    const suffix = text.slice(match[0].length).trim()
+    if (suffix && !/^[.:!,;]|^(?:on|under|in|along|around)\b/i.test(suffix)) continue
+    return match[1].toLowerCase()
+  }
+}
+
+export const poorHarvestLine = (harvest: HarvestRecord) =>
+  harvest.plantOutcome === 'still-producing' || harvest.plantOutcome === 'more-expected'
+    ? 'That picking was a rough one. You’re still expecting more, so check whether the next picking looks any different.'
+    : 'That harvest didn’t turn out as you’d hoped. If you note what made it disappointing, you’ll have something to compare next time.'
+
+const hasActivity = (event: SetbackEvent, activity: SetbackEvent['type']) =>
+  event.type === activity || event.activityTypes?.includes(activity)
+
+function supportForEvent(event: SetbackEvent, events: SetbackEvent[]): SprigSetback | undefined {
+  const treated = hasActivity(event, 'treated')
+  if (!treated && !hasActivity(event, 'observation') && !hasActivity(event, 'note')) return undefined
+  const pest = foundPest(event, Boolean(treated))
+  if (!pest) return undefined
+  const observationDay = dayStamp(event.date)
+  const samePlantTreatment = !treated && observationDay !== undefined && event.plantStoryIds.length === 1 &&
+    events.some(previous => {
+      const prior = dayStamp(previous.date)
+      return previous.id !== event.id && hasActivity(previous, 'treated') && prior !== undefined &&
+        observationDay >= prior && observationDay - prior <= 14 * DAY_MS &&
+        previous.plantStoryIds.length === 1 && previous.plantStoryIds[0] === event.plantStoryIds[0] &&
+        foundPest(previous, true) === pest
+    })
+  const line = treated
+    ? 'You logged a treatment for ' + pest + '. At your next check, look for live pests or fresh damage. Follow the product label if you used one.'
+    : samePlantTreatment
+      ? 'You spotted ' + pest + ' and logged a treatment for this plant. Look for live pests or fresh damage next time to see what changed.'
+      : 'Good spot noticing ' + pest + '. Next time you’re out there, check for live pests or fresh damage and confirm what you’re seeing.'
+  return { id: 'garden-event:' + event.id, kind: 'garden-event', targetId: event.id, date: event.date,
+    line, actionLabel: 'Open journal entry' }
+}
+
+export function getSprigSetbackMoment(
+  data: SetbackRecords, memory: SprigContextMemory, today: string, target?: SetbackTarget, now = Date.now(),
+): SprigSetback | undefined {
+  const stamp = dayStamp(today)
+  if (stamp === undefined || contextCoolingDown(memory, now)) return undefined
+  const seen = new Set(memory.seen)
+  const fresh = (date: string) => {
+    const days = calendarDays(date, stamp)
+    return days !== undefined && days <= 0 && days >= -7
+  }
+  const matches = (kind: SprigSetback['kind'], id: string) =>
+    !seen.has(kind + ':' + id) && (!target || target.kind === kind && target.targetId === id)
+  const moments: SprigSetback[] = []
+  for (const h of data.harvests) {
+    if (h.quality === 'poor' && fresh(h.date) && matches('poor-harvest', h.id)) {
+      moments.push({ id: 'poor-harvest:' + h.id, kind: 'poor-harvest', targetId: h.id,
+        date: h.date, line: poorHarvestLine(h), actionLabel: 'Open harvest' })
+    }
+  }
+  for (const event of data.events) {
+    if (fresh(event.date) && matches('garden-event', event.id)) {
+      const moment = supportForEvent(event, data.events)
+      if (moment) moments.push(moment)
+    }
+  }
+  for (const note of data.gardenNotes ?? []) {
+    if (note.kind !== 'observation' || note.importSource || !matches('garden-note', note.id)) continue
+    // Undated observations can get an immediate acknowledgment, not a dated
+    // Today reminder or a retrospective comparison against a treatment.
+    const date = note.noteDate ?? (target?.kind === 'garden-note' ? today : '')
+    if (!fresh(date)) continue
+    const links = note.noteDate ? new Set((note.relationships ?? []).filter(item => item.targetType === 'plant-story').map(item => item.targetId)) : new Set<string>()
+    const moment = supportForEvent({ id: note.id, type: 'observation', date, title: note.title ?? '',
+      notes: note.body, plantStoryIds: [...links] }, data.events)
+    if (moment) moments.push({ ...moment, id: 'garden-note:' + note.id, kind: 'garden-note', actionLabel: 'Open observation' })
+  }
+  const availablePlants = new Set(data.plantStories.filter(plant => !plant.isArchived).map(plant => plant.id))
+  const batchLossStories = new Set((data.plantStoryLineageEvents ?? []).filter(event =>
+    fresh(event.date) && event.allocations.some(a => a.outcome === 'failed' && a.quantity > 0),
+  ).map(event => event.sourcePlantStoryId))
+  for (const plant of data.plantStories) {
+    if (plant.status === 'failed' && plant.completedAt && fresh(plant.completedAt) &&
+        !plant.isArchived && !batchLossStories.has(plant.id) && matches('plant-loss', plant.id)) {
+      moments.push({ id: 'plant-loss:' + plant.id, kind: 'plant-loss', targetId: plant.id,
+        date: plant.completedAt, line: 'Sorry that planting didn’t make it. If you remember what changed beforehand, it’s worth a quick note for next time.',
+        actionLabel: 'Open Plant Story' })
+    }
+  }
+  for (const event of data.plantStoryLineageEvents ?? []) {
+    if (fresh(event.date) && matches('plant-loss', event.id) && availablePlants.has(event.sourcePlantStoryId) &&
+        event.allocations.some(allocation => allocation.outcome === 'failed' && allocation.quantity > 0)) {
+      moments.push({ id: 'plant-loss:' + event.id, kind: 'plant-loss', targetId: event.sourcePlantStoryId,
+        date: event.date, line: 'Losing part of a planting is frustrating. If you spotted a change just before it happened, a quick note can help next time.',
+        actionLabel: 'Open Plant Story' })
+    }
+  }
+  return moments.sort((a, b) => b.date.localeCompare(a.date))[0]
 }

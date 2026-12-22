@@ -1206,7 +1206,7 @@ export default function HarvestDetail({
         <p role="status"><strong>Harvest saved.</strong>{' '}{matchingPlants.length ? 'Add more photos or details now or later.' : 'Add details or link a Plant Story now or later.'}</p>
         <button type="button" className="field-button" onClick={() => onEdit(harvest)}>Add details</button>
       </div>}
-      {justQuickSaved && showQuickSprig && <SprigMoment mood="celebrate" line={sprigHarvestLine(harvest)}
+      {justQuickSaved && showQuickSprig && <SprigMoment mood={harvest.quality === 'poor' ? 'peek' : 'celebrate'} line={sprigHarvestLine(harvest)}
         potatoBasket={canonicalCropKey(matchingPlants[0]?.plantName || (harvest.cropDescription ?? '').replace(/^(volunteer|accidental|self[- ]sown)\s+/i, '')) === 'potato'}
         onDismiss={onDismissQuickSprig} />}
       {matchingPlants.length === 1 && <button type="button" className="field-button" onClick={() => {

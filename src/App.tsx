@@ -20,6 +20,7 @@ import SprigMoment from './components/sprig/SprigMoment';
 import GardenNicknameEditor from './components/sprig/GardenNicknameEditor';
 import FunctionPageTemplate from './components/templates/FunctionPageTemplate';
 import { normalizeGardenNickname, persistGardenNickname, readGardenNickname } from './utils/gardenNickname';
+import { getSprigSetbackMoment, readSprigContextMemory, resolveSprigContextMoment, type SprigSetback } from './utils/sprigMoments';
 import AddRecipeForm from './components/forms/AddRecipeForm';
 import AddGrowingPlaceForm from './components/forms/AddGrowingPlaceForm';
 import AddIngredientForm from './components/forms/AddIngredientForm';
@@ -416,6 +417,28 @@ function App() {
   const [firstSprigPlant, setFirstSprigPlant] = useState<{ id: string; page: 'gate' | 'plants' }>();
   const [justSavedHarvestId, setJustSavedHarvestId] = useState<string>();
   const [sprigHarvestDismissed, setSprigHarvestDismissed] = useState<string>();
+  const [justSavedSetback, setJustSavedSetback] = useState<SprigSetback>();
+
+  function registerSavedSetback(garden: GardenData, kind: SprigSetback['kind'], targetId: string) {
+    const day = new Date();
+    const ymd = [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
+    const memory = readSprigContextMemory();
+    const setback = getSprigSetbackMoment(garden, memory, ymd, { kind, targetId });
+    if (setback) {
+      resolveSprigContextMoment(memory, setback.id);
+      setJustSavedSetback(setback);
+    }
+    return setback;
+  }
+  function renderSavedPestSupport(setback: SprigSetback) {
+    return <SprigMoment mood="peek" line={setback.line}
+      onDismiss={() => setJustSavedSetback(undefined)}
+      action={{ label: 'Pest and plant care', onClick: () => {
+        setJustSavedSetback(undefined);
+        window.location.hash = 'sprig-planting-soil-care';
+        handleNavigate('calendar');
+      } }} />;
+  }
   const [sprigGalleryTipDismissed, setSprigGalleryTipDismissed] = useState(() => {
     try { return localStorage.getItem('gom-sprig-gallery-observation-tip-dismissed') === '1'; } catch { return false; }
   });
@@ -4907,9 +4930,11 @@ function App() {
       updatedGardenData,
     );
 
-    saveGardenData(
-      updatedGardenData,
-    );
+    void saveGardenData(updatedGardenData).then(saved => {
+      if (saved && !eventAlreadyExists && openJournalAfterSave) {
+        registerSavedSetback(updatedGardenData, 'garden-event', newEvent.id);
+      }
+    });
 
     setIsAddEventOpen(
       false,
@@ -5662,7 +5687,13 @@ function App() {
   function handleAddHarvest(newHarvest: HarvestRecord) {
     const updatedGardenData = gardenWithNewHarvest(newHarvest);
     setGardenData(updatedGardenData);
-    saveGardenData(updatedGardenData);
+    void saveGardenData(updatedGardenData).then(saved => {
+      if (saved && newHarvest.quality === 'poor' && registerSavedSetback(updatedGardenData, 'poor-harvest', newHarvest.id)) {
+        setJustSavedHarvestId(newHarvest.id);
+        setSprigHarvestDismissed(undefined);
+        handleOpenHarvestRecord(newHarvest.id, true);
+      }
+    });
   }
 
 
@@ -5726,9 +5757,12 @@ function App() {
       updatedGardenData,
     )
 
-    saveGardenData(
-      updatedGardenData,
-    )
+    void saveGardenData(updatedGardenData).then(saved => {
+      if (saved && newHarvest.quality === 'poor' && registerSavedSetback(updatedGardenData, 'poor-harvest', newHarvest.id)) {
+        setJustSavedHarvestId(newHarvest.id);
+        setSprigHarvestDismissed(undefined);
+      }
+    })
 
     setPlanToRecord(
       null,
@@ -6307,7 +6341,9 @@ function App() {
       <>
         <HarvestDetail
           justQuickSaved={justSavedHarvestId === selectedHarvest.id}
-          showQuickSprig={sprigHarvestDismissed !== selectedHarvest.id}
+          showQuickSprig={sprigHarvestDismissed !== selectedHarvest.id &&
+            (selectedHarvest.quality !== 'poor' ||
+              (justSavedSetback?.kind === 'poor-harvest' && justSavedSetback.targetId === selectedHarvest.id))}
           onDismissQuickSprig={() => setSprigHarvestDismissed(selectedHarvest.id)}
           harvest={
             selectedHarvest
@@ -6449,6 +6485,8 @@ function App() {
     return (
       <>
         <JournalEntryDetail
+          sprigSupport={justSavedSetback?.kind === 'garden-event' && justSavedSetback.targetId === selectedEvent.id
+            ? renderSavedPestSupport(justSavedSetback) : undefined}
           events={gardenData.events}
           onOpenEvent={handleOpenJournalRecord}
           weatherReadings={gardenData.weatherReadings ?? []}
@@ -8219,6 +8257,8 @@ if (
       <>
         <GardenKnowledge
           justSavedObservationId={justSavedObservationId}
+          sprigSupport={justSavedSetback?.kind === 'garden-note'
+            ? { id: justSavedSetback.targetId, content: renderSavedPestSupport(justSavedSetback) } : undefined}
           view={
             knowledgeView
           }
@@ -9087,6 +9127,8 @@ if (
         gardenerNickname={gardenerNickname}
         firstPlantMoment={renderFirstSprigPlant('gate')}
         onOpenCompostBatch={openCompostBatch}
+        onOpenSetbackEvent={handleOpenJournalRecord}
+        onOpenSetbackNote={id => handleOpenKnowledgeRecord('garden-note', id)}
         onInsightHistoryChange={sprigInsightHistory => handleGardenKnowledgeDataChange({ ...gardenData, sprigInsightHistory })}
         gardenData={
           gardenData
@@ -9170,6 +9212,7 @@ if (
             setGardenData(next);
             setIsQuickObservationOpen(false);
             setJustSavedObservationId(note.id);
+            registerSavedSetback(next, 'garden-note', note.id);
             handleOpenKnowledgeRecord('garden-note', note.id);
             return true;
           }}
@@ -9188,6 +9231,7 @@ if (
             const next = gardenWithNewHarvest(harvest);
             if (!await saveGardenData(next)) throw new Error('Harvest not saved');
             setGardenData(next);
+            if (harvest.quality === 'poor') registerSavedSetback(next, 'poor-harvest', harvest.id);
             setJustSavedHarvestId(harvest.id);
             setSprigHarvestDismissed(undefined);
             handleCloseHarvestEditor();
