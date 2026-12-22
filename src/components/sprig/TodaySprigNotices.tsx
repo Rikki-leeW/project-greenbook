@@ -24,15 +24,20 @@ function harvestKind(insight: SprigInsight) {
   return null
 }
 
-/** Group only genuinely equivalent single-story timing observations. Exact
- * factual text and action shapes must agree; IDs stay isolated for history. */
-function groupTodayInsights(insights: SprigInsight[]): SprigInsight[][] {
+function plantKey(value?: string) {
+  return (value ?? '').trim().toLocaleLowerCase().replace(/\s+/gu, ' ')
+}
+
+/** Group cards asking the same timing question about the same crop/variety.
+ * Differences in dates or numbers stay attached to the individual stories. */
+function groupTodayInsights(garden: GardenData, insights: SprigInsight[]): SprigInsight[][] {
   const groups: SprigInsight[][] = []
   const byMeaning = new Map<string, SprigInsight[]>()
   for (const insight of insights) {
     const kind = harvestKind(insight)
     const story = insight.plantStoryIds?.length === 1 ? insight.plantStoryIds[0] : undefined
-    if (!kind || !story || insight.evidence.length !== 1 ||
+    const plant = singleStory(garden, insight)
+    if (!kind || !story || !plant || !plantKey(plant.plantName) || insight.evidence.length !== 1 ||
         insight.evidence[0].recordType !== 'plant-story' ||
         insight.evidence[0].recordId !== story ||
         insight.actions?.some(a => a.type === 'open-plant' && a.plantStoryId !== story)) {
@@ -40,8 +45,8 @@ function groupTodayInsights(insights: SprigInsight[]): SprigInsight[][] {
       continue
     }
     const evidence = insight.evidence[0]
-    const key = JSON.stringify([kind, insight.family, insight.strength, insight.title, insight.message,
-      insight.reasoning, insight.relevantDate, evidence.label, evidence.detail,
+    const key = JSON.stringify([kind, plantKey(plant.plantName), plantKey(plant.variety),
+      plantKey(evidence.label), insight.family, insight.title,
       insight.actions?.map(a => [a.type, a.label, a.gardenTrialId, a.plantStoryIds])])
     const existing = byMeaning.get(key)
     if (existing && !existing.some(item => item.plantStoryIds?.[0] === story)) existing.push(insight)
@@ -75,27 +80,53 @@ function storyContext(garden: GardenData, insight: SprigInsight): string | undef
   return [place, date && (dateLabel(story.sownDate) ? 'Sown ' : 'Planted ') + date].filter(Boolean).join(' · ') || undefined
 }
 
-/** Short presentation only: timing facts come from the specific existing record. */
-function glance(insight: SprigInsight) {
+/** Use only the explicit dates, timings and comparisons supplied by the existing insight. */
+function glance(insight: SprigInsight): { title: string; message?: string; facts: string[]; condensed?: boolean } {
   const kind = harvestKind(insight)
   const evidence = insight.evidence[0]
-  if (!kind || !evidence?.label) return { title: insight.title, message: insight.message, fact: undefined }
-  if (kind === 'late') return {
-    title: evidence.label + ': worth a harvest check?',
-    fact: evidence.detail,
-    message: 'No harvest recorded yet. That doesn’t mean anything is wrong.',
+  const label = evidence?.label
+  const fact = evidence?.detail
+  if (kind === 'late' && label) return {
+    title: label + ': harvest check-in',
+    facts: fact ? [fact] : [],
+    message: 'No harvest recorded yet.',
+    condensed: true,
   }
-  if (kind === 'window') return {
-    title: evidence.label + ': expected harvest window',
-    fact: evidence.detail,
-    message: 'This is the first-harvest timing saved for this story.',
+  if (kind === 'window' && label) return {
+    title: label + ': expected harvest window',
+    facts: fact ? [fact] : [],
+    condensed: true,
   }
-  return {
-    title: evidence.label + ': later than earlier harvests',
-    fact: evidence.detail,
-    earlier: /had reached first harvest by ([^.]+)\./u.exec(insight.message)?.[1],
-    message: 'The comparison is about timing, not what caused it.',
+  if (kind === 'history' && label) {
+    const earlier = /had reached first harvest by ([^.]+)\./u.exec(insight.message)?.[1]
+    return {
+      title: label + ': no harvest logged yet',
+      facts: [...(earlier ? ['Earlier first harvests: up to ' + earlier] : []), ...(fact ? [fact] : [])],
+      condensed: true,
+    }
   }
+  if (insight.id.startsWith('harvest-baseline-')) {
+    const range = /^Across (\d+) recorded stories, first harvest has ranged from ([^.]+) to ([^.]+)\. The middle of those records is around ([^.]+)\.$/u.exec(insight.message)
+    const equal = /^Across (\d+) recorded stories, first harvest occurred at ([^.]+)\.$/u.exec(insight.message)
+    const crop = /^(.+) is building its own history in Sprig$/u.exec(insight.title)?.[1]
+    if (crop && range) return {
+      title: crop + ': earlier harvest timing',
+      facts: [range[1] + ' recorded stories', 'First harvest: ' + range[2] + ' to ' + range[3], 'Middle: about ' + range[4]],
+      condensed: true,
+    }
+    if (crop && equal) return {
+      title: crop + ': earlier harvest timing',
+      facts: [equal[1] + ' recorded stories', 'First harvest: ' + equal[2]],
+      condensed: true,
+    }
+  }
+  return { title: insight.title, message: insight.message, facts: [] }
+}
+
+function NoticeFacts({ facts }: { facts: string[] }) {
+  return facts.length ? <div className="today-insight-facts">
+    {facts.map((fact, index) => <p className="today-insight-fact" key={index}>{fact}</p>)}
+  </div> : null
 }
 
 function actionList(insight: SprigInsight) {
@@ -115,7 +146,7 @@ function InsightDetails({ insight, history, onAction, onEvidence, canOpenEvidenc
 }) {
   const actions = actionList(insight).slice(1)
   return <div className="sprig-why-content">
-    {harvestKind(insight) && <p>{insight.message}</p>}
+    {glance(insight).condensed && <p>{insight.message}</p>}
     <p>{insight.reasoning}</p>
     <p className="sprig-strength-explanation"><strong>{getSprigInsightStrengthLabel(insight.strength)}:</strong>{' '}
       {getSprigInsightStrengthDescription(insight.strength)}</p>
@@ -145,10 +176,9 @@ function insightStatus(history: History, insight: SprigInsight) {
 
 function isHappyHarvestMilestone(garden: GardenData, insight: SprigInsight): boolean {
   if (insight.family !== 'milestone') return false
-  const cleanKey = (value?: string) => (value ?? '').trim().toLocaleLowerCase().replace(/\s+/gu, ' ')
   const story = singleStory(garden, insight) ??
     (insight.id.startsWith('first-harvest-baseline-') ? garden.plantStories.find(candidate => {
-      const cropKey = [cleanKey(candidate.plantName), cleanKey(candidate.variety)].filter(Boolean).join('::')
+      const cropKey = [plantKey(candidate.plantName), plantKey(candidate.variety)].filter(Boolean).join('::')
       return insight.subjectKey === 'baseline:' + cropKey
     }) : undefined)
   if (!story || story.status === 'failed') return false
@@ -159,7 +189,7 @@ function isHappyHarvestMilestone(garden: GardenData, insight: SprigInsight): boo
 }
 
 export default function TodaySprigNotices({ garden, insights, history, onAction, canOpenEvidence, onEvidence }: Props) {
-  const groups = groupTodayInsights(insights)
+  const groups = groupTodayInsights(garden, insights)
   const celebrate = insights.length > 0 && insights.every(insight => isHappyHarvestMilestone(garden, insight))
   const poseClipId = useId()
   const pose = celebrate ? [528, 95, 462, 840] : [1025, 125, 511, 810]
@@ -181,25 +211,22 @@ export default function TodaySprigNotices({ garden, insights, history, onAction,
         const context = storyContext(garden, insight)
         const isGroup = group.length > 1
         return <article key={insight.id} className={'sprig-notice-card sprig-notice-' + insight.family}>
-          <div className="sprig-notice-topline">
-            <p className="sprig-notice-eyebrow">{insight.eyebrow}</p>
+          <header className="today-insight-card-heading">
+            <h3>{summary.title}</h3>
             <span className="sprig-strength-pill">{isGroup ? group.length + ' Plant Stories' : insightStatus(history, insight)}</span>
-          </div>
-          <h3>{summary.title}</h3>
+          </header>
           {!isGroup && context && <p className="today-insight-context">{context}</p>}
-          {(summary.fact || summary.earlier) && <div className="today-insight-facts">
-            {summary.earlier && <p className="today-insight-fact">Earlier first harvests took up to {summary.earlier}</p>}
-            {summary.fact && <p className="today-insight-fact">{summary.fact}</p>}
-          </div>}
-          <p className="sprig-notice-message">{summary.message}</p>
+          {!isGroup && <NoticeFacts facts={summary.facts} />}
+          {!isGroup && summary.message && <p className="sprig-notice-message">{summary.message}</p>}
           {isGroup ? <details className="sprig-why today-insight-group">
-            <summary>See {group.length} Plant Stories</summary>
+            <summary>See each Plant Story</summary>
             <div className="today-insight-group-items">
               {group.map((item, index) => {
                 const actual = storyContext(garden, item)
                 const action = actionList(item)[0]
                 return <div key={item.id} className="today-insight-record">
                   <p><strong>Story {index + 1}</strong>{actual && <span>{actual}</span>}</p>
+                  <NoticeFacts facts={glance(item).facts} />
                   {action && <div className="sprig-notice-actions" aria-label={'Action for story ' + (index + 1)}>
                     <InsightActionButton action={action} onAction={onAction} primary />
                   </div>}

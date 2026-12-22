@@ -725,3 +725,16 @@
 .today-insight-quiet { margin: 2px 0; color: #48533e; font-size: .88rem; line-height: 1.5; }
 .today-insight-section .sprig-insight-archive { margin: 11px 0 0; }
 .today-insight-section .sprig-insight-archive > summary { min-height: 44px; align-content: center; }
+
+.today-insight-sprig:not(.is-celebrating) { transform: scaleX(-1); }
+.today-insight-section .sprig-notice-list { gap: 13px; }
+.today-insight-section .sprig-notice-card { padding-top: 0; }
+.today-insight-card-heading {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 10px;
+  padding: 9px clamp(10px, 3vw, 18px); margin: 0 calc(-1 * clamp(10px, 3vw, 18px)) 10px;
+  background: #eadbb8; border-bottom: 1px solid #d0bd93;
+}
+.today-insight-section .today-insight-card-heading h3 { margin: 0; color: #2c402a; line-height: 1.2; }
+.today-insight-section .today-insight-group > summary { margin-top: 0; }
+.today-insight-section .today-insight-group { margin-top: 2px; }
+.today-insight-record { padding: 10px; }
