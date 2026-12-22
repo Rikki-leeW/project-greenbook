@@ -399,6 +399,27 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
           "Choose your Australian growing climate above to see regional dates." :
           "No regional window is available for this plant. Check the seed packet or local growing guidance."}</p>}
       </section>
+      {!chosen.referenceOnly && <section className="field-plant-care" aria-label="Growing and harvest timing">
+        <h4>Growing and harvest timing</h4>
+        {timing.length > 0 && <p><strong>First harvest or maturity{activeVariety ? exactTimingName ? ' · ' + activeVariety.name : ' · general crop estimate' : ''}</strong></p>}
+      {timing.length > 0 ? <>
+        <table className="field-timing" aria-label="Time to first harvest or maturity"><thead><tr><th scope="col">Starting point</th><th scope="col">Estimated time</th></tr></thead><tbody>{timing.map(({ label, estimate }) => {
+          const scale = estimate.unit === 'months' ? 30.44 : 1
+          const min = Math.round(estimate.daysMin / scale)
+          const max = Math.round(estimate.daysMax / scale)
+          return <tr key={label}><th scope="row">{label}</th><td><strong>{min}{min !== max && `–${max}`} {estimate.unit === 'months' ? 'months' : 'days'}</strong><small>{estimate.mode === 'production-start' ? 'To first picking or production' : 'To harvest maturity'}</small></td></tr>
+        })}</tbody></table></> : <p><strong>First harvest or maturity:</strong> No verified estimate for this entry. Check the seed packet, plant label or local growing guidance.</p>}
+        {canonicalCropKey(chosen.name) === 'tomato' ? <>
+          <p><strong>Flowering to ready to pick:</strong> Utah State Extension gives about 25–35 days from flowering to mature fruit, depending on variety and temperature. This is not 25–35 days from sowing. Pick when the fruit reaches the colour and size expected for the variety.</p>
+          <p><strong>How long it produces:</strong> Bush (determinate) varieties often give a concentrated flush. Minnesota Extension describes roughly four to six weeks of ripening for bush types in its growing guide. Vining (indeterminate) types can keep flowering and ripening while conditions suit; there is no fixed end date.</p>
+          <p><strong>Winter:</strong> Frost can end the crop. Don’t count on the same plant returning next season.</p>
+          <p><a href="https://extension.usu.edu/yardandgarden/research/tomatoes-in-the-garden" target="_blank" rel="noreferrer">Utah State Extension: fruit maturity</a>{' · '}<a href="https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/growing-tomatoes" target="_blank" rel="noreferrer">Minnesota Extension: tomato harvest patterns</a></p>
+        </> : <>
+          <p><strong>Ready to pick:</strong> {readiness?.text ?? guidance?.harvest ?? care?.notes[3] ?? 'No verified picking cue for this entry. Check the plant label or a local guide.'}</p>
+          <p><strong>Harvest pattern and duration:</strong> {care?.notes[3] && (readiness?.text || guidance?.harvest) ? care.notes[3] + ' ' : ''}No separate duration estimate is available. A first-harvest estimate doesn’t tell you how long picking will continue.</p>
+          {care?.notes[4] && <p><strong>Winter and regrowth:</strong> {care.notes[4]}</p>}
+        </>}
+      </section>}
       <section className="field-plant-care" aria-label="What this plant needs">
         <h4>What this plant needs</h4>
         {care ? <>
@@ -452,20 +473,12 @@ export default function SowingGuide({ initialQuery = '', initialPlaceId = '', in
           </li>)}</ul> : <p>There isn’t enough plant guidance to rank places for this entry yet.</p>
         })()}
       </div>}
-      {timing.length > 0 && <div><h4>{exactTimingName ? 'Estimated time for ' + activeVariety?.name : 'How long it takes' + (activeVariety ? ' (general crop guide)' : '')}</h4>
-        <table className="field-timing" aria-label="How long it takes"><thead><tr><th scope="col">Starting point</th><th scope="col">Estimated time</th></tr></thead><tbody>{timing.map(({ label, estimate }) => {
-          const scale = estimate.unit === 'months' ? 30.44 : 1
-          const min = Math.round(estimate.daysMin / scale)
-          const max = Math.round(estimate.daysMax / scale)
-          return <tr key={label}><th scope="row">{label}</th><td><strong>{min}{min !== max && `–${max}`} {estimate.unit === 'months' ? 'months' : 'days'}</strong><small>{estimate.mode === 'production-start' ? 'To first picking or production' : 'To harvest maturity'}</small></td></tr>
-        })}</tbody></table></div>}
       <PlantingCapacity key={chosen.name + ':' + (place?.id ?? '') + ':' + Boolean(spot?.containerSurface)}
         entry={chosen} place={place} usingAreaContainers={spot?.containerSurface} />
       {(startingNotes || guidance) && <div><h4>Starting and harvest tips</h4>
         {startingNotes && <p>{startingNotes}</p>}
         {guidance && <>{!care && <p>{!chartDetails && !hasCapacitySpacing && `${guidance.spacing} between plants · `}{guidance.light} · {guidance.container}</p>}<p>{guidance.harvest}</p></>}
       </div>}
-      {readiness && <p>{readiness.text} </p>}
       {previous && <div className="field-history"><h4>Last time in your garden</h4>
         <button type="button" className="field-button" onClick={() => onOpenPlant(previous.id)}>{previous.displayName || previous.plantName}</button>
         <p>{previous.sownDate ? `Sown ${previous.sownDate}` : previous.plantedDate ? `Started ${previous.plantedDate}` : 'Start date unknown'}{previousPlace && ` · ${previousPlace.name}`}</p>
